@@ -1,0 +1,130 @@
+"""cftc_cot() and cftc_cot_series(): lookup by contract code, the dataset argument for a code in two datasets, the
+filter, the stale flag, and the rows of each trader group, with the database faked."""
+import asyncio
+import re
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from arora_data import cftc_cot
+
+# The codes and datasets are prod labels of 2026-11-28. The dates and positions are made up.
+LEGACY, DISAGG = "cot_legacy_futures", "cot_disaggregated_futures"
+TODAY = date(2026, 11, 28)
+T1, T2 = date(2026, 11, 3), date(2026, 11, 10)
+
+
+def contract(dataset, code, first, latest):
+    return {"dataset": dataset, "contract": code, "first_date": first, "latest_date": latest}
+
+
+STORED = [
+    contract(DISAGG, "001602", date(2006, 6, 13), T2),
+    contract(LEGACY, "001601", date(1986, 1, 15), date(1997, 12, 30)),
+    contract(LEGACY, "001602", date(1998, 1, 6), T2),
+    contract(LEGACY, "00160F", date(2018, 5, 8), date(2022, 2, 22)),
+    contract(LEGACY, "13874A", date(2010, 1, 5), date(2026, 11, 7)),
+]
+
+
+def position(day, group, long=None, short=None, spread=None, open_interest=None, rept_long=None):
+    return {"date": day, "group": group, "long": long, "short": short, "spread": spread,
+            "open_interest": open_interest, "rept_long": rept_long}
+
+
+POSITIONS = {
+    (LEGACY, "001602"): [position(T1, "commercial", Decimal("100"), Decimal("200")),
+                         position(T1, "total", open_interest=Decimal("900"), rept_long=Decimal("800")),
+                         position(T2, "noncommercial", Decimal("10"), Decimal("20"), Decimal("30"))],
+    (LEGACY, "13874A"): [position(T1, "total", open_interest=Decimal("5"))],
+}
+
+
+@pytest.fixture
+def db(monkeypatch):
+    reads = []
+
+    async def stored():
+        reads.append("series")
+        return [dict(r) for r in STORED]
+
+    async def positions(dataset, code, start, end):
+        reads.append((dataset, code, start, end))
+        return [dict(p) for p in POSITIONS.get((dataset, code), []) if start <= p["date"] <= end]
+
+    monkeypatch.setattr(cftc_cot, "_stored", stored)
+    monkeypatch.setattr(cftc_cot, "_positions", positions)
+    monkeypatch.setattr(cftc_cot, "today_et", lambda: TODAY)
+    return reads
+
+
+def run(code, start=T1, end=T2, dataset=None):
+    return asyncio.run(cftc_cot.cftc_cot(code, start, end, dataset))
+
+
+def listed(dataset=None):
+    return asyncio.run(cftc_cot.cftc_cot_series(dataset))
+
+
+def test_a_code_gives_each_group_of_each_report_with_none_for_a_field_it_has_not(db):
+    rows = run("001602", dataset=LEGACY)
+    assert [(r.contract, r.dataset, r.date, r.group, r.long, r.short, r.spread, r.open_interest, r.rept_long)
+            for r in rows] == [
+        ("001602", LEGACY, T1, "commercial", Decimal("100"), Decimal("200"), None, None, None),
+        ("001602", LEGACY, T1, "total", None, None, None, Decimal("900"), Decimal("800")),
+        ("001602", LEGACY, T2, "noncommercial", Decimal("10"), Decimal("20"), Decimal("30"), None, None)]
+    assert db == ["series", (LEGACY, "001602", T1, T2)]
+
+
+def test_a_code_in_any_case_and_spacing_is_the_same_contract_with_its_stored_spelling(db):
+    assert run(" 13874a ") == run("13874A")
+    assert db[-1] == (LEGACY, "13874A", T1, T2)
+
+
+def test_a_code_of_two_datasets_needs_the_dataset(db):
+    with pytest.raises(ValueError, match=f"^'001602' is a contract of 2 datasets: give dataset=, one of {DISAGG}, "
+                                         f"{LEGACY}$"):
+        run("001602")
+    assert db == ["series"]
+    run("001602", dataset=DISAGG)
+    assert db[-1] == (DISAGG, "001602", T1, T2)
+
+
+@pytest.mark.parametrize("bad", ["1602", "001603", "", None, 5])
+def test_an_unknown_code_raises_before_any_read(db, bad):
+    with pytest.raises(ValueError, match=re.escape("is not a stored CFTC contract code: use a code from "
+                                                   "cftc_cot_series(), such as 001602")):
+        run(bad)
+    assert db == ["series"]
+
+
+def test_a_code_of_another_dataset_is_unknown_in_the_given_dataset(db):
+    with pytest.raises(ValueError, match="is not a stored CFTC contract code"):
+        run("001601", dataset=DISAGG)
+
+
+def test_start_after_end_raises_before_any_read(db):
+    with pytest.raises(ValueError, match="start must be on or before end"):
+        run("001601", T2, T1)
+    assert db == []
+
+
+def test_the_end_defaults_to_today_eastern(db):
+    asyncio.run(cftc_cot.cftc_cot("001601", T1))
+    assert db[-1] == (LEGACY, "001601", T1, TODAY)
+
+
+def test_cftc_cot_series_gives_each_contract_with_its_dates_and_stale_flag(db):
+    # Today is 18 days after T2 and 21 days after 2026-11-07: stale starts after 21 days. 00160F ended in 2022.
+    assert [(s.dataset, s.contract, s.stale) for s in listed()] == [
+        (DISAGG, "001602", False), (LEGACY, "001601", True), (LEGACY, "001602", False), (LEGACY, "00160F", True),
+        (LEGACY, "13874A", False)]
+    assert [s.model_dump(exclude={"stale"}) for s in listed()] == STORED
+
+
+def test_cftc_cot_series_keeps_one_dataset(db):
+    assert [s.contract for s in listed(LEGACY)] == ["001601", "001602", "00160F", "13874A"]
+    with pytest.raises(ValueError, match=f"^'cot_tff_futures' is not a stored CFTC dataset: use one of {DISAGG}, "
+                                         f"{LEGACY}$"):
+        listed("cot_tff_futures")

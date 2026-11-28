@@ -14,6 +14,8 @@ A function leaves this folder only when all of these conditions are true:
 3. **A new Coverage proof.** A new Coverage proof of the table passes after conditions 1 and 2.
 4. **Notebook, docstring and tests.** The notebook runs again with 0 errors. The docstring and the tests agree with
    the new data.
+5. **Human check.** The operator reads the rerun notebook (values against the source, plots, docstring) and signs off
+   in writing. Record it in the checklist as Human check: OK, operator, <date>. Only the operator can give it.
 
 Then do these steps:
 
@@ -54,6 +56,8 @@ The table holds only the calendar-year form (NASS reference period "YEAR") of ea
 **3. Coverage proof:** [ ] a new proof after USDA-ADD.
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data.
+
+**5. Human check:**
 
 ## dbnomics() and dbnomics_series(): function_dbnomics.ipynb
 
@@ -98,6 +102,8 @@ The low and info findings (C, D, E, G, I, J) close with a fix, or when the opera
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example ONS)
 needs a country rule in `dbnomics._AREA`; the prod test fails until it has one.
+
+**5. Human check:**
 
 ## census() and census_series(): function_census.ipynb
 
@@ -155,6 +161,8 @@ the operator drops them in writing.
 for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new dataset of an ended
 survey needs `census._ENDED`.
 
+**5. Human check:**
+
 ## ici() and ici_series(): function_ici.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/ici.md`. Plan row: none on the board yet.
@@ -211,3 +219,55 @@ The low and info findings (E to I) close with a fix, or when the operator drops 
 **4. Notebook, docstring and tests:** [ ] the synthetic rerun and the update for the new data. A new ICI dataset (for
 example the fund flows) needs its synthetic data in `notebooks/_synthetic.py` first, because the notebook must not
 show real values.
+
+**5. Human check:**
+
+## cftc_cot() and cftc_cot_series(): function_cftc_cot.ipynb
+
+Coverage report: `reports/coverage_2026-11-28/cftc.md`. Plan row: none on the board yet.
+
+`panels.snapshots` holds the CFTC futures-only legacy report (965 contracts, from 1986-01-15) and the disaggregated
+report (663 contracts, from 2006-06-13), to 2026-11-17. The values that Coverage compared are equal to the CFTC.
+The table holds no contract name, so the functions use the CFTC contract code only. CFTC data is in the public
+domain, thus the notebook shows real values.
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 8):
+
+- [ ] 1 (high). The Traders in Financial Futures (TFF) report, futures only: 47,517 rows from 2006-06-13, 109
+      contracts now. One component map and one source, with the same parser.
+- [ ] 2 (high). The contract name, units and commodity: in each CFTC row, but not stored. The text needs a place
+      outside `measures` (a reference table, which is a migration). Then `cftc_cot()` can find a contract by name.
+- [ ] 3 (medium). The number of traders of each group: not stored, and it cannot be derived.
+- [ ] 4 (medium). The concentration ratios (the 4 and 8 largest traders): not stored.
+- [ ] 5 (medium). The futures-and-options combined reports (legacy from 1995, disaggregated, TFF): not held.
+- [x] 6 (low). The supplemental report of index traders (CIT) for 13 agricultural contracts: not held.
+      Dropped by the operator in writing, 2026-11-28.
+- [x] 7 (low). The old-crop and other-crop splits: not held. Dropped by the operator in writing, 2026-11-28.
+- [x] 8 (low). The legacy `total.rept_short`: not stored. Open interest minus the nonreportable short gives it, but
+      only within 1 contract. Dropped by the operator in writing, 2026-11-28.
+
+The operator can drop a gap in writing.
+
+**2. Backend clean** (findings of the report):
+
+- [ ] A (medium). A stall is not visible: each Friday run writes the latest 180 days again, thus the job logs success
+      and the table reads fresh while the CFTC data stops. `cftc_cot_series()` gives a stale flag for each contract.
+- [ ] B (low). The job runs only on Friday, thus the data of a holiday week (released on a Monday) arrives 4 days
+      late. Run the job each day, or add a Monday run.
+- [ ] C (low). Not every measure is a number of contracts: 3,579 legacy grain rows before 2010-04-27 are in thousand
+      bushels, and the table holds no unit. The `cftc_cot()` docstring and the notebook say so. Gap 2 fixes it.
+- [ ] D (low). `docs/QUERY_GUIDE.md` §9 says that the CFTC feed has no contract name, and its counts are old.
+- [ ] E (low). The 50,000-row cap of a 3-year window already cuts a deep run again from 2024. Use 1-year windows.
+- [ ] F (info). Revisions older than 180 days are not read again. Coverage found no late revision.
+- [ ] G (info). Before 1992-09-30 the report is semi-monthly, with mid-month errors that the CFTC cannot correct.
+      The `cftc_cot()` docstring and the notebook say so.
+- [ ] H (info). `DataProvider("cftc").notes` names only the legacy dataset.
+
+The low and info findings (B to H) close with a fix, or when the operator drops them in writing.
+
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+
+**4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example TFF)
+needs its trader groups in `tests/test_prod.py` `_COT_GROUPS`, and a stored name needs a name lookup in `cftc_cot()`.
+
+**5. Human check:**

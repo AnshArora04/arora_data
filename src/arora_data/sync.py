@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
-from arora_data import _db, bea as _bea, bls as _bls, catalog, commodities as _commodities, country_risk_premium as _country_risk_premium, crypto as _crypto, damodaran_editions as _damodaran_editions, eia as _eia, equity_risk_premium as _equity_risk_premium, forex as _forex, fred as _fred, index as _index, nyfed as _nyfed, ofr as _ofr, series, sovereign_rating as _sovereign_rating, sovereign_spread as _sovereign_spread, treasury as _treasury, treasury_curve as _treasury_curve, treasury_fiscal as _treasury_fiscal, usda as _usda, dbnomics as _dbnomics, census as _census, ici as _ici
+from arora_data import _db, bea as _bea, bls as _bls, catalog, commodities as _commodities, country_risk_premium as _country_risk_premium, crypto as _crypto, damodaran_editions as _damodaran_editions, eia as _eia, equity_risk_premium as _equity_risk_premium, forex as _forex, fred as _fred, index as _index, nyfed as _nyfed, ofr as _ofr, series, sovereign_rating as _sovereign_rating, sovereign_spread as _sovereign_spread, treasury as _treasury, treasury_curve as _treasury_curve, treasury_fiscal as _treasury_fiscal, usda as _usda, dbnomics as _dbnomics, census as _census, ici as _ici, cftc_cot as _cftc_cot
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -62,6 +62,8 @@ census = _sync(_census.census)
 census_series = _sync(_census.census_series)
 ici = _sync(_ici.ici)
 ici_series = _sync(_ici.ici_series)
+cftc_cot = _sync(_cftc_cot.cftc_cot)
+cftc_cot_series = _sync(_cftc_cot.cftc_cot_series)
 damodaran_editions = _sync(_damodaran_editions.damodaran_editions)
 sovereign_rating = _sync(_sovereign_rating.sovereign_rating)
 sovereign_spread = _sync(_sovereign_spread.sovereign_spread)

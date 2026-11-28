@@ -1,4 +1,5 @@
 """Tiny read-only checks against prod. Skipped when there is no .env."""
+import json
 from collections import Counter
 from datetime import date, timedelta
 from decimal import Context, Decimal
@@ -948,3 +949,47 @@ def test_ici_is_the_tables_values_by_id_or_name():
     assert [(v.date, v.value, v.units) for v in served] == [(r["date"], r["value"], "USD millions") for r in rows
                                                             if r["value"] is not None]
     assert sync.ici("MMF total net assets — Retail — Total", start, end) == served
+
+
+# CFTC: the trader groups that the main repo's parser writes for each report.
+_COT_GROUPS = {"cot_legacy_futures": {"commercial", "noncommercial", "nonreportable", "total"},
+               "cot_disaggregated_futures": {"producer_merchant", "swap_dealer", "managed_money", "other_reportable",
+                                             "total_reportable", "nonreportable", "total"}}
+
+
+def test_cftc_cot_series_is_each_contract_once_with_its_first_and_latest_total_report_and_stale_flag():
+    stored = sync.cftc_cot_series()
+    keys = [(s.dataset, s.contract) for s in stored]
+    assert len(keys) == len(set(keys)) > 1000
+    assert keys == sorted(keys)
+    assert {s.dataset for s in stored} == set(_COT_GROUPS)
+    assert sync.cftc_cot_series("cot_legacy_futures") == [s for s in stored if s.dataset == "cot_legacy_futures"]
+    picked = [stored[0], stored[-1], *(s for s in stored if s.contract in ("001602", "067651"))]
+    assert len(picked) == 6
+    for s in picked:
+        (row,) = query("SELECT min(as_of_date) AS first, max(as_of_date) AS latest FROM panels.snapshots"
+                       " WHERE provider = 'cftc' AND dataset = $1 AND entity_id = $2 AND component_id = 'total'",
+                       s.dataset, s.contract)
+        assert (s.first_date, s.latest_date) == (row["first"], row["latest"])
+        assert s.stale == ((today_et() - row["latest"]).days > 21)
+    assert not [s for s in picked if s.contract == "001602"][0].stale
+
+
+def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_dataset():
+    start, end = today_et() - timedelta(days=60), today_et()
+    for dataset, groups in _COT_GROUPS.items():
+        rows = query("SELECT as_of_date, component_id, measures FROM panels.snapshots WHERE provider = 'cftc'"
+                     " AND dataset = $1 AND entity_id = '001602' AND as_of_date BETWEEN $2 AND $3"
+                     " ORDER BY as_of_date, component_id", dataset, start, end)
+        assert rows, f"no 001602 report in the last 60 days of {dataset}"
+        served = sync.cftc_cot("001602", start, end, dataset=dataset)
+        fields = ("long", "short", "spread", "open_interest", "rept_long")
+        expected = []
+        for r in rows:
+            measures = json.loads(r["measures"]) if isinstance(r["measures"], str) else r["measures"]
+            expected.append((r["as_of_date"], r["component_id"],
+                             *(None if measures.get(f) is None else Decimal(str(measures[f])) for f in fields)))
+        assert [(p.date, p.group, *(getattr(p, f) for f in fields)) for p in served] == expected
+        assert {p.group for p in served} == groups
+    with pytest.raises(ValueError, match="^'001602' is a contract of 2 datasets: give dataset="):
+        sync.cftc_cot("001602", start, end)

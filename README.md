@@ -75,7 +75,8 @@ flowchart TB
 ### The database
 
 114 tables in 19 schemas, about 112M rows (Postgres's own row estimates, November 2026). Green schemas are the
-ones `arora_data` reads (all 13 tables of `indicators`).
+ones `arora_data` reads (all 13 tables of `indicators`); a dashed border means it reads only some of their rows so far
+(`panels`: the CFTC rows, not the FINRA rows).
 
 ```mermaid
 flowchart LR
@@ -99,7 +100,7 @@ flowchart LR
     direction TB
     ownership["<b>ownership</b><br/>5 tables · 47.8M rows<br/>13F positions"]
     holdings["<b>holdings</b><br/>4 tables · 9.5M rows<br/>ETF and fund holdings"]
-    panels["<b>panels</b><br/>1 table · 3.7M rows<br/>CFTC COT, FINRA short volume"]
+    panels["<b>panels</b><br/>1 table · 3.7M rows<br/>CFTC COT, FINRA short volume<br/><i>cftc_cot() (unfinished)</i>"]
     gov["<b>gov</b><br/>4 tables · 2.1M rows<br/>insider and Congress trades"]
   end
   subgraph MA["Macro"]
@@ -121,7 +122,9 @@ flowchart LR
   events ~~~ news ~~~ feeds
 
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
+  classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
   class equity_indexes,forex,commodities,crypto,macro,indicators read
+  class panels part
 ```
 
 ## Functions
@@ -144,6 +147,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `dbnomics(series, start, end=None)`, `dbnomics_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). International macro series via DBnomics (OECD leading indicators and confidence, Eurostat, BIS, AMECO, World Bank and ECB). By id or name; the series list gives each series' country and a stale flag, and filters by dataset or frequency |
 | `census(series, start, end=None, dataset=None)`, `census_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). US Census Bureau data: the Annual Survey of Manufactures, the Business Dynamics Statistics, the Annual Survey of Public Pensions and monthly goods trade by end-use category. By id or name, with `dataset=` for an id in two datasets; the series list gives each series' table, an ended flag and a stale flag, and filters by dataset or frequency |
 | `ici(series, start, end=None)`, `ici_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). ICI weekly money market fund total net assets, for all funds, institutional and retail, by fund category. By id (`retail.total`) or name; the series list gives the 2 parts of each id and a stale flag, and filters by dataset or frequency. ICI data is for internal use only: the public outputs are synthetic |
+| `cftc_cot(contract, start, end=None, dataset=None)`, `cftc_cot_series(dataset=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). CFTC Commitments of Traders: the weekly futures positions of each trader group, from the legacy report (1986 on) and the disaggregated report (2006 on). By CFTC contract code, with `dataset=` for a code in both reports; the contract list gives each contract's report dates and a stale flag, and filters by dataset |
 | `forex(base, quote, start, end=None)` | Daily FX bars for any currency pair |
 | `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
@@ -183,10 +187,10 @@ the stored tenors, and `cubic_par` can overshoot between them.
 
 ## Tests
 
-557 tests in three layers:
+572 tests in three layers:
 
-- **Offline tests** (411) run against a mocked connection, so they need no database.
-- **`tests/test_prod.py`** (146) runs small read-only checks against production when credentials are present, and
+- **Offline tests** (424) run against a mocked connection, so they need no database.
+- **`tests/test_prod.py`** (148) runs small read-only checks against production when credentials are present, and
   skips otherwise.
 - **`tests/mutation_check.py`** breaks one source line at a time and confirms that some test fails. It runs the offline
   tests first, so a caught mutation costs seconds.
@@ -198,11 +202,11 @@ returns. `notebooks/unfinished/` holds the notebooks of functions that are not f
 README.
 
 The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA (unfinished), DBnomics (unfinished), Census
-(unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced notebooks (forex,
-commodities, crypto, index, treasury and treasury_curve) and the ICI notebook (unfinished) show synthetic data: the
-terms of FMP and ICI don't allow displaying their data publicly, so their outputs come from made-up data in
-`notebooks/_synthetic.py`, run through the functions' own, unchanged code. An internal run with `ARORA_REAL_DATA=1`
-reads the real data, and `tests/test_notebooks_offline.py` fails if such a run is saved.
+(unfinished), CFTC COT (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced
+notebooks (forex, commodities, crypto, index, treasury and treasury_curve) and the ICI notebook (unfinished) show
+synthetic data: the terms of FMP and ICI don't allow displaying their data publicly, so their outputs come from
+made-up data in `notebooks/_synthetic.py`, run through the functions' own, unchanged code. An internal run with
+`ARORA_REAL_DATA=1` reads the real data, and `tests/test_notebooks_offline.py` fails if such a run is saved.
 
 The New York Fed data in `function_nyfed.ipynb` stays under the New York Fed's Terms of Use at newyorkfed.org, not
 this repository's terms, and the notebook carries its full notice. arora_data is not affiliated with the New York Fed.
@@ -239,6 +243,11 @@ The ICI data of `ici()` comes from the Investment Company Institute (ICI), Money
 (https://www.ici.org/copyright-and-linking-policies) permit storage for personal use only, and a reuse or a public
 display needs the permission of ICI. Thus `notebooks/unfinished/function_ici.ipynb`, the tests and the docs show
 synthetic data only. arora_data has no affiliation with ICI, and ICI does not endorse it.
+
+The CFTC data in `notebooks/unfinished/function_cftc_cot.ipynb` comes from the U.S. Commodity Futures Trading
+Commission (CFTC), Commitments of Traders. CFTC data is a work of the US Government and is in the public domain; the
+CFTC asks for an acknowledgement as the source. arora_data has no affiliation with the CFTC, and the CFTC does not
+endorse it.
 
 ## Running it
 
