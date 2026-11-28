@@ -1,14 +1,18 @@
-"""Synthetic stand-ins for the FMP tables, so the FMP notebooks can be published without FMP's licensed data.
+"""Synthetic stand-ins for the FMP tables and the ICI table, so their notebooks can be published without the licensed
+data of FMP and ICI.
 
 use() points forex(), commodities(), crypto(), index(), treasury() and treasury_curve() at made-up data, and the
 notebooks' list_series() at the made-up symbols. Every price is a seeded random walk per symbol that stays near 100
 (1 for a currency pair), so a value is the same on every call. Calendars are weekdays (forex also skips Jan 1 and Dec 25),
 and every day for crypto. Treasury yields are a made-up Nelson-Siegel curve whose tenors start and pause on
-Treasury's public dates. Nothing here is FMP data, and only the functions' inputs are replaced: their code runs
-unchanged.
+Treasury's public dates. use() also points ici() and ici_series() at made-up weekly money market fund assets, with
+the ids, the names and the sums of indicators.ici: a seeded random walk for each of the 4 fund categories of the
+institutional and the retail block, on Wednesdays, far below the real fund assets. Nothing here is FMP or ICI data,
+and only the functions' inputs are replaced: their code runs unchanged.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used, and
-tests/test_notebooks_offline.py fails if a notebook is saved after a real-data run, so FMP data isn't committed.
+tests/test_notebooks_offline.py fails if a notebook is saved after a real-data run, so FMP and ICI data isn't
+committed.
 """
 from __future__ import annotations
 
@@ -19,15 +23,16 @@ import random
 import warnings
 from bisect import bisect_left, bisect_right
 from decimal import Decimal
-from functools import lru_cache
+from functools import cache, lru_cache
 
-from arora_data import _db, _readers, catalog, crypto, forex, index, sync, treasury
+from arora_data import _db, _readers, catalog, crypto, forex, ici, index, sync, treasury
 from arora_data.commodities import COMMODITIES
 from arora_data.dates import today_et
 
 D = dt.date
 _FIRST: dict[str, D] = {"forex.prices": D(1999, 1, 4), "commodities.prices": D(1970, 1, 2),
-                        "crypto.prices": D(2017, 1, 1), "equity_indexes.prices": D(1990, 1, 2)}
+                        "crypto.prices": D(2017, 1, 1), "equity_indexes.prices": D(1990, 1, 2),
+                        "indicators.ici": D(2025, 1, 1)}
 _EARLIER = {"crypto.prices": {"BTCUSD": D(2010, 7, 17)}, "equity_indexes.prices": {"^GSPC": D(1928, 1, 3),
                                                                                     "^DJI": D(1928, 1, 3)}}
 _EUR_STYLE = {"EUR", "GBP", "AUD", "NZD"}  # quoted as XXXUSD, the others as USDXXX
@@ -120,12 +125,67 @@ def _list_series(schema: str, table: str) -> list[catalog.SeriesInfo]:
             for s in sorted(_SYMBOLS[name])]
 
 
+_WEDNESDAY = 2  # the usual last day of an ICI week
+_ICI_BLOCKS = {"all": "All funds", "institutional": "Institutional", "retail": "Retail"}
+_ICI_PARTS = {"tax_exempt": "Tax-exempt", "government_treasury_repo": "Government — Treasury & Repo",
+              "government_treasury_agency": "Government — Treasury & Agency", "prime": "Prime"}
+_ICI_NAMES = {**_ICI_PARTS, "government": "Government (total)", "total": "Total"}
+
+
+def _add(*columns: list[int]) -> list[int]:
+    return [sum(week) for week in zip(*columns, strict=True)]
+
+
+@cache
+def _ici() -> tuple[list[D], dict[str, list[int]]]:
+    """Whole USD millions on each Wednesday, from the closes of _walk() times 50. ICI publishes a week 1 or 2 days
+    after it ends."""
+    weekdays = _days("indicators.ici", _FIRST["indicators.ici"])
+    weeks = [i for i, d in enumerate(weekdays) if d.weekday() == _WEDNESDAY and d <= today_et() - dt.timedelta(days=2)]
+    values: dict[str, list[int]] = {}
+    for block in ("institutional", "retail"):
+        for part in _ICI_PARTS:
+            bars = _walk("indicators.ici", f"{block}.{part}")[1]
+            values[f"{block}.{part}"] = [round(bars[i][3] * 50) for i in weeks]
+        values[f"{block}.government"] = _add(values[f"{block}.government_treasury_repo"],
+                                             values[f"{block}.government_treasury_agency"])
+        values[f"{block}.total"] = _add(*(values[f"{block}.{c}"] for c in ("tax_exempt", "government", "prime")))
+    for category in _ICI_NAMES:
+        values[f"all.{category}"] = _add(values[f"institutional.{category}"], values[f"retail.{category}"])
+    return [weekdays[i] for i in weeks], values
+
+
+async def _ici_stored() -> list[dict]:
+    days, values = _ici()
+    rows = []
+    for key in sorted(values):
+        block, _, category = key.partition(".")
+        rows.append({"series_id": key, "dataset": "mmf_assets", "units": "USD millions", "frequency": "weekly",
+                     "name": f"MMF total net assets — {_ICI_BLOCKS[block]} — {_ICI_NAMES[category]}",
+                     "category": "Money Market Funds", "first_date": days[0], "latest_date": days[-1]})
+    return rows
+
+
+_READ_VALUES = _readers._read_values
+
+
+async def _read_values(table: str, key: str, start: D, end: D, dataset: str | None = None) -> list[_readers.Value]:
+    if table != "indicators.ici":
+        return await _READ_VALUES(table, key, start, end, dataset)  # this reaches _db._pool, which raises
+    _readers._check_range(start, end)
+    days, values = _ici()
+    if dataset != "mmf_assets" or key not in values:
+        return []
+    return [_readers.Value(date=d, value=Decimal(v), units="USD millions", frequency="weekly")
+            for d, v in zip(days, values[key], strict=True) if start <= d <= end]
+
+
 SYNTHETIC = "Data: synthetic"
-REAL = "Data: real, from prod. Don't commit these outputs: FMP's data can't be published."
+REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP and ICI can't be published."
 
 
 def use() -> None:
-    """Point the FMP functions at the synthetic data, unless ARORA_REAL_DATA=1, and print which data is in use.
+    """Point the FMP and ICI functions at the synthetic data, unless ARORA_REAL_DATA=1, and print which data is in use.
     Warnings print without the file path they come from either way."""
     warnings.formatwarning = lambda message, category, *_, **__: f"{category.__name__}: {message}\n"
     if os.environ.get("ARORA_REAL_DATA") == "1":
@@ -144,6 +204,8 @@ def use() -> None:
     crypto._symbols = lambda: stored("crypto.prices")
     index._symbols = lambda: stored("equity_indexes.prices")
     _readers._read_prices = _read_prices
+    _readers._read_values = _read_values
+    ici._stored = _ici_stored
     treasury._rows = _treasury_rows
     sync.list_series = _list_series
     print(SYNTHETIC)

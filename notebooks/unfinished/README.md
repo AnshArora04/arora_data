@@ -154,3 +154,60 @@ the operator drops them in writing.
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new census table (for example
 for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new dataset of an ended
 survey needs `census._ENDED`.
+
+## ici() and ici_series(): function_ici.ipynb
+
+Coverage report: `reports/coverage_2026-11-27/ici.md`. Plan row: none on the board yet.
+
+The table holds 18 weekly series and 684 rows, from 2026-02-11 to 2026-10-28. In the 17 weeks that are also in the
+operator's ICI file, all 306 values are equal. The 21 older weeks (378 values) are no longer in the ICI file, thus
+nobody can prove them now. The table is 4 weeks behind ICI.
+
+**Licence.** ICI data is for internal use only (the operator, 2026-11-27). The notebook, the tests and the docs show
+synthetic data only (`notebooks/_synthetic.py`). An internal run with `ARORA_REAL_DATA=1` reads prod. Do not commit
+its outputs: `tests/test_notebooks_offline.py` fails if you do.
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 9; each one is under the ICI terms):
+
+- [ ] 1. The MMF weeks 2026-11-04, 11-11, 11-18 and 11-24: 72 values. No code: the operator loads the current file
+      (a prod write: it needs a go). Week 11-04 leaves the 20-week ICI file at about 2027-03-24, and then it is lost.
+- [ ] 2. The number of share classes of each MMF series: 18 series. This gap needs finding E first.
+- [ ] 3. Weekly combined long-term fund flows and ETF net issuance: 9 series. Code first.
+- [ ] 4. Weekly long-term mutual fund flows: 9 main series and 12 detail series. Code first.
+- [ ] 5. Weekly ETF net issuance: not counted, mostly a subset of gap 3. Code first.
+- [ ] 6. Monthly taxable MMF portfolio holdings: not counted. Code first. `ofr()` has 42 monthly MMF series of OFR.
+- [ ] 7. Monthly ETF assets, issuance and counts by type: from an HTML page only. Code first.
+- [ ] 8. Quarterly worldwide fund assets, the US retirement market and closed-end funds: not counted. Code first.
+      The report gives it a low value.
+- [ ] 9. Monthly active and index data, ESG data and fund complex assets: not counted. Code first. Low value.
+
+The operator can drop a gap in writing.
+
+**2. Backend clean** (findings of the report):
+
+- [ ] A (high). The licence text of the registry and of the `ici` provider row says "publicly released; reuse with
+      attribution". The ICI terms say personal use only, no mirror, and reuse only with the permission of ICI.
+- [ ] B (high). `commercial_ok=False` stops only the scheduled sweep. `load_ici_file.py` writes to prod with no
+      licence check. Document the manual load as an exception, or make the loader refuse.
+- [ ] C (medium). The weekly load is 4 weeks behind, and a long miss loses data for ever. Load the current file (gap
+      1). This is a process fix: the reminder email already runs.
+- [ ] D (medium). The table-age monitor did not open an issue, although the table is about 700 hours old against a
+      240-hour budget. Nobody found the cause yet.
+- [ ] E (low). The parser gives only the total net assets, not the `# Classes` cells, and the registry declares no
+      series.
+- [ ] F (low). A holiday week can end on a Tuesday (2026-11-24). `ici_expected_week` expects a Wednesday and sends a
+      false reminder. `ici()` does not move a date to a fixed weekday.
+- [ ] G (info). The loader writes nothing when the newest week is already stored, thus it does not load a revision to
+      an older week.
+- [ ] H (info). The values are whole USD millions, thus the sums can differ by 1. The `ici()` docstring and the
+      notebook say so.
+- [ ] I (info). The download URL has the year 2025 in it. It is still the live link, and the main repo never
+      fetches it.
+
+The low and info findings (E to I) close with a fix, or when the operator drops them in writing.
+
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+
+**4. Notebook, docstring and tests:** [ ] the synthetic rerun and the update for the new data. A new ICI dataset (for
+example the fund flows) needs its synthetic data in `notebooks/_synthetic.py` first, because the notebook must not
+show real values.

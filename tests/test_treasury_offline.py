@@ -15,10 +15,11 @@ def row(d, **values):
     return {"date": d, **{c: None for c in COLUMNS}, **{c: Decimal(v) for c, v in values.items()}}
 
 
+# Made-up yields: the rows of macro.treasury_rates come from FMP, and FMP data can't be published.
 ROWS = [
-    row(D1, month3="4.21", year10="4.90", year30="5.28"),
+    row(D1, month3="1.10", year10="2.20", year30="3.30"),
     row(D2),  # a day with no values (2010-10-11 in prod)
-    row(D3, month3="4.19", year10="4.86"),  # no 30Y that day
+    row(D3, month3="1.15", year10="2.25"),  # no 30Y that day
 ]
 
 
@@ -40,7 +41,7 @@ def run(tenor=None, start=D1, end=D3):
 
 def test_one_tenor_by_date_leaving_out_days_with_no_value(db):
     assert [(r.tenor, r.date, r.yield_pct) for r in run("10Y")] == [
-        ("10Y", D1, Decimal("4.90")), ("10Y", D3, Decimal("4.86"))]
+        ("10Y", D1, Decimal("2.20")), ("10Y", D3, Decimal("2.25"))]
     assert [r.date for r in run("30Y")] == [D1]
     assert run("1M") == []
     assert db == [(D1, D3)] * 3

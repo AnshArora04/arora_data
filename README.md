@@ -75,7 +75,7 @@ flowchart TB
 ### The database
 
 114 tables in 19 schemas, about 112M rows (Postgres's own row estimates, November 2026). Green schemas are the
-ones `arora_data` reads; a dashed border means it reads some of their tables so far (`indicators` 12 of 13).
+ones `arora_data` reads (all 13 tables of `indicators`).
 
 ```mermaid
 flowchart LR
@@ -105,7 +105,7 @@ flowchart LR
   subgraph MA["Macro"]
     direction TB
     macro["<b>macro</b><br/>4 tables · 0.3M rows<br/><i>fred(), treasury(), Damodaran</i>"]
-    indicators["<b>indicators</b><br/>13 tables · 0.8M rows<br/><i>bls(), bea(), nyfed(), treasury_fiscal(), ofr(), eia(), usda() (unfinished), dbnomics() (unfinished), census() (unfinished)</i>"]
+    indicators["<b>indicators</b><br/>13 tables · 0.8M rows<br/><i>bls(), bea(), nyfed(), treasury_fiscal(), ofr(), eia(), usda() (unfinished), dbnomics() (unfinished), census() (unfinished), ici() (unfinished)</i>"]
   end
   subgraph EV["Events and news"]
     direction TB
@@ -121,9 +121,7 @@ flowchart LR
   events ~~~ news ~~~ feeds
 
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
-  classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
-  class equity_indexes,forex,commodities,crypto,macro read
-  class indicators part
+  class equity_indexes,forex,commodities,crypto,macro,indicators read
 ```
 
 ## Functions
@@ -145,6 +143,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `usda(series, start, end=None)`, `usda_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). USDA NASS agriculture data: the yearly US production, yield and price received for corn, soybeans, wheat, cotton, cattle, hogs and milk. By id or name; the series list filters by dataset or frequency |
 | `dbnomics(series, start, end=None)`, `dbnomics_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). International macro series via DBnomics (OECD leading indicators and confidence, Eurostat, BIS, AMECO, World Bank and ECB). By id or name; the series list gives each series' country and a stale flag, and filters by dataset or frequency |
 | `census(series, start, end=None, dataset=None)`, `census_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). US Census Bureau data: the Annual Survey of Manufactures, the Business Dynamics Statistics, the Annual Survey of Public Pensions and monthly goods trade by end-use category. By id or name, with `dataset=` for an id in two datasets; the series list gives each series' table, an ended flag and a stale flag, and filters by dataset or frequency |
+| `ici(series, start, end=None)`, `ici_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). ICI weekly money market fund total net assets, for all funds, institutional and retail, by fund category. By id (`retail.total`) or name; the series list gives the 2 parts of each id and a stale flag, and filters by dataset or frequency. ICI data is for internal use only: the public outputs are synthetic |
 | `forex(base, quote, start, end=None)` | Daily FX bars for any currency pair |
 | `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
@@ -184,10 +183,10 @@ the stored tenors, and `cubic_par` can overshoot between them.
 
 ## Tests
 
-543 tests in three layers:
+557 tests in three layers:
 
-- **Offline tests** (399) run against a mocked connection, so they need no database.
-- **`tests/test_prod.py`** (144) runs small read-only checks against production when credentials are present, and
+- **Offline tests** (411) run against a mocked connection, so they need no database.
+- **`tests/test_prod.py`** (146) runs small read-only checks against production when credentials are present, and
   skips otherwise.
 - **`tests/mutation_check.py`** breaks one source line at a time and confirms that some test fails. It runs the offline
   tests first, so a caught mutation costs seconds.
@@ -200,9 +199,10 @@ README.
 
 The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA (unfinished), DBnomics (unfinished), Census
 (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced notebooks (forex,
-commodities, crypto, index, treasury and treasury_curve) show synthetic data: FMP's license doesn't allow displaying
-its data publicly, so their outputs come from made-up data in `notebooks/_synthetic.py`, run through the functions'
-own, unchanged code.
+commodities, crypto, index, treasury and treasury_curve) and the ICI notebook (unfinished) show synthetic data: the
+terms of FMP and ICI don't allow displaying their data publicly, so their outputs come from made-up data in
+`notebooks/_synthetic.py`, run through the functions' own, unchanged code. An internal run with `ARORA_REAL_DATA=1`
+reads the real data, and `tests/test_notebooks_offline.py` fails if such a run is saved.
 
 The New York Fed data in `function_nyfed.ipynb` stays under the New York Fed's Terms of Use at newyorkfed.org, not
 this repository's terms, and the notebook carries its full notice. arora_data is not affiliated with the New York Fed.
@@ -234,6 +234,12 @@ The Census data in `notebooks/unfinished/function_census.ipynb` comes from the U
 the Census Bureau Data API but is not endorsed or certified by the Census Bureau. The Census timeseries data is under
 CC0 1.0. arora_data has no affiliation with the Census Bureau.
 
+The ICI data of `ici()` comes from the Investment Company Institute (ICI), Money Market Fund Assets
+(https://www.ici.org/research/stats/mmf). It is for internal use only: the ICI terms
+(https://www.ici.org/copyright-and-linking-policies) permit storage for personal use only, and a reuse or a public
+display needs the permission of ICI. Thus `notebooks/unfinished/function_ici.ipynb`, the tests and the docs show
+synthetic data only. arora_data has no affiliation with ICI, and ICI does not endorse it.
+
 ## Running it
 
 The library reads from AroraFund's database, which is private, so running it needs read-only credentials that aren't
@@ -244,6 +250,12 @@ pip install -e ".[dataframe,test]"
 cp .env.example .env   # then set ARORA_READONLY_DSN
 pytest
 ```
+
+## Contributing: quality gate
+
+Each push to `main` must pass the AroraFund quality gate first. The gate needs a QA-PASS on the exact commit sha,
+and the `quality/gate` check must show success on that sha. A new commit after the pass (an amend, a rebase or a
+fix) needs a new gate run.
 
 ## License and use
 

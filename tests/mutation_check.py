@@ -540,6 +540,33 @@ MUTATIONS = [
     ("census.py", "for v in values if v.value is not None]", "for v in values]"),
     ("sync.py", "census = _sync(_census.census)", "census = None"),
     ("sync.py", "census_series = _sync(_census.census_series)", "census_series = None"),
+    # ici: one table, the 2 parts of an id, a stale rule of 14 days, and the synthetic data of the public notebook.
+    ("ici.py", "FROM indicators.ici WHERE provider = 'ici'", "FROM indicators.ici WHERE provider = 'eia'"),
+    ("ici.py", "min(date) FILTER (WHERE value IS NOT NULL) OVER w AS first_date", "max(date) FILTER (WHERE value IS NOT NULL) OVER w AS first_date"),
+    ("ici.py", "max(date) FILTER (WHERE value IS NOT NULL) OVER w AS latest_date", "min(date) FILTER (WHERE value IS NOT NULL) OVER w AS latest_date"),
+    # No mutant of the ici.py window: PARTITION BY dataset alone is equivalent while the 18 ICI series share their dates.
+    ("ici.py", " ORDER BY dataset, series_id, date DESC", " ORDER BY dataset, series_id DESC, date DESC"),
+    ("ici.py", "_STALE_DAYS = 14", "_STALE_DAYS = 13"),
+    ("ici.py", "(today - latest).days > _STALE_DAYS", "(today - latest).days >= _STALE_DAYS"),
+    ("ici.py", "    today = today_et()\n", "    today = dt.date(2020, 1, 1)\n"),
+    ("ici.py", "block=block, fund_category=fund_category", "block=fund_category, fund_category=block"),
+    ("ici.py", '_select(stored, "ICI", dataset, frequency)', '_select(stored, "EIA", dataset, frequency)'),
+    ("ici.py", '"ICI", dataset, frequency)', '"ICI", frequency, dataset)'),
+    ("ici.py", '_HINT = "ICI series: use', '_HINT = "EIA series: use'),
+    ("ici.py", "    end = end or today_et()\n", "    end = end or dt.date(2026, 1, 1)\n"),
+    ("ici.py", "    _readers._check_range(start, end)\n", ""),
+    ("ici.py", '_read_values("indicators.ici", picked.series_id', '_read_values("indicators.eia", picked.series_id'),
+    ("ici.py", "start, end, picked.dataset)", "start, end, 'mmf_flows')"),
+    ("ici.py", "for v in values if v.value is not None]", "for v in values]"),
+    ("sync.py", "ici = _sync(_ici.ici)", "ici = None"),
+    ("sync.py", "ici_series = _sync(_ici.ici_series)", "ici_series = None"),
+    ('../../notebooks/_synthetic.py', "    ici._stored = _ici_stored\n", ""),
+    ('../../notebooks/_synthetic.py', "    _readers._read_values = _read_values\n", ""),
+    ('../../notebooks/_synthetic.py', "for c in (\"tax_exempt\", \"government\", \"prime\")", "for c in (\"tax_exempt\", \"government\")"),
+    ('../../notebooks/_synthetic.py', "_WEDNESDAY = 2", "_WEDNESDAY = 3"),
+    ('../../notebooks/_synthetic.py', '"indicators.ici": D(2025, 1, 1)}', '"indicators.ici": D(2026, 3, 1)}'),
+    ('../../notebooks/_synthetic.py', "values[f\"all.{category}\"] = _add(values[f\"institutional.{category}\"], values[f\"retail.{category}\"])",
+     "values[f\"all.{category}\"] = values[f\"institutional.{category}\"]"),
     # Damodaran: the shared read's edition, revision and country (offline), then the SQL (test_prod.py).
     ("_damodaran.py", "e.edition_date <= on]", "e.edition_date < on]"),
     ("_damodaran.py", "ed = max(before)", "ed = min(before)"),
@@ -605,7 +632,7 @@ def main() -> int:
     for name, old, new in MUTATIONS:
         path = SRC / name
         with tempfile.TemporaryDirectory() as tmp:
-            snapshot = Path(tmp) / name
+            snapshot = Path(tmp) / path.name  # name can start with ../ (notebooks/_synthetic.py)
             shutil.copy2(path, snapshot)
             try:
                 source = path.read_text()

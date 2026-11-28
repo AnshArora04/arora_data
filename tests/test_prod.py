@@ -5,7 +5,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, forex, fred, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, forex, fred, ici, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data.dates import EASTERN, today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -916,3 +916,35 @@ def test_census_is_the_tables_values_and_a_shared_id_needs_the_dataset():
     assert len(trade) == 12
     assert [(v.date, v.value) for v in sync.census("Imports: consumer goods", date(2025, 1, 1), date(2025, 12, 31))] == [
         (r["date"], r["value"]) for r in trade]
+
+
+# ICI: these tests compare the functions with the table, and keep no ICI value in the repo.
+_ICI_ROWS = """
+SELECT DISTINCT ON (dataset, series_id) series_id, dataset, series_name AS name, units, frequency, category,
+       min(date) FILTER (WHERE value IS NOT NULL) OVER (PARTITION BY dataset, series_id) AS first_date,
+       max(date) FILTER (WHERE value IS NOT NULL) OVER (PARTITION BY dataset, series_id) AS latest_date
+  FROM indicators.ici WHERE provider = 'ici'
+ ORDER BY dataset, series_id, date DESC
+"""
+
+
+def test_ici_series_is_every_series_of_the_table_with_its_labels_value_dates_id_parts_and_stale_flag():
+    expected = [ici.IciSeries(**dict(r), block=r["series_id"].split(".")[0], fund_category=r["series_id"].split(".")[1],
+                              stale=(today_et() - r["latest_date"]).days > 14) for r in query(_ICI_ROWS)]
+    stored = sync.ici_series()
+    assert stored == expected
+    assert {s.block for s in stored} == {"all", "institutional", "retail"}
+    assert sync.ici_series(frequency="weekly") == [s for s in stored if s.frequency == "weekly"]
+    with pytest.raises(ValueError, match="is not a stored ICI dataset"):
+        sync.ici_series(dataset="mmf_flows")
+
+
+def test_ici_is_the_tables_values_by_id_or_name():
+    start, end = today_et() - timedelta(days=365), today_et()
+    rows = query("SELECT date, value FROM indicators.ici WHERE provider = 'ici' AND dataset = 'mmf_assets'"
+                 " AND series_id = 'retail.total' AND date BETWEEN $1 AND $2 ORDER BY date", start, end)
+    assert rows, "indicators.ici has no retail.total value in the last year"
+    served = sync.ici("retail.total", start, end)
+    assert [(v.date, v.value, v.units) for v in served] == [(r["date"], r["value"], "USD millions") for r in rows
+                                                            if r["value"] is not None]
+    assert sync.ici("MMF total net assets — Retail — Total", start, end) == served
