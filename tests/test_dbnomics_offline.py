@@ -137,11 +137,11 @@ def test_country_is_the_area_code_at_its_place_in_the_series_code(dataset, serie
     ("monthly", date(2025, 12, 31), date(2026, 6, 28)),  # 2026-02-28 + 120 days: the day is cut to the month end
 ])
 def test_stale_is_true_from_the_day_after_2_periods_plus_120_days(frequency, latest, last_fresh_day):
-    assert dbnomics._stale(latest, frequency, last_fresh_day) is False
-    assert dbnomics._stale(latest, frequency, date.fromordinal(last_fresh_day.toordinal() + 1)) is True
+    assert _readers._stale(latest, frequency, last_fresh_day) is False
+    assert _readers._stale(latest, frequency, date.fromordinal(last_fresh_day.toordinal() + 1)) is True
 
 
 def test_stale_is_none_without_a_value_or_a_known_frequency():
-    assert dbnomics._stale(None, "monthly", TODAY) is None
-    assert dbnomics._stale(date(2026, 1, 1), "semiannual", TODAY) is None
-    assert dbnomics._stale(date(2026, 1, 1), None, TODAY) is None
+    assert _readers._stale(None, "monthly", TODAY) is None
+    assert _readers._stale(date(2026, 1, 1), "semiannual", TODAY) is None
+    assert _readers._stale(date(2026, 1, 1), None, TODAY) is None

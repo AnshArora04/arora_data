@@ -22,13 +22,13 @@ The functions give the rows as the table stores them, with these rules:
   euro area) and "WLD" (World Bank, the world). It can be a group, for example "G7" or "OECD". For an ECB exchange
   rate it is the currency ("EUR"). A dataset that _AREA does not name gives None. The geo column of the table is NULL.
 - stale is True when today (US/Eastern) is after the latest date with a value plus 2 periods of the series' frequency
-  plus 120 days. The 120 days allow for the time from the end of a period to its publication. Many series stop at
+  plus 120 days (_readers._stale). The 120 days allow for the time from the end of a period to its publication. Many
+  series stop at
   DBnomics when DBnomics stops its reads of a provider (on 2026-11-27: OECD, Eurostat, BIS and the World Bank). stale
   is None for a series with no value or with a frequency that is not daily, weekly, monthly, quarterly or annual.
 """
 from __future__ import annotations
 
-import calendar
 import datetime as dt
 import re
 from typing import cast
@@ -80,10 +80,6 @@ _AREA = {
     "ECB/EXR": 2,
 }
 
-# The length of one period: (months, days).
-_PERIOD = {"daily": (0, 1), "weekly": (0, 7), "monthly": (1, 0), "quarterly": (3, 0), "annual": (12, 0)}
-_PUBLICATION_DAYS = 120
-
 
 class DbnomicsSeries(_readers.IndicatorSeries):
     """One stored DBnomics series, with its area code and whether its latest value is old."""
@@ -103,19 +99,6 @@ def _country(dataset: str, series_id: str) -> str | None:
     return parts[place] if place < len(parts) else None
 
 
-def _add_months(day: dt.date, months: int) -> dt.date:
-    year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
-    return dt.date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
-
-
-def _stale(latest: dt.date | None, frequency: str | None, today: dt.date) -> bool | None:
-    if latest is None or frequency not in _PERIOD:
-        return None
-    months, days = _PERIOD[frequency]
-    deadline = _add_months(latest, 2 * months) + dt.timedelta(days=2 * days + _PUBLICATION_DAYS)
-    return today > deadline
-
-
 async def dbnomics_series(dataset: str | None = None, frequency: str | None = None) -> list[DbnomicsSeries]:
     """Each DBnomics series by id, with its dataset, name, units, frequency, category, country and stale flag. Source:
     DBnomics, via indicators.dbnomics.
@@ -126,7 +109,7 @@ async def dbnomics_series(dataset: str | None = None, frequency: str | None = No
     today = today_et()
     stored: list[_readers.IndicatorSeries] = [
         DbnomicsSeries(**s.model_dump(), country=_country(s.dataset, s.series_id),
-                       stale=_stale(s.latest_date, s.frequency, today))
+                       stale=_readers._stale(s.latest_date, s.frequency, today))
         for s in await _readers._indicator_series(_SERIES_SQL)]
     # _select gives back items it got, thus each is a DbnomicsSeries. No PEP 695 generic: requires-python is >=3.11.
     return cast(list[DbnomicsSeries], _readers._select(stored, "DBnomics", dataset, frequency))

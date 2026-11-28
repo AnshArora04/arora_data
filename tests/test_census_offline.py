@@ -1,0 +1,137 @@
+"""census() and census_series(): lookup by id or name, the dataset argument for an id in two datasets, the filters,
+the table of each series, the stale flag, and gaps, with the database faked."""
+import asyncio
+import re
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from arora_data import _readers, census
+
+# The ids, tables, datasets, labels and dates are prod values of 2026-11-27. The NULL value is a test case.
+ASM, BDS, EXPORTS, IMPORTS = "census/asm", "census/bds", "census/intltrade_exports_enduse", "census/intltrade_imports_enduse"
+TODAY = date(2026, 11, 27)
+
+
+def row(table, series_id, dataset, name, units, frequency, category, first, latest):
+    return {"table": f"indicators.census_{table}", "series_id": series_id, "dataset": dataset, "name": name,
+            "units": units, "frequency": frequency, "category": category, "first_date": first, "latest_date": latest}
+
+
+STORED = [
+    row("asm", "EMP", ASM, "Number of employees", "count", "annual", "Manufacturing (ASM)",
+        date(2002, 1, 1), date(2021, 1, 1)),
+    row("asm", "VALADD", ASM, "Value added", "USD millions", "annual", "Manufacturing (ASM)",
+        date(2002, 1, 1), date(2021, 1, 1)),
+    row("bds", "EMP", BDS, "Number of employees", "count", "annual", "Business Dynamics",
+        date(1978, 1, 1), date(2022, 1, 1)),
+    row("intltrade", "0", EXPORTS, "Exports: Foods, feeds & beverages", "USD millions", "monthly",
+        "International Trade", date(2013, 1, 1), date(2026, 9, 1)),
+    row("intltrade", "0", IMPORTS, "Imports: Foods, feeds & beverages", "USD millions", "monthly",
+        "International Trade", date(2013, 1, 1), date(2026, 9, 1)),
+]
+Y1, Y2, Y3 = date(2019, 1, 1), date(2020, 1, 1), date(2021, 1, 1)
+M1, M2, M3 = date(2026, 7, 1), date(2026, 8, 1), date(2026, 9, 1)
+VALUES = {
+    ("indicators.census_asm", "VALADD"): [(Y1, "2601937.299"), (Y2, None), (Y3, "2866714.637")],
+    ("indicators.census_asm", "EMP"): [(Y3, "11000000")],
+    ("indicators.census_bds", "EMP"): [(Y3, "130000000")],
+    ("indicators.census_intltrade", "0"): [(M1, "17607.785291"), (M2, "17969.301781"), (M3, "17121.334174")],
+}
+
+
+@pytest.fixture
+def db(monkeypatch):
+    reads = []
+
+    async def stored():
+        reads.append("series")
+        return [dict(r) for r in STORED]
+
+    async def read_values(table, key, start, end, dataset=None):
+        reads.append((table, key, start, end, dataset))
+        return [_readers.Value(date=d, value=None if v is None else Decimal(v), units="Old", frequency="annual")
+                for d, v in VALUES.get((table, key), []) if start <= d <= end]
+
+    monkeypatch.setattr(census, "_stored", stored)
+    monkeypatch.setattr(census._readers, "_read_values", read_values)
+    monkeypatch.setattr(census, "today_et", lambda: TODAY)
+    return reads
+
+
+def run(name, start=Y1, end=Y3, dataset=None):
+    return asyncio.run(census.census(name, start, end, dataset))
+
+
+def listed(**filters):
+    return asyncio.run(census.census_series(**filters))
+
+
+def test_by_id_oldest_first_from_the_series_table_with_nulls_left_out(db):
+    assert [(v.series_id, v.name, v.date, v.value, v.units) for v in run("VALADD")] == [
+        ("VALADD", "Value added", Y1, Decimal("2601937.299"), "USD millions"),
+        ("VALADD", "Value added", Y3, Decimal("2866714.637"), "USD millions")]
+    assert db == ["series", ("indicators.census_asm", "VALADD", Y1, Y3, ASM)]
+
+
+def test_an_id_or_name_in_any_case_and_spacing_is_the_same_series(db):
+    assert run(" valadd ") == run("VALUE   added") == run("VALADD")
+
+
+@pytest.mark.parametrize("name", ["EMP", "number of employees"])
+def test_an_id_or_name_of_two_datasets_needs_the_dataset(db, name):
+    with pytest.raises(ValueError, match=f"^{re.escape(repr(name))} is a series of 2 datasets: give dataset=, one of "
+                                         "census/asm, census/bds$"):
+        run(name)
+    assert db == ["series"]
+    assert [v.value for v in run(name, dataset=BDS)] == [Decimal("130000000")]
+    assert db[-1] == ("indicators.census_bds", "EMP", Y1, Y3, BDS)
+    assert [v.value for v in run(name, dataset=ASM)] == [Decimal("11000000")]
+    assert db[-1] == ("indicators.census_asm", "EMP", Y1, Y3, ASM)
+
+
+def test_an_end_use_code_reads_the_trade_table_in_the_given_dataset(db):
+    rows = run("0", M1, M3, dataset=IMPORTS)
+    assert [(v.name, v.date) for v in rows] == [("Imports: Foods, feeds & beverages", d) for d in (M1, M2, M3)]
+    assert db[-1] == ("indicators.census_intltrade", "0", M1, M3, IMPORTS)
+
+
+@pytest.mark.parametrize("bad", ["VALUE", "", "JOB_CREATION_RATE", "7", None, 5])
+def test_an_unknown_series_raises_before_any_read(db, bad):
+    with pytest.raises(ValueError, match=r"is not a stored Census series: use an id or name from census_series\(\)"):
+        run(bad)
+    assert db == ["series"]
+
+
+def test_an_unknown_dataset_raises_before_any_read(db):
+    with pytest.raises(ValueError, match="^'census/abs' is not a stored Census dataset: use one of census/asm, "):
+        run("EMP", dataset="census/abs")
+    assert db == ["series"]
+
+
+def test_start_after_end_raises_before_any_read(db):
+    with pytest.raises(ValueError, match="start must be on or before end"):
+        run("VALADD", Y3, Y1)
+    assert db == []
+
+
+def test_the_end_defaults_to_today_eastern(db):
+    asyncio.run(census.census("VALADD", Y1))
+    assert db[-1] == ("indicators.census_asm", "VALADD", Y1, TODAY, ASM)
+
+
+def test_census_series_gives_every_series_with_its_table_and_ended_and_stale_flags(db):
+    assert [(s.table, s.dataset, s.series_id, s.ended, s.stale) for s in listed()] == [
+        ("indicators.census_asm", ASM, "EMP", True, None), ("indicators.census_asm", ASM, "VALADD", True, None),
+        ("indicators.census_bds", BDS, "EMP", False, True), ("indicators.census_intltrade", EXPORTS, "0", False, False),
+        ("indicators.census_intltrade", IMPORTS, "0", False, False)]
+    assert [s.model_dump(exclude={"ended", "stale"}) for s in listed()] == STORED
+
+
+def test_census_series_keeps_one_dataset_or_one_frequency_or_both(db):
+    assert [(s.dataset, s.series_id) for s in listed(dataset=BDS)] == [(BDS, "EMP")]
+    assert [s.dataset for s in listed(frequency="monthly")] == [EXPORTS, IMPORTS]
+    assert listed(dataset=ASM, frequency="monthly") == []
+    with pytest.raises(ValueError, match="^'Annual' is not a stored Census frequency: use one of annual, monthly$"):
+        listed(frequency="Annual")

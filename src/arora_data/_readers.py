@@ -7,6 +7,7 @@ from the constants below; caller input reaches SQL only as $n parameters.
 """
 from __future__ import annotations
 
+import calendar
 import datetime as dt
 from datetime import date
 from decimal import Decimal
@@ -182,6 +183,26 @@ def _select(stored: list[IndicatorSeries], label: str, dataset: str | None, freq
             raise ValueError(f"{want!r} is not a stored {label} {field}: use one of {', '.join(known)}")
         picked = [s for s in picked if getattr(s, field) == want]
     return picked
+
+
+# The length of one period: (months, days).
+_PERIOD = {"daily": (0, 1), "weekly": (0, 7), "monthly": (1, 0), "quarterly": (3, 0), "annual": (12, 0)}
+_PUBLICATION_DAYS = 120
+
+
+def _add_months(day: dt.date, months: int) -> dt.date:
+    year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
+    return dt.date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
+
+
+def _stale(latest: dt.date | None, frequency: str | None, today: dt.date) -> bool | None:
+    """True when today is after latest plus 2 periods of frequency plus 120 days for publication. None when the series
+    has no value or a frequency that _PERIOD does not have."""
+    if latest is None or frequency not in _PERIOD:
+        return None
+    months, days = _PERIOD[frequency]
+    deadline = _add_months(latest, 2 * months) + dt.timedelta(days=2 * days + _PUBLICATION_DAYS)
+    return today > deadline
 
 
 async def _indicator(table: str, list_series, hint: str, series: str, start: date, end: date | None) -> list[IndicatorValue]:

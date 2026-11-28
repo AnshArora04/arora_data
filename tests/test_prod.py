@@ -5,7 +5,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, commodities, crypto, damodaran_editions, dbnomics, eia, forex, fred, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, forex, fred, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data.dates import EASTERN, today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -838,7 +838,7 @@ def test_dbnomics_series_is_every_series_with_its_latest_labels_value_dates_coun
         first, latest = dates.get((r["dataset"], r["series_id"]), (None, None))
         expected.append(dbnomics.DbnomicsSeries(
             **dict(r), first_date=first, latest_date=latest, country=dbnomics._country(r["dataset"], r["series_id"]),
-            stale=dbnomics._stale(latest, r["frequency"], today_et())))
+            stale=_readers._stale(latest, r["frequency"], today_et())))
     stored = sync.dbnomics_series()
     assert stored == expected
     # Each dataset has a country rule, thus a new dataset fails here until _AREA names it.
@@ -865,3 +865,54 @@ def test_dbnomics_is_the_tables_values_without_the_na_rows():
     assert any(r["value"] is None for r in rows) and any(r["value"] is not None for r in rows)
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert {(v.series_id, v.units) for v in served} == {("M.U2.N.000000.4D0.ANR", "percent")}
+
+
+_CENSUS_TABLES = ("indicators.census_asm", "indicators.census_bds", "indicators.census_govs", "indicators.census_intltrade")
+_CENSUS_ROWS = """
+WITH t AS (SELECT 'indicators.census_asm' AS tbl, * FROM indicators.census_asm
+           UNION ALL SELECT 'indicators.census_bds', * FROM indicators.census_bds
+           UNION ALL SELECT 'indicators.census_govs', * FROM indicators.census_govs
+           UNION ALL SELECT 'indicators.census_intltrade', * FROM indicators.census_intltrade)
+SELECT l.*, d.first_date, d.latest_date
+  FROM (SELECT DISTINCT ON (dataset, series_id) tbl AS "table", series_id, dataset, series_name AS name, units,
+               frequency, category FROM t ORDER BY dataset, series_id, date DESC) l
+  LEFT JOIN (SELECT dataset, series_id, min(date) AS first_date, max(date) AS latest_date FROM t
+              WHERE value IS NOT NULL GROUP BY dataset, series_id) d USING (dataset, series_id)
+"""
+
+
+def test_census_series_is_every_series_of_the_4_tables_with_its_labels_value_dates_and_flags():
+    expected = [census.CensusSeries(**dict(r), ended=r["dataset"] == "census/asm",
+                                    stale=None if r["dataset"] == "census/asm" else
+                                    _readers._stale(r["latest_date"], r["frequency"], today_et()))
+                for r in query(_CENSUS_ROWS)]
+    stored = sync.census_series()
+    assert sorted(stored, key=lambda s: (s.dataset, s.series_id)) == sorted(expected, key=lambda s: (s.dataset, s.series_id))
+    assert [(s.dataset, s.series_id) for s in stored] == sorted((s.dataset, s.series_id) for s in stored)
+    assert {s.table for s in stored} == set(_CENSUS_TABLES)
+
+
+def test_census_series_filters_give_the_series_the_tables_hold_for_each_dataset_and_frequency():
+    stored = sync.census_series()
+    for dataset in {s.dataset for s in stored}:
+        assert sync.census_series(dataset=dataset) == [s for s in stored if s.dataset == dataset]
+    for frequency in {s.frequency for s in stored}:
+        assert sync.census_series(frequency=frequency) == [s for s in stored if s.frequency == frequency]
+    with pytest.raises(ValueError, match="is not a stored Census frequency"):
+        sync.census_series(frequency="weekly")
+
+
+def test_census_is_the_tables_values_and_a_shared_id_needs_the_dataset():
+    start, end = date(2015, 1, 1), date(2022, 12, 31)
+    rows = query("SELECT date, value FROM indicators.census_bds WHERE dataset = 'census/bds' AND series_id = 'EMP'"
+                 " AND date BETWEEN $1 AND $2 ORDER BY date", start, end)
+    served = sync.census("emp", start, end, dataset="census/bds")
+    assert len(rows) == 8
+    assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
+    with pytest.raises(ValueError, match="^'EMP' is a series of 2 datasets: give dataset=, one of census/asm, census/bds$"):
+        sync.census("EMP", start, end)
+    trade = query("SELECT date, value FROM indicators.census_intltrade WHERE dataset = 'census/intltrade_imports_enduse'"
+                  " AND series_id = '4' AND date BETWEEN $1 AND $2 ORDER BY date", date(2025, 1, 1), date(2025, 12, 31))
+    assert len(trade) == 12
+    assert [(v.date, v.value) for v in sync.census("Imports: consumer goods", date(2025, 1, 1), date(2025, 12, 31))] == [
+        (r["date"], r["value"]) for r in trade]

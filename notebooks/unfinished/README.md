@@ -98,3 +98,59 @@ The low and info findings (C, D, E, G, I, J) close with a fix, or when the opera
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example ONS)
 needs a country rule in `dbnomics._AREA`; the prod test fails until it has one.
+
+## census() and census_series(): function_census.ipynb
+
+Coverage report: `reports/coverage_2026-11-27/census.md`. Plan row: CEN-F. The board has no row for the Backend
+fixes yet.
+
+The 4 tables hold 53 series and 3,263 rows. All the rows are equal to the Census API. But the BDS series stop at
+2022, and the API has 2023. The ASM ended upstream with 2021: `census_series()` gives `ended=True` for its series.
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 10):
+
+- [ ] 1. BDS 2023 for the 17 BDS series: 17 values. This gap needs finding A first, then a backfill.
+- [ ] 2. End-use trade 2010-01 to 2012-12 for the 13 trade series: 468 values. Registry only (finding C).
+- [ ] 3. AIES manufacturing totals, the ASM successor, 2007 to 2024: 108 values, as a new dataset (for example
+      `census/aies`). Registry only. Do not merge it into `census/asm`: the values differ in 8 years.
+- [ ] 4. The other 27 pension codes (`PP0004` to `PP0036`): 169 values. Registry only.
+- [ ] 5. 7 more BDS measures (for example `JOB_CREATION_BIRTHS` and `DENOM`): 322 values. Registry and a backfill
+      for each year, after finding A.
+- [ ] 6. Census indicators that FRED does not have (EITS: for example total retail and food services, housing
+      completions and business applications): about 4,000 values. This gap needs findings D and E first.
+- [ ] 7. Trade by partner country: about 4,000 values for 10 partners. This gap needs findings F and G first.
+- [ ] 8. Trade by HS chapter: about 39,000 values. This gap needs finding G first.
+- [ ] 9. BDS by sector, firm age, firm size and state: not measured. This gap needs a new series id and geo first.
+- [ ] 10. Other public-sector datasets (state and local finance, public employment, state tax): not probed.
+
+The operator can drop a gap in writing. FRED holds 12 Census series already (for example `RSXFS`, `HOUST` and
+`BOPGSTB`): they are not gaps.
+
+**2. Backend clean** (findings of the report):
+
+- [ ] A (high). The BDS beat cannot advance: `time=from X` gives only 2022, and `time=2023` gives HTTP 204. The fix
+      is `YEAR=` with a probe for the latest year, then the 2023 backfill (a prod write: it needs a go).
+- [ ] B (high). The freshness check cannot see a stall: each weekday run writes all the rows again, thus
+      `max(ingested_at)` is always new. Add a budget for each table (trade about 45 days, annual about 400 days) or a
+      rule on `max(date)` for each series. Mark ASM as ended in the catalog.
+- [ ] C (medium). The trade fetch starts at 2013-01, but the API has 2010-01. Registry only.
+- [ ] D (medium, only with gap 6). The parser drops quarterly `YYYY-Qn` dates with no error.
+- [ ] E (medium, only with gap 6). EITS needs a series id of 3 parts, a filter on `error_data`, and a new table.
+- [ ] F (low, only with gaps 7 or 9). `geo="US"` is fixed in the code of both parsers.
+- [ ] G (low, only with gaps 7 or 8). The long parser keys on one code column.
+- [ ] H (low). The trade values are probably not seasonally adjusted, on a Census basis, but nobody confirmed this.
+      The `census()` docstring and the notebook say so. Backend must confirm it.
+- [ ] I (info). The upsert writes over revised values (the annual trade revision each June), and keeps no history.
+- [ ] J (info). The pension year is the fiscal year of each government. The docstring and the notebook say so.
+- [ ] K (info). The ASM shape (no 2017, `CEXTOT` stops at 2016) is the shape of the source. No fix is necessary.
+- [x] L (low). The API notice was in no attribution text. Done in `census()`: the docstring, the code comment and
+      the notebook have it.
+
+The conditional findings (D to G) close with their gaps. The low and info findings (H to K) close with a fix, or when
+the operator drops them in writing.
+
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+
+**4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new census table (for example
+for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new dataset of an ended
+survey needs `census._ENDED`.
