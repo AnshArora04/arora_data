@@ -962,9 +962,10 @@ def test_cftc_cot_series_is_each_contract_once_with_its_first_and_latest_total_r
     keys = [(s.dataset, s.contract) for s in stored]
     assert len(keys) == len(set(keys)) > 1000
     assert keys == sorted(keys)
-    assert {s.dataset for s in stored} == set(_COT_GROUPS)
+    assert {s.dataset for s in stored} >= set(_COT_GROUPS)  # CFTC-ADD datasets can land before their groups here
     assert sync.cftc_cot_series("cot_legacy_futures") == [s for s in stored if s.dataset == "cot_legacy_futures"]
-    picked = [stored[0], stored[-1], *(s for s in stored if s.contract in ("001602", "067651"))]
+    known = [s for s in stored if s.dataset in _COT_GROUPS]
+    picked = [known[0], known[-1], *(s for s in known if s.contract in ("001602", "067651"))]
     assert len(picked) == 6
     for s in picked:
         (row,) = query("SELECT min(as_of_date) AS first, max(as_of_date) AS latest FROM panels.snapshots"

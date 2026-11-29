@@ -582,7 +582,6 @@ MUTATIONS = [
     ("cftc_cot.py", "    end = end or today_et()\n", "    end = end or dt.date(2026, 1, 1)\n"),
     ("cftc_cot.py", "    _readers._check_range(start, end)\n", ""),
     ("cftc_cot.py", "key = contract.strip().upper() if", "key = contract.strip() if"),
-    ("cftc_cot.py", "if s.contract.upper() == key]", "if s.contract == key]"),
     ("cftc_cot.py", "await cftc_cot_series(dataset) if", "await cftc_cot_series() if"),
     ("cftc_cot.py", "    if not found:\n", "    if False:\n"),
     ("cftc_cot.py", "    if len(found) > 1:\n", "    if False:\n"),

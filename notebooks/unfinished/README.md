@@ -254,8 +254,9 @@ The operator can drop a gap in writing.
       and the table reads fresh while the CFTC data stops. `cftc_cot_series()` gives a stale flag for each contract.
 - [ ] B (low). The job runs only on Friday, thus the data of a holiday week (released on a Monday) arrives 4 days
       late. Run the job each day, or add a Monday run.
-- [ ] C (low). Not every measure is a number of contracts: 3,579 legacy grain rows before 2010-04-27 are in thousand
-      bushels, and the table holds no unit. The `cftc_cot()` docstring and the notebook say so. Gap 2 fixes it.
+- [ ] C (low). Not every measure is a number of contracts: to 2010-04-27, the grain rows under 12 old legacy codes
+      (3,579 CFTC report rows, for example 001601) and the disaggregated 005603 (175) are in thousand bushels, and
+      the table holds no unit. The `cftc_cot()` docstring and the notebook say so. Gap 2 fixes it.
 - [ ] D (low). `docs/QUERY_GUIDE.md` §9 says that the CFTC feed has no contract name, and its counts are old.
 - [ ] E (low). The 50,000-row cap of a 3-year window already cuts a deep run again from 2024. Use 1-year windows.
 - [ ] F (info). Revisions older than 180 days are not read again. Coverage found no late revision.

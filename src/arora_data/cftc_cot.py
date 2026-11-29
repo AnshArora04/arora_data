@@ -24,9 +24,9 @@ The functions give the rows as the table stores them, with these rules:
 - One row for each report date and trader group. long, short and spread are the open positions of the group. The
   "total" group has open_interest (all the open contracts), and in the legacy report also rept_long (the long
   positions of all the reportable traders). A field that a group does not have is None.
-- The values are numbers of contracts, with one exception: before 2010-04-27, 3,579 legacy rows of grain contracts
-  under their old codes (for example "001601", CBOT wheat to 1997) are in thousand bushels. The table does not hold
-  the units, thus the functions cannot mark these rows.
+- The values are numbers of contracts, with one exception: to 2010-04-27, the grain rows under 12 old legacy codes
+  (3,579 CFTC report rows, for example "001601", CBOT wheat to 1997) and the disaggregated "005603" (175) are in
+  thousand bushels. The table does not hold the units, thus the functions cannot mark these rows.
 - The date is the report date: the positions as of a Tuesday. The CFTC publishes them on the Friday after, at 15:30
   ET, or on the Monday after a federal holiday. Before 1992-09-30 the report was semi-monthly, and the CFTC says that
   its mid-month data can have errors that it cannot correct.
@@ -142,7 +142,7 @@ async def cftc_cot(contract: str, start: dt.date, end: dt.date | None = None,
     end = end or today_et()
     _readers._check_range(start, end)
     key = contract.strip().upper() if isinstance(contract, str) else None
-    found = [s for s in await cftc_cot_series(dataset) if s.contract.upper() == key]
+    found = [s for s in await cftc_cot_series(dataset) if s.contract == key]
     if not found:
         raise ValueError(f"{contract!r} is not a stored CFTC contract code: use a code from cftc_cot_series(), "
                          "such as 001602")
