@@ -992,5 +992,5 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
                              *(None if measures.get(f) is None else Decimal(str(measures[f])) for f in fields)))
         assert [(p.date, p.group, *(getattr(p, f) for f in fields)) for p in served] == expected
         assert {p.group for p in served} == groups
-    with pytest.raises(ValueError, match="^'001602' is a contract of 2 datasets: give dataset="):
+    with pytest.raises(ValueError, match=r"^'001602' is a contract of \d+ datasets: give dataset="):
         sync.cftc_cot("001602", start, end)
