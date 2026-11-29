@@ -2,6 +2,7 @@
 data. The FRED notebook is saved with synthetic values for the 27 copyrighted FRED series, and real public-domain ones."""
 import asyncio
 import json
+import pkgutil
 import re
 import warnings
 from datetime import date
@@ -10,16 +11,26 @@ from pathlib import Path
 
 import pytest
 
+import arora_data
 from arora_data import _db, _readers, census, crypto, forex, fred, ici, index, sync, treasury
 from arora_data.fred import FredSeries
 
 NOTEBOOKS = Path(__file__).resolve().parents[1] / "notebooks"
 # The FMP and ICI functions are the public ones whose docstring names FMP or ICI as the source; an FMP or ICI notebook
-# calls one of them (not as a method, so values.index(x) doesn't count).
+# calls one of them.
 RESTRICTED = ("Source: FMP", "Source: Investment Company Institute")
 FMP_FUNCTIONS = sorted(n for n in dir(sync) if not n.startswith("_") and callable(getattr(sync, n))
                        and any(source in (getattr(sync, n).__doc__ or "") for source in RESTRICTED))
-_CALL = re.compile(r"(?<![\w.])(" + "|".join(FMP_FUNCTIONS) + r")\(")
+_MODULES = "|".join(m.name for m in pkgutil.iter_modules(arora_data.__path__))
+
+
+def calls(*names):
+    """A call of one of names: bare, or after an arora_data module (sync.fred(, arora_data.sync.fred(, fred.fred().
+    A method of a value is not a call of the function: values.index(x) doesn't count."""
+    return re.compile(rf"(?<![\w.])(?:(?:arora_data\.)?(?:{_MODULES})\.)?({'|'.join(names)})\(")
+
+
+_CALL = calls(*FMP_FUNCTIONS)
 
 
 def code(path):
@@ -33,7 +44,7 @@ def fmp_notebooks(root, call=_CALL):
 
 
 FMP = fmp_notebooks(NOTEBOOKS)
-FRED = fmp_notebooks(NOTEBOOKS, re.compile(r"(?<![\w.])fred\("))
+FRED = fmp_notebooks(NOTEBOOKS, calls("fred"))
 
 
 def test_every_fmp_function_has_its_notebook_checked():
@@ -49,7 +60,11 @@ def test_an_fmp_notebook_in_unfinished_is_checked_and_other_notebooks_are_not(tm
     notebook(tmp_path / "unfinished" / "function_forex.ipynb", f"{FMP_FUNCTIONS[0]}('EUR', 'USD', start)")
     notebook(tmp_path / "unfinished" / "function_usda.ipynb", "usda('Corn yield', start)")
     notebook(tmp_path / "function_fred.ipynb", "fred('DGS10', start)")
-    assert fmp_notebooks(tmp_path) == [str(Path("unfinished", "function_forex.ipynb"))]
+    notebook(tmp_path / "function_bls.ipynb", "rows = sync.bls('CUUR0000SA0', start)\nrows.index(rows[0])")
+    notebook(tmp_path / "function_ofr.ipynb", "arora_data.sync.forex('EUR', 'USD', start)")
+    notebook(tmp_path / "function_bea.ipynb", "sync.fred('DFF', start)")
+    assert fmp_notebooks(tmp_path) == [str(Path("function_ofr.ipynb")), str(Path("unfinished", "function_forex.ipynb"))]
+    assert fmp_notebooks(tmp_path, calls("fred")) == ["function_bea.ipynb", "function_fred.ipynb"]
 
 
 def stdout(cell):

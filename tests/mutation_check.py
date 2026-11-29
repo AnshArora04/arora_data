@@ -595,6 +595,10 @@ MUTATIONS = [
     ('../../notebooks/_synthetic.py', '"indicators.ici": D(2025, 1, 1),', '"indicators.ici": D(2026, 3, 1),'),
     ('../../notebooks/_synthetic.py', "values[f\"all.{category}\"] = _add(values[f\"institutional.{category}\"], values[f\"retail.{category}\"])",
      "values[f\"all.{category}\"] = values[f\"institutional.{category}\"]"),
+    # The notebook guard: a call after an arora_data module counts, a method of a value does not.
+    ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})\.)?(', '('),
+    ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})', r'(?:(?:{_MODULES})'),
+    ('../../tests/test_notebooks_offline.py', r'rf"(?<![\w.])', r'rf"(?<!\w)'),
     # use_fred(): a made-up USREC, a raise for the other copyrighted FRED series, a real read for the rest.
     ('../../notebooks/_synthetic.py', "    _readers._read_values = _fred_values\n", ""),
     ('../../notebooks/_synthetic.py', 'if table != "macro.observations" or key not in FRED_COPYRIGHTED:', 'if table != "macro.observations":'),
