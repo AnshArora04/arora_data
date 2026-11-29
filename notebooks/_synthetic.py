@@ -10,9 +10,13 @@ the ids, the names and the sums of indicators.ici: a seeded random walk for each
 institutional and the retail block, on Wednesdays, far below the real fund assets. Nothing here is FMP or ICI data,
 and only the functions' inputs are replaced: their code runs unchanged.
 
+use_fred() is for the FRED notebook. The owners of 27 FRED series hold their copyright (FRED_COPYRIGHTED), and the
+other FRED series are in the public domain. use_fred() points fred() at a made-up USREC (a 0/1 monthly flag), and a
+read of the other 26 raises. Every other FRED read stays real, from prod.
+
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used, and
-tests/test_notebooks_offline.py fails if a notebook is saved after a real-data run, so FMP and ICI data isn't
-committed.
+tests/test_notebooks_offline.py fails if a notebook is saved after a real-data run, so FMP, ICI and copyrighted
+FRED data isn't committed.
 """
 from __future__ import annotations
 
@@ -32,7 +36,7 @@ from arora_data.dates import today_et
 D = dt.date
 _FIRST: dict[str, D] = {"forex.prices": D(1999, 1, 4), "commodities.prices": D(1970, 1, 2),
                         "crypto.prices": D(2017, 1, 1), "equity_indexes.prices": D(1990, 1, 2),
-                        "indicators.ici": D(2025, 1, 1)}
+                        "indicators.ici": D(2025, 1, 1), "macro.observations": D(1854, 12, 1)}
 _EARLIER = {"crypto.prices": {"BTCUSD": D(2010, 7, 17)}, "equity_indexes.prices": {"^GSPC": D(1928, 1, 3),
                                                                                     "^DJI": D(1928, 1, 3)}}
 _EUR_STYLE = {"EUR", "GBP", "AUD", "NZD"}  # quoted as XXXUSD, the others as USDXXX
@@ -180,7 +184,43 @@ async def _read_values(table: str, key: str, start: D, end: D, dataset: str | No
             for d, v in zip(days, values[key], strict=True) if start <= d <= end]
 
 
+# The FRED series of the main repo's FRED_LICENSE that are "copyrighted: citation required" (24) or "copyrighted:
+# pre-approval required" (3). shortcut: a copy of 2026-11-28 (branch feature/fred-add); update it when that list changes.
+FRED_COPYRIGHTED = frozenset({
+    "AAA", "ANFCI", "BAA", "BACTSAMFRBDAL", "CFNAI", "EXHOSLUSM495S", "GACDFSA066MSFRBPHI", "GACDISA066MSFRBNY",
+    "GDPNOW", "MEDCPIM094SFRBCLE", "MICH", "MORTGAGE15US", "MORTGAGE30US", "NFCI", "PCETRIM12M159SFRBDAL",
+    "RRPONTSYD", "SOFR", "STICKCPIM157SFRBATL", "STLFSI4", "T10YIE", "T5YIE", "TRMMEANCPIM094SFRBCLE", "UMCSENT",
+    "USREC", "BAMLC0A0CM", "BAMLH0A0HYM2", "CSUSHPISA"})
+_RECESSION_BELOW = 82  # a close of _walk() below this is a recession month: about 15% of the months
+
+
+@cache
+def _usrec() -> tuple[list[D], list[Decimal]]:
+    """A made-up USREC: 1 for a recession month, else 0, dated at the month's start, to the month before this one."""
+    days, bars = _walk("macro.observations", "USREC")
+    this_month = today_et().replace(day=1)
+    flags: dict[D, Decimal] = {}
+    for d, bar in zip(days, bars, strict=True):
+        month = d.replace(day=1)
+        if month < this_month and month not in flags:
+            flags[month] = Decimal(1 if bar[3] < _RECESSION_BELOW else 0)
+    return list(flags), list(flags.values())
+
+
+async def _fred_values(table: str, key: str, start: D, end: D, dataset: str | None = None) -> list[_readers.Value]:
+    if table != "macro.observations" or key not in FRED_COPYRIGHTED:
+        return await _READ_VALUES(table, key, start, end, dataset)  # public domain: the real values
+    if key != "USREC":
+        raise RuntimeError(f"{key} is a copyrighted FRED series with no synthetic stand-in: add one to _synthetic.py")
+    _readers._check_range(start, end)
+    months, flags = _usrec()
+    return [_readers.Value(date=m, value=f, units="+1 or 0", frequency="monthly")
+            for m, f in zip(months, flags, strict=True) if start <= m <= end]
+
+
 SYNTHETIC = "Data: synthetic"
+SYNTHETIC_FRED = "Data: real, except synthetic values for the copyrighted FRED series"
+REAL_FRED = "Data: real, from prod. Don't commit these outputs: the copyrighted FRED series can't be published."
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP and ICI can't be published."
 
 
@@ -209,3 +249,13 @@ def use() -> None:
     treasury._rows = _treasury_rows
     sync.list_series = _list_series
     print(SYNTHETIC)
+
+
+def use_fred() -> None:
+    """Point fred() at made-up values for the copyrighted FRED series, unless ARORA_REAL_DATA=1, and print which data
+    is in use. The public-domain series stay real."""
+    if os.environ.get("ARORA_REAL_DATA") == "1":
+        print(REAL_FRED)
+        return
+    _readers._read_values = _fred_values
+    print(SYNTHETIC_FRED)

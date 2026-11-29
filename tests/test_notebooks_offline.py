@@ -1,15 +1,17 @@
 """The FMP and ICI notebooks are saved with synthetic outputs only: the terms of FMP and ICI don't allow publishing their
-data."""
+data. The FRED notebook is saved with synthetic values for the 27 copyrighted FRED series, and real public-domain ones."""
 import asyncio
 import json
 import re
 import warnings
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from arora_data import _db, _readers, census, crypto, forex, fred, ici, index, sync, treasury
+from arora_data.fred import FredSeries
 
 NOTEBOOKS = Path(__file__).resolve().parents[1] / "notebooks"
 # The FMP and ICI functions are the public ones whose docstring names FMP or ICI as the source; an FMP or ICI notebook
@@ -24,13 +26,14 @@ def code(path):
     return [c for c in json.loads(path.read_text())["cells"] if c["cell_type"] == "code"]
 
 
-def fmp_notebooks(root):
-    """The notebooks under root, and under root/unfinished, that call an FMP function, as paths relative to root."""
+def fmp_notebooks(root, call=_CALL):
+    """The notebooks under root, and under root/unfinished, that call an FMP function (or call), relative to root."""
     paths = [*root.glob("*.ipynb"), *root.glob("unfinished/*.ipynb")]
-    return sorted(str(p.relative_to(root)) for p in paths if _CALL.search("\n".join("".join(c["source"]) for c in code(p))))
+    return sorted(str(p.relative_to(root)) for p in paths if call.search("\n".join("".join(c["source"]) for c in code(p))))
 
 
 FMP = fmp_notebooks(NOTEBOOKS)
+FRED = fmp_notebooks(NOTEBOOKS, re.compile(r"(?<![\w.])fred\("))
 
 
 def test_every_fmp_function_has_its_notebook_checked():
@@ -53,12 +56,15 @@ def stdout(cell):
     return "".join("".join(o.get("text", "")) for o in cell.get("outputs", []) if o.get("name") == "stdout")
 
 
-@pytest.mark.parametrize("name", FMP)
-def test_fmp_notebook_is_saved_from_a_synthetic_run(name):
+@pytest.mark.parametrize(("name", "use", "printed"), [
+    *((n, "_synthetic.use()", "Data: synthetic\n") for n in FMP),
+    *((n, "_synthetic.use_fred()", "Data: real, except synthetic values for the copyrighted FRED series\n") for n in FRED)])
+def test_fmp_notebook_is_saved_from_a_synthetic_run(name, use, printed):
+    assert FRED == ["function_fred.ipynb"]
     cells = code(NOTEBOOKS / name)
-    setup = [c for c in cells if "_synthetic.use()" in "".join(c["source"])]
+    setup = [c for c in cells if use in "".join(c["source"])]
     assert len(setup) == 1, "the setup cell that switches to synthetic data is missing"
-    assert stdout(setup[0]) == "Data: synthetic\n", "saved after a real-data run: re-run without ARORA_REAL_DATA=1"
+    assert stdout(setup[0]) == printed, "saved after a real-data run: re-run without ARORA_REAL_DATA=1"
     assert cells[0] is setup[0], "the setup cell must run before any other code"
     # One fresh run from the top: a cell run on its own, without the setup cell, would read prod.
     assert [c["execution_count"] for c in cells] == list(range(1, len(cells) + 1)), "not one run from the top: re-run all"
@@ -88,3 +94,37 @@ def test_synthetic_mode_blocks_any_read_it_does_not_replace(monkeypatch):
     assert total == {d: sum(p[d] for p in parts) for d in total}, "the synthetic parts must add up to the total"
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(census.census("VALADD", date(2020, 1, 1)))  # an indicators table other than ICI must not reach prod
+
+
+def test_fred_mode_makes_up_usrec_blocks_the_other_copyrighted_series_and_reads_the_rest(monkeypatch):
+    monkeypatch.setattr(_readers, "_read_values", _readers._read_values)
+    monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
+    monkeypatch.syspath_prepend(str(NOTEBOOKS))
+    import _synthetic
+
+    real = []
+
+    async def read_values(table, key, start, end, dataset=None):
+        real.append(key)
+        return [_readers.Value(date=start, value=Decimal(1), units="Percent", frequency="daily")] if key == "DFF" else []
+
+    async def fred_series():
+        return [FredSeries(series_id=s, name=s, units=None, frequency=None, category=None, first_date=None,
+                           latest_date=None) for s in ("BAA", "DFF", "USREC")]
+
+    monkeypatch.setattr(_synthetic, "_READ_VALUES", read_values)
+    monkeypatch.setattr(fred, "fred_series", fred_series)
+    _synthetic.use_fred()
+    months = asyncio.run(fred.fred("USREC", date(1990, 1, 1), date(2025, 12, 31)))
+    assert [m.date for m in months] == [date(y, m, 1) for y in range(1990, 2026) for m in range(1, 13)]
+    flags = [m.value for m in months]
+    assert set(flags) == {0, 1} and 0.05 < flags.count(Decimal(1)) / len(flags) < 0.4  # recessions are a minority
+    assert asyncio.run(fred.fred("DFF", date(2026, 1, 1), date(2026, 1, 2)))[0].value == 1
+    assert real == ["DFF"]  # only the public-domain series reached the real read
+    assert len(_synthetic.FRED_COPYRIGHTED) == 27
+    for key in sorted(_synthetic.FRED_COPYRIGHTED - {"USREC"}):
+        with pytest.raises(RuntimeError, match=f"^{key} is a copyrighted FRED series with no synthetic stand-in"):
+            asyncio.run(_synthetic._fred_values("macro.observations", key, date(2026, 1, 1), date(2026, 1, 2)))
+    with pytest.raises(RuntimeError, match="BAA is a copyrighted FRED series"):
+        asyncio.run(fred.fred("baa", date(2026, 1, 1)))
+    assert real == ["DFF"]

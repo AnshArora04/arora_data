@@ -14,6 +14,9 @@ fred_series() maps each series id to its name, units, frequency and category, ta
   unemployment rate and payrolls are bls("LNS14000000") and bls("CES0000000001"); derived metrics such as the
   monthly Fed funds rate (the month's mean of DFF, to 2 dp, complete months only), T10Y2Y and T5YIFR are computed
   from stored series, never stored.
+
+Most FRED series are in the public domain. The owners of 27 series (for example the ICE BofA bond indexes, S&P
+CoreLogic Case-Shiller and the University of Michigan surveys) hold their copyright: their terms apply to the values.
 """
 from __future__ import annotations
 
