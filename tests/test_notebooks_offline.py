@@ -1,5 +1,6 @@
 """The FMP and ICI notebooks are saved with synthetic outputs only: the terms of FMP and ICI don't allow publishing their
-data. The FRED notebook is saved with synthetic values for the 27 copyrighted FRED series, and real public-domain ones."""
+data. The FRED notebook is saved with synthetic values for the 27 copyrighted FRED series, and real public-domain ones.
+The sovereign_rating and sovereign_spread notebooks are saved with synthetic Moody's ratings and PRS scores."""
 import asyncio
 import json
 import pkgutil
@@ -12,7 +13,7 @@ from pathlib import Path
 import pytest
 
 import arora_data
-from arora_data import _db, _readers, census, crypto, forex, fred, ici, index, sync, treasury
+from arora_data import _damodaran, _db, _readers, census, crypto, forex, fred, ici, index, sync, treasury
 from arora_data.fred import FredSeries
 
 NOTEBOOKS = Path(__file__).resolve().parents[1] / "notebooks"
@@ -45,6 +46,7 @@ def fmp_notebooks(root, call=_CALL):
 
 FMP = fmp_notebooks(NOTEBOOKS)
 FRED = fmp_notebooks(NOTEBOOKS, calls("fred"))
+DAMODARAN = fmp_notebooks(NOTEBOOKS, calls("sovereign_rating"))  # the spread notebook calls it too
 
 
 def test_every_fmp_function_has_its_notebook_checked():
@@ -73,9 +75,11 @@ def stdout(cell):
 
 @pytest.mark.parametrize(("name", "use", "printed"), [
     *((n, "_synthetic.use()", "Data: synthetic\n") for n in FMP),
-    *((n, "_synthetic.use_fred()", "Data: real, except synthetic values for the copyrighted FRED series\n") for n in FRED)])
+    *((n, "_synthetic.use_fred()", "Data: real, except synthetic values for the copyrighted FRED series\n") for n in FRED),
+    *((n, "_synthetic.use_damodaran()", "Data: real, except synthetic Moody's ratings and PRS scores\n") for n in DAMODARAN)])
 def test_fmp_notebook_is_saved_from_a_synthetic_run(name, use, printed):
     assert FRED == ["function_fred.ipynb"]
+    assert DAMODARAN == ["function_sovereign_rating.ipynb", "function_sovereign_spread.ipynb"]
     cells = code(NOTEBOOKS / name)
     setup = [c for c in cells if use in "".join(c["source"])]
     assert len(setup) == 1, "the setup cell that switches to synthetic data is missing"
@@ -143,3 +147,42 @@ def test_fred_mode_makes_up_usrec_blocks_the_other_copyrighted_series_and_reads_
     with pytest.raises(RuntimeError, match="BAA is a copyrighted FRED series"):
         asyncio.run(fred.fred("baa", date(2026, 1, 1)))
     assert real == ["DFF"]
+
+
+def test_damodaran_mode_makes_up_ratings_and_scores_and_keeps_his_values(monkeypatch):
+    monkeypatch.setattr(_damodaran, "_fetch_rows", _damodaran._fetch_rows)
+    monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
+    monkeypatch.syspath_prepend(str(NOTEBOOKS))
+    import _synthetic
+
+    july = date(2026, 7, 1)
+
+    def row(code, basis, rating, score):
+        return _damodaran._CountryRisk(
+            edition_date=july, revision=1, entity_code=code, published_name=code, entity_type="country", region=None,
+            basis=basis, moodys_rating=rating, prs_score=score, default_spread=Decimal("0.0100"), cds_spread_net=None,
+            crp=Decimal("0.0150"), cds_crp=None, erp=Decimal("0.0570"), cds_erp=None)
+
+    # JPN's and SDN's real values here equal their made-up ones: the stand-ins must still differ from them.
+    real = [row("JPN", "rating", _synthetic._made_up("JPN", july)[0], None),
+            row("SDN", "prs", None, _synthetic._made_up("SDN", july)[1]), row("USA", "rating", "B2", None)]
+
+    async def fetch_rows(edition_date, revision):
+        assert (edition_date, revision) == (july, 1)
+        return real
+
+    monkeypatch.setattr(_synthetic, "_FETCH_ROWS", fetch_rows)
+    _synthetic.use_damodaran()
+    shown = asyncio.run(_damodaran._fetch_rows(july, 1))
+    assert [(s.moodys_rating in _synthetic._MOODYS, s.prs_score) for s in shown[::2]] == [(True, None)] * 2
+    score = shown[1].prs_score
+    assert shown[1].moodys_rating is None and score is not None and Decimal(40) <= score <= Decimal(90)
+    assert [s.moodys_rating for s in shown] != [r.moodys_rating for r in real] and shown[1].prs_score != real[1].prs_score
+    assert shown[0].moodys_rating != real[0].moodys_rating
+    keep = {"moodys_rating", "prs_score"}
+    assert [s.model_dump(exclude=keep) for s in shown] == [r.model_dump(exclude=keep) for r in real]  # his values
+    assert asyncio.run(_damodaran._fetch_rows(july, 1)) == shown  # the same on every call
+    made_up = [_synthetic._made_up(f"C{i:03d}", july) for i in range(200)]
+    assert len({m for m, _ in made_up}) == 21 and len({s for _, s in made_up}) > 100
+    april = [_synthetic._made_up(f"C{i:03d}", date(2026, 4, 1)) for i in range(200)]
+    assert 0 < sum(a != m for a, m in zip(april, made_up, strict=True)) < 60  # a few change between editions

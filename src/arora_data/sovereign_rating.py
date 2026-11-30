@@ -5,12 +5,14 @@ Each row is as he published it, never recomputed:
 - basis: which way he rated the country, 'rating' (Moody's) or 'prs' (no Moody's rating, so the PRS Group's
   composite country risk score stands in).
 - moodys_rating: the Moody's rating he uses (Aaa best, C worst), set exactly when basis is 'rating'. Where Moody's
-  has none or withdrew it, his file maps S&P's rating onto Moody's scale: in 2026-07-01 Venezuela's Moody's is
-  withdrawn, so S&P's CCC- gives Caa3.
+  has none or withdrew it, his file maps S&P's rating onto Moody's scale: in 2026-07-01 Venezuela's Moody's rating
+  is withdrawn, so its rating is S&P's, on Moody's scale.
 - prs_score: the PRS composite score, 0 to 100 (higher is safer), set exactly when basis is 'prs'.
-sovereign_spread() turns the rating or score into a default spread.
-Known source issue: in the 2026-07-01 edition Barbados's Moody's rating is typed as C in his file (B2 in 2026-04-01),
-so it carries Belarus's values: a default spread of 0.1750, crp 0.2720 and erp 0.3140.
+sovereign_spread() turns the rating or score into a default spread. The values are Moody's and PRS's: the Moody's
+terms forbid the republication of its ratings, and PRS sells its scores, thus the committed notebooks and tests
+show only made-up ones.
+Known source issue: in the 2026-07-01 edition Barbados's Moody's rating is typed as Belarus's in his file (a
+different rating in 2026-04-01), so it carries Belarus's values: a default spread of 0.1750, crp 0.2720 and erp 0.3140.
 """
 from __future__ import annotations
 

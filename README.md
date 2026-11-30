@@ -208,8 +208,11 @@ synthetic data: the terms of FMP and ICI don't allow displaying their data publi
 made-up data in `notebooks/_synthetic.py`, run through the functions' own, unchanged code. The owners of 27 FRED
 series (for example the ICE BofA bond indexes and S&P CoreLogic Case-Shiller) hold their copyright, thus the FRED
 notebook shows made-up values for them (`FRED_COPYRIGHTED` in `notebooks/_synthetic.py`). The other FRED series are
-in the public domain and stay real. An internal run with `ARORA_REAL_DATA=1` reads the real data, and
-`tests/test_notebooks_offline.py` fails if such a run is saved.
+in the public domain and stay real. The Damodaran sovereign_rating and sovereign_spread notebooks show made-up
+values in 2 columns: `moodys_rating` and `prs_score`. Damodaran's file repeats these third-party values, but the
+Moody's terms forbid the republication of its ratings, and the PRS Group sells its scores. His own values stay real.
+An internal run with `ARORA_REAL_DATA=1` reads the real data, and `tests/test_notebooks_offline.py` fails if such a
+run is saved.
 
 The New York Fed data in `function_nyfed.ipynb` stays under the New York Fed's Terms of Use at newyorkfed.org, not
 this repository's terms, and the notebook carries its full notice. arora_data is not affiliated with the New York Fed.

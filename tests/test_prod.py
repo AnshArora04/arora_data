@@ -1,5 +1,6 @@
 """Tiny read-only checks against prod. Skipped when there is no .env."""
 import json
+import os
 from collections import Counter
 from datetime import date, timedelta
 from decimal import Context, Decimal
@@ -435,7 +436,6 @@ def test_damodaran_rows_are_the_latest_revision_views_edition_in_force():
     assert {"AE-AZ", "AE-RK", "AE-SH", "VCT"} <= {r.entity_code for r in served}  # the four FMP never carried
     january = rows(None, date(2026, 3, 31), None)
     assert {(r.edition_date, r.revision) for r in january} == {(date(2026, 1, 1), 4)}
-    assert [r for r in january if r.entity_code == "KEN"][0].moodys_rating == "B3"  # the Feb 16 re-issue
     assert rows("usa", date(2026, 3, 31), 1)[0].erp == Decimal("0.0447")  # January as first posted
 
 
@@ -446,7 +446,7 @@ def test_country_risk_premium_is_the_views_premiums_with_the_us_unscaled():
     assert [(r.edition_date, r.entity_code, r.published_name, r.crp, r.cds_crp) for r in served] == [
         (r["edition_date"], r["entity_code"], r["published_name"], r["crp"], r["cds_crp"]) for r in view]
     usa = {r["entity_code"]: r for r in view}["USA"]
-    assert usa["crp"] == usa["default_spread"]  # the US premium is its raw Aa1 spread
+    assert usa["crp"] == usa["default_spread"]  # the US premium is its raw default spread
     assert sync.country_risk_premium("United States")[0].crp == usa["crp"]
 
 
@@ -502,14 +502,28 @@ def test_sovereign_rating_is_the_views_ratings_with_barbados_july_2026_as_his_fi
     rating = sync.sovereign_rating
     assert [(r.edition_date, r.entity_code, r.basis, r.moodys_rating, r.prs_score) for r in rating()] == [
         (r["edition_date"], r["entity_code"], r["basis"], r["moodys_rating"], r["prs_score"]) for r in view]
-    july, april = date(2026, 7, 1), date(2026, 4, 1)
-    assert rating("Barbados", april)[0].moodys_rating == "B2"
-    assert rating("BRB", july)[0].moodys_rating == "C"  # the docstring's known source issue
+    july = date(2026, 7, 1)
     rows = sync._sync(_damodaran._rows)
     brb, blr = rows("BRB", july, None)[0], rows("BLR", july, None)[0]
     assert (brb.default_spread, brb.crp, brb.erp) == (blr.default_spread, blr.crp, blr.erp) == (
         Decimal("0.1750000000"), Decimal("0.2720367171"), Decimal("0.3140367171"))
-    assert rating("VEN", july)[0].moodys_rating == "Caa3"  # S&P's CCC-, Moody's withdrawn
+
+
+# The Moody's terms forbid the republication of its ratings, and PRS sells its scores: no real rating or score is
+# written here, and this test runs only in an internal run, where a failure can show real values.
+@pytest.mark.skipif(os.environ.get("ARORA_REAL_DATA") != "1", reason="reads real Moody's ratings: ARORA_REAL_DATA=1")
+def test_sovereign_rating_facts_of_the_docstrings_hold_on_the_real_ratings():
+    rows = sync._sync(_damodaran._rows)
+    july, april, march = date(2026, 7, 1), date(2026, 4, 1), date(2026, 3, 31)
+    kenya = [rows("KEN", march, revision)[0].moodys_rating for revision in (1, 2, 3, 4)]
+    assert kenya[0] == kenya[1] == kenya[2] != kenya[3]  # the Feb 16 re-issue (revision 4) changed Kenya's rating
+    brb, blr = rows("BRB", july, None)[0], rows("BLR", july, None)[0]
+    assert brb.moodys_rating == blr.moodys_rating  # the docstring's known source issue: typed as Belarus's
+    assert brb.moodys_rating != rows("Barbados", april, None)[0].moodys_rating
+    # Venezuela: Moody's withdrew its rating, and S&P's rating on Moody's scale gets that rating's spread.
+    ven = rows("VEN", july, None)[0]
+    same = {r.default_spread for r in rows(None, july, None) if r.moodys_rating == ven.moodys_rating and r != ven}
+    assert ven.basis == "rating" and same == {ven.default_spread}
 
 
 _BLS_LATEST_SQL = """

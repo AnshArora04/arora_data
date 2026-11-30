@@ -14,6 +14,11 @@ use_fred() is for the FRED notebook. The owners of 27 FRED series hold their cop
 other FRED series are in the public domain. use_fred() points fred() at a made-up USREC (a 0/1 monthly flag), and a
 read of the other 26 raises. Every other FRED read stays real, from prod.
 
+use_damodaran() is for the sovereign_rating and sovereign_spread notebooks. Damodaran's file repeats Moody's ratings
+and PRS Group scores: the Moody's terms forbid the republication of its ratings, and PRS sells its scores. Thus
+use_damodaran() gives made-up moodys_rating and prs_score values. His own values (basis, spreads, premiums and the CDS
+columns) stay real, from prod.
+
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used, and
 tests/test_notebooks_offline.py fails if a notebook is saved after a real-data run, so FMP, ICI and copyrighted
 FRED data isn't committed.
@@ -29,7 +34,7 @@ from bisect import bisect_left, bisect_right
 from decimal import Decimal
 from functools import cache, lru_cache
 
-from arora_data import _db, _readers, catalog, crypto, forex, ici, index, sync, treasury
+from arora_data import _damodaran, _db, _readers, catalog, crypto, forex, ici, index, sync, treasury
 from arora_data.commodities import COMMODITIES
 from arora_data.dates import today_et
 
@@ -218,9 +223,42 @@ async def _fred_values(table: str, key: str, start: D, end: D, dataset: str | No
             for m, f in zip(months, flags, strict=True) if start <= m <= end]
 
 
+# Moody's scale, best to worst: the made-up ratings use its names.
+_MOODYS = ("Aaa", "Aa1", "Aa2", "Aa3", "A1", "A2", "A3", "Baa1", "Baa2", "Baa3", "Ba1", "Ba2", "Ba3", "B1", "B2", "B3",
+           "Caa1", "Caa2", "Caa3", "Ca", "C")
+_FETCH_ROWS = _damodaran._fetch_rows
+
+
+def _made_up(country: str, edition: D) -> tuple[str, Decimal]:
+    """A made-up rating and PRS score (40 to 90, in steps of 0.25) for country: the same in most editions, and one
+    notch or one point away in about 1 edition in 10."""
+    base = random.Random(f"damodaran/{country}")  # noqa: S311 - made-up data, not a secret
+    notch, score = base.randrange(len(_MOODYS)), base.randrange(164, 357)
+    move = random.Random(f"damodaran/{country}/{edition}").choice([0] * 18 + [-1, 1])  # noqa: S311
+    notch = min(max(notch + move, 0), len(_MOODYS) - 1)
+    return _MOODYS[notch], (Decimal(score + 4 * move) / 4).quantize(Decimal("0.01"))
+
+
+async def _damodaran_rows(edition_date: D, revision: int) -> list[_damodaran._CountryRisk]:
+    """The real rows of the edition, with a made-up moodys_rating where basis is 'rating' and a made-up prs_score where
+    basis is 'prs', as in the real rows. A made-up value never equals the real one, thus no output shows a real value."""
+    rows = []
+    for r in await _FETCH_ROWS(edition_date, revision):
+        rating, score = _made_up(r.entity_code, edition_date)
+        if rating == r.moodys_rating:
+            rating = _MOODYS[(_MOODYS.index(rating) + 1) % len(_MOODYS)]
+        if score == r.prs_score:
+            score -= Decimal("0.25")
+        rows.append(r.model_copy(update={"moodys_rating": rating if r.basis == "rating" else None,
+                                         "prs_score": score if r.basis == "prs" else None}))
+    return rows
+
+
 SYNTHETIC = "Data: synthetic"
 SYNTHETIC_FRED = "Data: real, except synthetic values for the copyrighted FRED series"
 REAL_FRED = "Data: real, from prod. Don't commit these outputs: the copyrighted FRED series can't be published."
+SYNTHETIC_DAMODARAN = "Data: real, except synthetic Moody's ratings and PRS scores"
+REAL_DAMODARAN = "Data: real, from prod. Don't commit these outputs: Moody's ratings and PRS scores can't be published."
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP and ICI can't be published."
 
 
@@ -259,3 +297,13 @@ def use_fred() -> None:
         return
     _readers._read_values = _fred_values
     print(SYNTHETIC_FRED)
+
+
+def use_damodaran() -> None:
+    """Point the Damodaran functions at made-up Moody's ratings and PRS scores, unless ARORA_REAL_DATA=1, and print
+    which data is in use. His own values stay real."""
+    if os.environ.get("ARORA_REAL_DATA") == "1":
+        print(REAL_DAMODARAN)
+        return
+    _damodaran._fetch_rows = _damodaran_rows
+    print(SYNTHETIC_DAMODARAN)

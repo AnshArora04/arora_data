@@ -9,8 +9,8 @@ Two exceptions in his files, served as published:
   mature premium plus the US's raw spread;
 - the 2017-01-05 edition's countries without a Moody's rating (basis 'prs'): erp is as his file has it and isn't
   the mature premium plus crp (Guinea: 0.2000, not 0.0569 + 0.1208).
-Known source issue: in the 2026-07-01 edition Barbados's Moody's rating is typed as C in his file, so it carries
-Belarus's values (erp 0.3140).
+Known source issue: in the 2026-07-01 edition Barbados's Moody's rating is typed as Belarus's in his file, so it
+carries Belarus's values (erp 0.3140).
 """
 from __future__ import annotations
 

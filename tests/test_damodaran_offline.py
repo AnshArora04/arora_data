@@ -26,7 +26,7 @@ EDITIONS = [edition(JUL25, 1, (2025, 7, 2), True),
 def row(code, name, crp, edition_date=JAN26, revision=2):
     return dm._CountryRisk(edition_date=edition_date, revision=revision, entity_code=code, published_name=name,
                            entity_type="subnational" if "-" in code else "country", region="Region",
-                           moodys_rating="Aa1", basis="rating", prs_score=None, default_spread=Decimal(crp),
+                           moodys_rating="Ba1", basis="rating", prs_score=None, default_spread=Decimal(crp),
                            cds_spread_net=None, crp=Decimal(crp), cds_crp=None, erp=Decimal("0.0423") + Decimal(crp),
                            cds_erp=None)
 

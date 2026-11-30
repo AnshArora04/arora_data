@@ -608,6 +608,19 @@ MUTATIONS = [
     ('../../notebooks/_synthetic.py', "_RECESSION_BELOW = 82", "_RECESSION_BELOW = 200"),
     ('../../notebooks/_synthetic.py', '"macro.observations": D(1854, 12, 1)}', '"macro.observations": D(1995, 1, 1)}'),
     ('../../notebooks/_synthetic.py', "if start <= m <= end]", "if True]"),
+    # Damodaran: made-up Moody's ratings and PRS scores (offline), and the docstring facts on the real ones (test_prod.py
+    # with ARORA_REAL_DATA=1).
+    ('../../notebooks/_synthetic.py', "    _damodaran._fetch_rows = _damodaran_rows\n", ""),
+    ('../../notebooks/_synthetic.py', "        if rating == r.moodys_rating:\n", "        if False:\n"),
+    ('../../notebooks/_synthetic.py', "        if score == r.prs_score:\n", "        if False:\n"),
+    ('../../notebooks/_synthetic.py', '"moodys_rating": rating if r.basis == "rating" else None', '"moodys_rating": rating'),
+    ('../../notebooks/_synthetic.py', '"prs_score": score if r.basis == "prs" else None', '"prs_score": score'),
+    ('../../notebooks/_synthetic.py', "choice([0] * 18 + [-1, 1])", "choice([0])"),
+    ('../../notebooks/_synthetic.py', 'random.Random(f"damodaran/{country}")', 'random.Random("damodaran")'),
+    ('../../notebooks/_synthetic.py', "(Decimal(score + 4 * move) / 4)", "(Decimal(score + 4 * move))"),
+    ('../../notebooks/_synthetic.py', '== "1":\n        print(REAL_DAMODARAN)', '!= "1":\n        print(REAL_DAMODARAN)'),
+    ('../../tests/test_notebooks_offline.py', 'calls("sovereign_rating"))', 'calls("sovereign_spread"))'),
+    ("_damodaran.py", "rows = await _fetch_rows(picked.edition_date, picked.revision)", "rows = await _fetch_rows(picked.edition_date, 1)"),
     # Damodaran: the shared read's edition, revision and country (offline), then the SQL (test_prod.py).
     ("_damodaran.py", "e.edition_date <= on]", "e.edition_date < on]"),
     ("_damodaran.py", "ed = max(before)", "ed = min(before)"),
