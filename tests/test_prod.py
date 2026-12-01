@@ -829,6 +829,7 @@ def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
                   " count(*) FILTER (WHERE frequency IS NULL) AS no_frequency FROM indicators.usda")
     assert dict(dates[0]) == {"not_jan1": 0, "not_month_start": 0, "no_frequency": 0}
     stored = sync.usda_series()
+    assert len(stored) == 48 and len({s.dataset for s in stored}) == 21  # 7 commodity, 7 price, 3 stocks, 4 inventory
     suffix = {"monthly": " | MONTHLY", "point_in_time": " | POINT IN TIME"}
     assert {s.frequency for s in stored} == {"annual", *suffix}
     assert all(s.series_id.endswith(suffix[s.frequency or ""]) for s in stored if s.frequency != "annual")

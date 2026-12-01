@@ -8,7 +8,7 @@ example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU". The id of a NASS for
 for example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU | MONTHLY". An id is in one dataset only. The names are
 shorter, for example "Corn price received".
 
-The datasets on 2026-11-30 (48 series in 20 datasets):
+The datasets on 2026-11-30 (48 series in 21 datasets):
 - usda/corn, usda/soybeans, usda/wheat, usda/cotton, usda/cattle, usda/hogs and usda/milk: one for each commodity,
   for example its production, yield and price received. All are annual, in the NASS calendar-year form ("YEAR").
 - usda/corn_price, usda/soybeans_price, usda/wheat_price, usda/cotton_price, usda/calves_price, usda/hogs_price and

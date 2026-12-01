@@ -34,7 +34,10 @@ async def country_risk_premium(country: str | None = None, on: dt.date | None = 
 
     The edition is picked by its edition_date and its newest revision, not by the date he posted it. Thus a backtest
     can see values that were not public on on: on=2026-01-05 gives revision 4 of the 2026-01-01 edition, first seen
-    on 2026-02-17. For the revision that was public on a date, give revision= (damodaran_editions() has first_seen_at).
+    on 2026-02-17. For the revision that was public on a date, give revision=. damodaran_editions() has first_seen_at,
+    the first evidence we have of each revision: for an edition that the backfill found, it is the backfill date
+    (2026-11-12), not the post date. Before the first revision of an edition was seen (for the 2026-01-01 edition,
+    revision 1 on 2026-01-07), give an earlier on, which picks the edition before it.
     """
     rows = await _damodaran._rows(country, on, revision)
     return [CountryRiskPremium(**r.model_dump(include=set(CountryRiskPremium.model_fields))) for r in rows]
