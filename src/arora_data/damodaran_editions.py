@@ -46,7 +46,16 @@ class CrpEdition(_Row):
 
 async def damodaran_editions() -> list[CrpEdition]:
     """Every stored edition at every revision, oldest first, latest marking each edition's newest. Source: Aswath
-    Damodaran, NYU Stern."""
+    Damodaran, NYU Stern.
+
+    For backtests: sovereign_rating(), sovereign_spread(), country_risk_premium() and equity_risk_premium() pick the
+    edition by its edition_date and its newest revision, not by the date he posted it. Thus a backtest can see values
+    that were not public on on: on=2026-01-05 gives revision 4 of the 2026-01-01 edition, first seen on 2026-02-17.
+    For the revision that was public on a date, give revision=. first_seen_at is the first evidence we have of each
+    revision: for a file that the backfill downloaded from his site, it is the backfill date (2026-11-12), not the
+    post date. Before the first revision of an edition was seen (for the 2026-01-01 edition, revision 1 on
+    2026-01-07), give an earlier on, which picks the edition before it.
+    """
     async with connection() as conn:
         return [CrpEdition(**{**dict(r), "first_seen_at": r["first_seen_at"].astimezone(EASTERN)})
                 for r in await fetch(conn, _EDITIONS_SQL)]
