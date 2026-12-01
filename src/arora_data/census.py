@@ -9,18 +9,18 @@ tables, thus a series that the main repo adds or removes needs no change here. c
 dataset, name, units, frequency, category, ended flag and stale flag of each series id. These labels come from the
 latest row of the series.
 
-The datasets on 2026-11-27:
+The datasets on 2026-11-30:
 - census/asm (indicators.census_asm): the Annual Survey of Manufactures, for example "VALADD" (value added) and
   "RCPTOT" (total value of shipments). Annual, 2002 to 2021, with no 2017. "CEXTOT" (capital expenditures) stops at
   2016. The ASM ended with survey year 2021, thus its series have ended=True. Its successor is the Annual Integrated
   Economic Survey (AIES), which the tables do not hold now.
 - census/bds (indicators.census_bds): the Business Dynamics Statistics, for example "JOB_CREATION_RATE" and
-  "ESTABS_ENTRY". Annual, 1978 to 2022. The Census Bureau has 2023, but the tables do not hold it now.
+  "ESTABS_ENTRY". Annual, 1978 to 2023.
 - census/govs_pension (indicators.census_govs): the Annual Survey of Public Pensions, for example "PP0001" (total
-  contributions). Annual, 2012 to 2025. "PP0011" and "PP0016" start in 2017. The year is the fiscal year of each
-  government, stored as 1 January of that year.
+  contributions). Annual, 2012 to 2025. "PP0007" to "PP0011" and "PP0016" start in 2017. The year is the fiscal
+  year of each government, stored as 1 January of that year.
 - census/intltrade_exports_enduse and census/intltrade_imports_enduse (indicators.census_intltrade): US goods exports
-  and imports by end-use category, monthly from 2013. The ids are the end-use codes: "0" (foods, feeds and beverages)
+  and imports by end-use category, monthly from 2010. The ids are the end-use codes: "0" (foods, feeds and beverages)
   to "6" (exports only: goods n.e.c. and reexports). The values are probably not seasonally adjusted, on a Census
   basis (the Coverage check of 2026-11-27 could not confirm this). FRED BOPGSTB is seasonally adjusted, on a
   balance-of-payments basis: do not compare the two directly.
@@ -58,7 +58,7 @@ from arora_data.dates import today_et
 # their rows.
 
 # The labels of the latest row of each series, the first and latest dates that have a value, and the table of the
-# series. The 4 tables are small (3,263 rows on 2026-11-27), thus one pass over each is fast.
+# series. The 4 tables are small (3,812 rows on 2026-11-30), thus one pass over each is fast.
 _SERIES_SQL = """
 SELECT * FROM (
   (SELECT DISTINCT ON (dataset, series_id) 'indicators.census_asm' AS "table", series_id, dataset,
