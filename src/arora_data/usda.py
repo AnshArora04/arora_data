@@ -4,26 +4,40 @@ Source: USDA NASS Quick Stats, via indicators.usda.
 The series are the series that indicators.usda holds. The main repo's usda source writes them. Each call reads the
 table, thus a new series needs no change here. usda_series() gives the dataset, name, units, frequency and category of
 each series id. These labels come from the latest row of the series. The ids are the NASS "short_desc" text, for
-example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU". The names are shorter, for example "Corn price received".
+example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU". The id of a NASS form other than "YEAR" ends in its form,
+for example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU | MONTHLY". An id is in one dataset only. The names are
+shorter, for example "Corn price received".
 
-The datasets are one for each commodity: usda/corn, usda/soybeans, usda/wheat, usda/cotton, usda/cattle, usda/hogs
-and usda/milk. usda_series(dataset=..., frequency=...) gives only the series of one dataset or one frequency.
+The datasets on 2026-11-30 (48 series in 20 datasets):
+- usda/corn, usda/soybeans, usda/wheat, usda/cotton, usda/cattle, usda/hogs and usda/milk: one for each commodity,
+  for example its production, yield and price received. All are annual, in the NASS calendar-year form ("YEAR").
+- usda/corn_price, usda/soybeans_price, usda/wheat_price, usda/cotton_price, usda/calves_price, usda/hogs_price and
+  usda/milk_price: the price received in 2 forms. The " | MONTHLY" series (frequency "monthly") start from 1908 to
+  1913, and milk in 1980. The " | MARKETING YEAR" series (frequency "annual") are the marketing-year averages.
+- usda/corn_stocks, usda/soybeans_stocks and usda/wheat_stocks: grain stocks on 1 Mar, 1 Jun, 1 Sep and 1 Dec
+  (" | POINT IN TIME", frequency "point_in_time").
+- usda/hogs_inventory, usda/cattle_inventory, usda/milk_cows_inventory and usda/cattle_on_feed: head counts on the
+  NASS survey dates (frequency "point_in_time"). Cattle on feed is monthly, for feedlots of 1,000 or more head.
+usda_series(dataset=..., frequency=...) gives only the series of one dataset or one frequency.
 
 The functions give the rows as the table stores them, with these rules:
 - All the values are US national values, from the NASS surveys.
-- All the series are annual, in the NASS calendar-year form (NASS reference period "YEAR"). A value has the first
-  day of its year: 2025 is 2025-01-01. A price is the average of the calendar year, not of the marketing year.
+- An annual value (the NASS forms "YEAR" and "MARKETING YEAR") has the first day of its year: 2025 is 2025-01-01. A
+  monthly value has the first day of its month. A point_in_time value has the date of its survey, the first day of
+  a month ("FIRST OF SEP" is 1 September).
+- A calendar-year price is the average of the calendar year. A marketing-year price is the average of the crop's
+  marketing year, which starts in another month (corn and soybeans 1 Sep, wheat 1 Jun). It has 1 Jan of the year
+  of its NASS label.
 - The values are in the NASS units, for example "$/BU", "$/CWT" (dollars per hundredweight), "$/LB", "BU",
   "BU/ACRE", "LB", "LB/ACRE", "480 LB BALES" and "HEAD".
 - The calendar-year prices start in 1996, and the hog price in 1988. NASS has no calendar-year price before that.
 - "HOGS - INVENTORY" has only 2 values (2024 and 2025), because NASS gives the calendar-year form only for those
-  years.
+  years. The hog inventory on the survey dates is "HOGS - INVENTORY | POINT IN TIME", from 1866.
 - The values of the current year are NASS estimates. NASS revises them, and the main repo then writes over the earlier
   values. The table does not keep the earlier values.
 - A NULL value is a year with no NASS value. The functions do not give these years, and do not fill them.
 - The functions do not give the geo column.
-- The main repo can add more series, datasets and frequencies (for example monthly prices). The functions read them
-  with no change here, and usda_series(frequency=...) then keeps one frequency.
+- The main repo can add more series, datasets and frequencies. The functions read them with no change here.
 """
 from __future__ import annotations
 
@@ -39,7 +53,7 @@ from arora_data import _readers
 _TABLE = "indicators.usda"
 
 # The labels of the latest row of each series, and the first and latest dates that have a value. The table is
-# small (1,570 rows on 2026-11-27), thus one pass over it is fast.
+# small (14,349 rows on 2026-11-30), thus one pass over it is fast.
 _SERIES_SQL = """
 SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_date, d.latest_date
   FROM (SELECT DISTINCT ON (dataset, series_id) dataset, series_id, series_name AS name, units, frequency, category
@@ -61,8 +75,8 @@ async def usda_series(dataset: str | None = None, frequency: str | None = None) 
     """Each USDA NASS series by id, with its dataset, name, units, frequency and category. Source: USDA NASS Quick
     Stats, via indicators.usda.
 
-    dataset (for example "usda/corn") and frequency (now only "annual") keep only the series that have that value. A
-    value that no stored series has raises ValueError.
+    dataset (for example "usda/corn") and frequency ("annual", "monthly" or "point_in_time" on 2026-11-30) keep only
+    the series that have that value. A value that no stored series has raises ValueError.
     """
     return _readers._select(await _readers._indicator_series(_SERIES_SQL), "USDA", dataset, frequency)
 
@@ -72,7 +86,8 @@ async def usda(series: str, start: dt.date, end: dt.date | None = None) -> list[
     NASS Quick Stats.
 
     series is the id or the name of a series from usda_series(), for example "CORN, GRAIN - PRICE RECEIVED, MEASURED
-    IN $ / BU" or "corn price received" (any case). An annual value has the first day of its year. The function does
-    not give years with no value. An unknown series, or a name of two series, raises ValueError.
+    IN $ / BU" or "corn price received" (any case). An annual value has the first day of its year, and a monthly or
+    point_in_time value the first day of its month. The function does not give periods with no value. An unknown
+    series, or a name of two series, raises ValueError.
     """
     return await _readers._indicator(_TABLE, usda_series, _HINT, series, start, end)

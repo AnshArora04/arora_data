@@ -821,13 +821,24 @@ def test_usda_is_the_tables_values():
     assert sync.usda(" corn, grain - price received, measured in $ / bu", start, end) == served
 
 
-def test_usda_annual_dates_and_first_years_are_the_ones_the_docstring_names():
+def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
     # The docstring names these facts. A USDA-ADD load that changes them must also change the docstring.
-    annual = query("SELECT count(*) FILTER (WHERE frequency = 'annual' AND date <> date_trunc('year', date)::date)"
-                   " AS not_jan1, count(*) FILTER (WHERE frequency IS NULL) AS no_frequency FROM indicators.usda")
-    assert dict(annual[0]) == {"not_jan1": 0, "no_frequency": 0}
+    dates = query("SELECT count(*) FILTER (WHERE frequency = 'annual' AND date <> date_trunc('year', date)::date)"
+                  " AS not_jan1, count(*) FILTER (WHERE frequency <> 'annual'"
+                  " AND date <> date_trunc('month', date)::date) AS not_month_start,"
+                  " count(*) FILTER (WHERE frequency IS NULL) AS no_frequency FROM indicators.usda")
+    assert dict(dates[0]) == {"not_jan1": 0, "not_month_start": 0, "no_frequency": 0}
+    stored = sync.usda_series()
+    suffix = {"monthly": " | MONTHLY", "point_in_time": " | POINT IN TIME"}
+    assert {s.frequency for s in stored} == {"annual", *suffix}
+    assert all(s.series_id.endswith(suffix[s.frequency or ""]) for s in stored if s.frequency != "annual")
+    commodities = {"usda/corn", "usda/soybeans", "usda/wheat", "usda/cotton", "usda/cattle", "usda/hogs", "usda/milk"}
+    assert all(s.frequency == "annual" and " | " not in s.series_id for s in stored if s.dataset in commodities)
+    marketing = [s for s in stored if s.series_id.endswith(" | MARKETING YEAR")]
+    assert len(marketing) == 7
+    assert {(s.frequency, s.dataset.endswith("_price")) for s in marketing} == {("annual", True)}
     first = {s.series_id: s.first_date for s in sync.usda_series(frequency="annual")}
-    prices = {i: d for i, d in first.items() if "PRICE RECEIVED" in i}
+    prices = {i: d for i, d in first.items() if "PRICE RECEIVED" in i and " | " not in i}  # the calendar-year form
     assert len(prices) == 7
     assert prices.pop("HOGS - PRICE RECEIVED, MEASURED IN $ / CWT") == date(1988, 1, 1)
     assert set(prices.values()) == {date(1996, 1, 1)}
