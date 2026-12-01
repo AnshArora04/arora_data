@@ -36,6 +36,10 @@ async def sovereign_rating(country: str | None = None, on: dt.date | None = None
     country is an ISO alpha-3 code, AE-AZ, AE-RK or AE-SH for the emirates, or a name from that edition (any case);
     None gives every country. revision defaults to the edition's newest (damodaran_editions() lists them). An unknown
     country or revision, or a date before the first edition, raises ValueError.
+
+    The edition is picked by its edition_date and its newest revision, not by the date he posted it. Thus a backtest
+    can see values that were not public on on: on=2026-01-05 gives revision 4 of the 2026-01-01 edition, first seen
+    on 2026-02-17. For the revision that was public on a date, give revision= (damodaran_editions() has first_seen_at).
     """
     rows = await _damodaran._rows(country, on, revision)
     return [SovereignRating(**r.model_dump(include=set(SovereignRating.model_fields))) for r in rows]
