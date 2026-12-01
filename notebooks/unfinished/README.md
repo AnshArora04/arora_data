@@ -160,8 +160,8 @@ The operator can drop a gap in writing. FRED holds 12 Census series already (for
 The conditional findings (D to G) close with their gaps. The low and info findings (H to K) close with a fix, or when
 the operator drops them in writing.
 
-**3. Coverage proof:** [x] PASS on 2026-11-30 04:30 ET after CEN-ADD: 59 of 59 series, 3,812 rows equal to the
-API (`reports/coverage_2026-11-29/census_proof.md`).
+**3. Coverage proof:** [ ] A proof after CEN-ADD passed 2026-11-30 (59/59, 3,812 rows); the final proof is due
+after conditions 1 and 2.
 
 **4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-11-30). A new census
 table (for example for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new
