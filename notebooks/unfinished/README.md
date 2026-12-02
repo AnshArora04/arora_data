@@ -27,15 +27,21 @@ Then do these steps:
 
 Coverage report: `reports/coverage_2026-11-27/usda.md`. Plan row: USDA-ADD.
 
-The table holds only the calendar-year form (NASS reference period "YEAR") of each series: 19 series, 1,570 rows.
+After USDA-ADD (main repo #317 and #322, loaded on 2026-11-30), the table holds 48 series in 21 datasets, in 3
+forms: 34 annual, 7 monthly and 7 point_in_time series. On 2026-12-01 it holds 14,356 rows. No Coverage proof
+checked these rows yet.
 
 **1. Desired coverage** (national NASS rows):
 
-- [ ] Monthly prices received for the 7 price series: 8,916 rows, and 642 marketing-year averages. The
-      calendar-year prices start only in 1996 (hogs in 1988).
-- [ ] Acreage planted and harvested for corn, soybeans, wheat and cotton: 1,016 rows.
-- [ ] Grain stocks on 4 dates each year for corn, soybeans and wheat: 1,105 rows.
-- [ ] Livestock inventory on given dates: 1,100 rows. This replaces the 2-row "HOGS - INVENTORY" series.
+- [x] Monthly prices received for the 7 price series: 8,916 rows, and 642 marketing-year averages. The
+      calendar-year prices start only in 1996 (hogs in 1988). Loaded by USDA-ADD: 8,923 monthly rows on
+      2026-12-01 (the daily run added October 2026) and 642 marketing-year rows.
+- [x] Acreage planted and harvested for corn, soybeans, wheat and cotton: 1,016 rows. Loaded by USDA-ADD: 8
+      series, 1,016 rows.
+- [x] Grain stocks on 4 dates each year for corn, soybeans and wheat: 1,105 rows. Loaded by USDA-ADD: 1,105
+      rows.
+- [x] Livestock inventory on given dates: 1,100 rows. Loaded by USDA-ADD: 4 series, 1,100 rows. The 2-row
+      "HOGS - INVENTORY" series stays in `usda/hogs`.
 - [ ] Cattle price for 500 lb or more: 30 calendar-year rows and 2,291 monthly rows.
 - [ ] Monthly milk production: 1,228 rows.
 - [ ] Slaughter: 238 calendar-year rows and 986 monthly rows.
@@ -45,17 +51,18 @@ The table holds only the calendar-year form (NASS reference period "YEAR") of ea
 
 **2. Backend clean** (findings of the report):
 
-- [ ] A (high: it blocks gaps 2, 3, 4, 6, 8 and 9). The parser keys one row for each year. Monthly, point-in-time
-      and marketing-year rows of one series get the same date, and the last row wins.
-- [ ] B (medium). A fetch of a full commodity can reach the 50,000-row cap of Quick Stats. Fetch each new series by its
-      `short_desc`.
+- [x] A (high: it blocks gaps 2, 3, 4, 6, 8 and 9). The parser keys one row for each year. Monthly, point-in-time
+      and marketing-year rows of one series get the same date, and the last row wins. Done in #322: each NASS
+      form has its own series id and dates.
+- [x] B (medium). A fetch of a full commodity can reach the 50,000-row cap of Quick Stats. Fetch each new series by its
+      `short_desc`. Done in #322: 14 new sources, each with its own `short_desc`.
 - [x] C (low). No USDA timeout or time budget. Done in #317.
 - [ ] D (info). NASS revises the current-year estimates, and the upsert writes over them with no history. Fix it, or
       get the operator's decision in writing.
 
 **3. Coverage proof:** [ ] a new proof after USDA-ADD.
 
-**4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data.
+**4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-12-01).
 
 **5. Human check:**
 
