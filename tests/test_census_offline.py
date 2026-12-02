@@ -11,6 +11,7 @@ from arora_data import _readers, census
 
 # The ids, tables, datasets, labels and dates are prod values of 2026-11-27. The NULL value is a test case.
 ASM, BDS, EXPORTS, IMPORTS = "census/asm", "census/bds", "census/intltrade_exports_enduse", "census/intltrade_imports_enduse"
+GOVS = "census/govs_pension"
 TODAY = date(2026, 11, 27)
 
 
@@ -127,6 +128,21 @@ def test_census_series_gives_every_series_with_its_table_and_ended_and_stale_fla
         ("indicators.census_bds", BDS, "EMP", False, True), ("indicators.census_intltrade", EXPORTS, "0", False, False),
         ("indicators.census_intltrade", IMPORTS, "0", False, False)]
     assert [s.model_dump(exclude={"ended", "stale"}) for s in listed()] == STORED
+
+
+@pytest.mark.parametrize(("dataset", "latest", "today", "stale"), [
+    (BDS, date(2023, 1, 1), date(2026, 12, 1), False), (BDS, date(2021, 1, 1), date(2026, 12, 1), True),
+    (BDS, date(2022, 1, 1), date(2026, 12, 1), True), (BDS, date(2023, 1, 1), date(2027, 5, 1), False),
+    (BDS, date(2023, 1, 1), date(2027, 5, 2), True), (GOVS, date(2023, 1, 1), date(2026, 12, 1), True)])
+def test_bds_has_2_years_more_for_publication_than_the_other_datasets(db, monkeypatch, dataset, latest, today, stale):
+    # On 2026-12-01 the newest BDS year on the Census API is 2023. Its last fresh day is 2023 + 2 years + 850 days.
+    # An annual pension series with the same date is stale (120 days).
+    async def stored():
+        return [row("bds", "EMP", dataset, "Number of employees", "count", "annual", "Business Dynamics",
+                    date(1978, 1, 1), latest)]
+    monkeypatch.setattr(census, "_stored", stored)
+    monkeypatch.setattr(census, "today_et", lambda: today)
+    assert [s.stale for s in listed()] == [stale]
 
 
 def test_census_series_keeps_one_dataset_or_one_frequency_or_both(db):

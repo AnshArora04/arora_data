@@ -36,7 +36,8 @@ The functions give the rows as the tables store them, with these rules:
 - The main repo reads the full history on each run. Thus the revisions replace the earlier values, and the tables do
   not keep the earlier values.
 - stale is True when today (US/Eastern) is after the latest date with a value plus 2 periods of the series' frequency
-  plus 120 days (_readers._stale). For a series of an ended survey (_ENDED), ended is True and stale is None.
+  plus the publication days of its dataset (_readers._stale): 120 days, and 850 days (2 years plus 120 days) for
+  census/bds. For a series of an ended survey (_ENDED), ended is True and stale is None.
 - The functions do not give the geo column.
 """
 from __future__ import annotations
@@ -95,6 +96,10 @@ ORDER BY dataset, series_id
 # The datasets of surveys that ended upstream. ASM ended with survey year 2021 (Coverage check of 2026-11-27).
 _ENDED = frozenset({"census/asm"})
 
+# Days from the end of a period to its publication, when not 120. The BDS gives year Y about 2 years after Y ends:
+# on 2026-11-27 the API had 2023, and 2024 gave HTTP 204 (Coverage check of 2026-11-27).
+_PUBLICATION_DAYS = {"census/bds": 2 * 365 + 120}
+
 _HINT = "Census series: use an id or name from census_series(), such as JOB_CREATION_RATE or 'Value added'"
 
 
@@ -125,7 +130,8 @@ async def census_series(dataset: str | None = None, frequency: str | None = None
     stored: list[_readers.IndicatorSeries] = []
     for r in await _stored():
         ended = r["dataset"] in _ENDED
-        stale = None if ended else _readers._stale(r["latest_date"], r["frequency"], today)
+        stale = None if ended else _readers._stale(r["latest_date"], r["frequency"], today,
+                                                   _PUBLICATION_DAYS.get(r["dataset"], _readers._PUBLICATION_DAYS))
         stored.append(CensusSeries(**r, ended=ended, stale=stale))
     # _select gives back items it got, thus each is a CensusSeries. No PEP 695 generic: requires-python is >=3.11.
     return cast(list[CensusSeries], _readers._select(stored, "Census", dataset, frequency))

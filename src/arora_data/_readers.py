@@ -195,13 +195,14 @@ def _add_months(day: dt.date, months: int) -> dt.date:
     return dt.date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
 
 
-def _stale(latest: dt.date | None, frequency: str | None, today: dt.date) -> bool | None:
-    """True when today is after latest plus 2 periods of frequency plus 120 days for publication. None when the series
-    has no value or a frequency that _PERIOD does not have."""
+def _stale(latest: dt.date | None, frequency: str | None, today: dt.date,
+           publication_days: int = _PUBLICATION_DAYS) -> bool | None:
+    """True when today is after latest plus 2 periods of frequency plus publication_days (default 120). None when the
+    series has no value or a frequency that _PERIOD does not have."""
     if latest is None or frequency not in _PERIOD:
         return None
     months, days = _PERIOD[frequency]
-    deadline = _add_months(latest, 2 * months) + dt.timedelta(days=2 * days + _PUBLICATION_DAYS)
+    deadline = _add_months(latest, 2 * months) + dt.timedelta(days=2 * days + publication_days)
     return today > deadline
 
 

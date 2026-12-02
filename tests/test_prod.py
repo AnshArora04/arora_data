@@ -911,7 +911,8 @@ SELECT l.*, d.first_date, d.latest_date
 def test_census_series_is_every_series_of_the_4_tables_with_its_labels_value_dates_and_flags():
     expected = [census.CensusSeries(**dict(r), ended=r["dataset"] == "census/asm",
                                     stale=None if r["dataset"] == "census/asm" else
-                                    _readers._stale(r["latest_date"], r["frequency"], today_et()))
+                                    _readers._stale(r["latest_date"], r["frequency"], today_et(),
+                                                    850 if r["dataset"] == "census/bds" else 120))
                 for r in query(_CENSUS_ROWS)]
     stored = sync.census_series()
     assert sorted(stored, key=lambda s: (s.dataset, s.series_id)) == sorted(expected, key=lambda s: (s.dataset, s.series_id))

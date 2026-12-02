@@ -119,8 +119,10 @@ fixes yet.
 
 After CEN-ADD (the federal run of 2026-11-30), the 4 tables hold 59 series and 3,812 rows. All the rows are equal to
 the Census API (Coverage proof: `reports/coverage_2026-11-29/census_proof.md`). The BDS series hold 2023, the latest
-year of the API, but `stale` is True for them: the rule allows 2 years plus 120 days after 2023-01-01. The ASM ended
-upstream with 2021: `census_series()` gives `ended=True` for its series.
+year of the API. Their `stale` is False: the BDS gives year Y about 2 years after Y ends, thus `census_series()` allows
+850 days (2 years plus 120 days) for its publication, and 120 days for the other datasets (BDS-STALE, 2026-12-01).
+Before this fix, the 120 days made all 17 BDS series stale. The ASM ended upstream with 2021: `census_series()` gives
+`ended=True` for its series.
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 10):
 
