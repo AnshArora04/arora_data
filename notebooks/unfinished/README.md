@@ -58,8 +58,8 @@ and 0 rows missing. The other 12 rows are newer than those files (11 October 202
 - [ ] 10. The optional rank-4 inventory series: "HOGS, BREEDING - INVENTORY" and "HOGS, MARKET - INVENTORY"
       (1963-2026), and "CATTLE, ON FEED - INVENTORY" with domain TOTAL (1 Jan and 1 Jul, 1965-2026): 500 rows. In
       scope (operator, 2026-12-04). Not loaded.
-- [ ] 11. The Crop Production forecasts of soybeans and cotton: rows not counted, because the 2026-11-27 report did
-      not pull them (report finding E). In scope (operator, 2026-12-04). Not loaded. A count needs a NASS call (a go).
+- [ ] 11. The Crop Production forecasts and yields of soybeans and cotton: 529 rows in 20 series (4 datasets), counted
+      from NASS on 2026-12-04 (usda_step4.md (b)). In scope (operator, 2026-12-04). Not loaded.
 
 **2. Backend clean** (findings of the report):
 
