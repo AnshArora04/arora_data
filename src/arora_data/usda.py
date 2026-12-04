@@ -41,6 +41,9 @@ The functions give the rows as the table stores them, with these rules:
 - The calendar-year prices start in 1996, and the hog price in 1988. NASS has no calendar-year price before that.
 - "HOGS - INVENTORY" has only 2 values (2024 and 2025), because NASS gives the calendar-year form only for those
   years. The hog inventory on the survey dates is "HOGS - INVENTORY | POINT IN TIME", from 1866.
+- "MILK - PRODUCTION, MEASURED IN LB | MONTHLY" has no months for April to December 1982 and for 1986 to 1997. NASS
+  gives only quarter totals for these years, and the table does not hold quarter totals. The annual series "MILK -
+  PRODUCTION, MEASURED IN LB" has these years (Coverage proof of 2026-12-04).
 - The values of the current year are NASS estimates. NASS revises them, and the main repo then writes over the earlier
   values. The table does not keep the earlier values.
 - A NULL value is a year with no NASS value. The functions do not give these years, and do not fill them.

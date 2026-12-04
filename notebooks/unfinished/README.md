@@ -29,7 +29,8 @@ Coverage report: `reports/coverage_2026-11-27/usda.md`. Plan row: USDA-ADD.
 
 After USDA-ADD (main repo #317, #322 and #343; the last load on 2026-12-03), the table holds 72 series in 31
 datasets, in 3 forms: 52 annual (13 of them NASS forecasts), 13 monthly and 7 point_in_time series. On 2026-12-04
-it holds 19,572 rows. No Coverage proof checked these rows yet.
+it holds 19,572 rows. The Coverage proof of 2026-12-04 found 19,560 rows equal to the saved NASS rows of 2026-11-27
+and 0 rows missing. The other 12 rows are newer than those files (11 October 2026 values and 1 NASS revision).
 
 **1. Desired coverage** (national NASS rows):
 
@@ -44,14 +45,21 @@ it holds 19,572 rows. No Coverage proof checked these rows yet.
       "HOGS - INVENTORY" series stays in `usda/hogs`.
 - [x] Cattle price for 500 lb or more: 30 calendar-year rows and 2,291 monthly rows. Loaded by #343: 30
       calendar-year rows, and 2,293 monthly rows (1,407 for cattle and 886 for steers and heifers).
-- [x] Monthly milk production: 1,228 rows. Loaded by #343: 1,009 rows, from 1930-01. This is 219 rows fewer than
-      the report: the Coverage proof must explain the difference.
+- [x] Monthly milk production: 1,009 rows. Loaded by #343: 1,009 rows, from 1930-01. The report gave 1,228 rows,
+      because its count included 219 NASS quarter totals (Coverage proof of 2026-12-04, section 3).
+- [x] M. Milk production quarter totals with no NASS months (1982 Q2 to Q4, 1986 to 1997): 51 rows. Dropped by the
+      operator on 2026-12-04. The annual series has these years.
 - [x] Slaughter: 238 calendar-year rows and 986 monthly rows. Loaded by #343: 238 and 986 rows (hogs; cattle
       calendar-year only).
 - [x] Soybean crush and corn for ethanol: 281 monthly rows and 21 calendar-year rows. Loaded by #343: 283
       monthly rows and 21 calendar-year rows.
 - [x] Crop production forecasts for corn and wheat: 356 rows. The report calls this gap optional: load it, or get
       the operator's decision in writing. Loaded by #343: 13 series, 356 rows.
+- [ ] 10. The optional rank-4 inventory series: "HOGS, BREEDING - INVENTORY" and "HOGS, MARKET - INVENTORY"
+      (1963-2026), and "CATTLE, ON FEED - INVENTORY" with domain TOTAL (1 Jan and 1 Jul, 1965-2026): 500 rows. In
+      scope (operator, 2026-12-04). Not loaded.
+- [ ] 11. The Crop Production forecasts of soybeans and cotton: rows not counted, because the 2026-11-27 report did
+      not pull them (report finding E). In scope (operator, 2026-12-04). Not loaded. A count needs a NASS call (a go).
 
 **2. Backend clean** (findings of the report):
 
@@ -64,7 +72,8 @@ it holds 19,572 rows. No Coverage proof checked these rows yet.
 - [ ] D (info). NASS revises the current-year estimates, and the upsert writes over them with no history. Fix it, or
       get the operator's decision in writing.
 
-**3. Coverage proof:** [ ] a new proof after USDA-ADD.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-04/usda_proof.md` (2026-12-04): PASS for the 72 series. The
+12 rows newer than the saved NASS files were not checked against NASS.
 
 **4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-12-04).
 
