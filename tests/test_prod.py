@@ -1,6 +1,7 @@
 """Tiny read-only checks against prod. Skipped when there is no .env."""
 import json
 import os
+import re
 from collections import Counter
 from datetime import date, timedelta
 from decimal import Context, Decimal
@@ -829,18 +830,22 @@ def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
                   " count(*) FILTER (WHERE frequency IS NULL) AS no_frequency FROM indicators.usda")
     assert dict(dates[0]) == {"not_jan1": 0, "not_month_start": 0, "no_frequency": 0}
     stored = sync.usda_series()
-    assert len(stored) == 48 and len({s.dataset for s in stored}) == 21  # 7 commodity, 7 price, 3 stocks, 4 inventory
+    # 7 commodity, 7 price, 3 stocks, 4 inventory, 6 other monthly and 4 forecast datasets
+    assert len(stored) == 72 and len({s.dataset for s in stored}) == 31
     suffix = {"monthly": " | MONTHLY", "point_in_time": " | POINT IN TIME"}
     assert {s.frequency for s in stored} == {"annual", *suffix}
     assert all(s.series_id.endswith(suffix[s.frequency or ""]) for s in stored if s.frequency != "annual")
     commodities = {"usda/corn", "usda/soybeans", "usda/wheat", "usda/cotton", "usda/cattle", "usda/hogs", "usda/milk"}
     assert all(s.frequency == "annual" and " | " not in s.series_id for s in stored if s.dataset in commodities)
+    forecasts = [s for s in stored if s.dataset.endswith("_forecast")]
+    assert len(forecasts) == 13 and all(s.frequency == "annual" for s in forecasts)
+    assert all(re.search(r" \| (JUL|AUG|SEP|OCT|NOV) FORECAST$", s.series_id) for s in forecasts)
     marketing = [s for s in stored if s.series_id.endswith(" | MARKETING YEAR")]
     assert len(marketing) == 7
     assert {(s.frequency, s.dataset.endswith("_price")) for s in marketing} == {("annual", True)}
     first = {s.series_id: s.first_date for s in sync.usda_series(frequency="annual")}
     prices = {i: d for i, d in first.items() if "PRICE RECEIVED" in i and " | " not in i}  # the calendar-year form
-    assert len(prices) == 7
+    assert len(prices) == 8
     assert prices.pop("HOGS - PRICE RECEIVED, MEASURED IN $ / CWT") == date(1988, 1, 1)
     assert set(prices.values()) == {date(1996, 1, 1)}
     assert [(v.date.year, v.units) for v in sync.usda("HOGS - INVENTORY", date(1866, 1, 1))] == [

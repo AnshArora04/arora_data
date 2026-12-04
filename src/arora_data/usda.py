@@ -8,9 +8,10 @@ example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU". The id of a NASS for
 for example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU | MONTHLY". An id is in one dataset only. The names are
 shorter, for example "Corn price received".
 
-The datasets on 2026-11-30 (48 series in 21 datasets):
+The datasets on 2026-12-04 (72 series in 31 datasets):
 - usda/corn, usda/soybeans, usda/wheat, usda/cotton, usda/cattle, usda/hogs and usda/milk: one for each commodity,
-  for example its production, yield and price received. All are annual, in the NASS calendar-year form ("YEAR").
+  for example its production, yield, acreage, price received, slaughter, crush and corn for fuel alcohol. All are
+  annual, in the NASS calendar-year form ("YEAR").
 - usda/corn_price, usda/soybeans_price, usda/wheat_price, usda/cotton_price, usda/calves_price, usda/hogs_price and
   usda/milk_price: the price received in 2 forms. The " | MONTHLY" series (frequency "monthly") start from 1908 to
   1913, and milk in 1980. The " | MARKETING YEAR" series (frequency "annual") are the marketing-year averages.
@@ -18,18 +19,25 @@ The datasets on 2026-11-30 (48 series in 21 datasets):
   (" | POINT IN TIME", frequency "point_in_time").
 - usda/hogs_inventory, usda/cattle_inventory, usda/milk_cows_inventory and usda/cattle_on_feed: head counts on the
   NASS survey dates (frequency "point_in_time"). Cattle on feed is monthly, for feedlots of 1,000 or more head.
+- usda/cattle_price, usda/steers_heifers_price, usda/hogs_slaughter, usda/milk_production, usda/soybeans_crush and
+  usda/corn_fuel_alcohol: other monthly series (" | MONTHLY"): the price of cattle and of steers and heifers of 500 lb
+  or more, the commercial hog slaughter, the milk production, the soybean crush and the corn for fuel alcohol.
+- usda/corn_production_forecast, usda/corn_yield_forecast, usda/wheat_production_forecast and
+  usda/wheat_yield_forecast: the NASS Crop Production forecasts (" | <MON> FORECAST", for example " | AUG FORECAST",
+  frequency "annual"). Each forecast month is one series.
 usda_series(dataset=..., frequency=...) gives only the series of one dataset or one frequency.
 
 The functions give the rows as the table stores them, with these rules:
 - All the values are US national values, from the NASS surveys.
-- An annual value (the NASS forms "YEAR" and "MARKETING YEAR") has the first day of its year: 2025 is 2025-01-01. A
+- An annual value (the NASS forms "YEAR", "MARKETING YEAR" and "<MON> FORECAST") has the first day of its year: 2025
+  is 2025-01-01. A forecast value is the forecast of that crop year, made in that month. A
   monthly value has the first day of its month. A point_in_time value has the date of its survey, the first day of
   a month ("FIRST OF SEP" is 1 September).
 - A calendar-year price is the average of the calendar year. A marketing-year price is the average of the crop's
   marketing year, which starts in another month (corn and soybeans 1 Sep, wheat 1 Jun). It has 1 Jan of the year
   of its NASS label.
-- The values are in the NASS units, for example "$/BU", "$/CWT" (dollars per hundredweight), "$/LB", "BU",
-  "BU/ACRE", "LB", "LB/ACRE", "480 LB BALES" and "HEAD".
+- The values are in the NASS units, for example "$/BU", "$/CWT" (dollars per hundredweight), "$/LB", "ACRES", "BU",
+  "BU/ACRE", "LB", "LB/ACRE", "480 LB BALES", "HEAD" and "TONS".
 - The calendar-year prices start in 1996, and the hog price in 1988. NASS has no calendar-year price before that.
 - "HOGS - INVENTORY" has only 2 values (2024 and 2025), because NASS gives the calendar-year form only for those
   years. The hog inventory on the survey dates is "HOGS - INVENTORY | POINT IN TIME", from 1866.
@@ -53,7 +61,7 @@ from arora_data import _readers
 _TABLE = "indicators.usda"
 
 # The labels of the latest row of each series, and the first and latest dates that have a value. The table is
-# small (14,349 rows on 2026-11-30), thus one pass over it is fast.
+# small (19,572 rows on 2026-12-04), thus one pass over it is fast.
 _SERIES_SQL = """
 SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_date, d.latest_date
   FROM (SELECT DISTINCT ON (dataset, series_id) dataset, series_id, series_name AS name, units, frequency, category
@@ -75,7 +83,7 @@ async def usda_series(dataset: str | None = None, frequency: str | None = None) 
     """Each USDA NASS series by id, with its dataset, name, units, frequency and category. Source: USDA NASS Quick
     Stats, via indicators.usda.
 
-    dataset (for example "usda/corn") and frequency ("annual", "monthly" or "point_in_time" on 2026-11-30) keep only
+    dataset (for example "usda/corn") and frequency ("annual", "monthly" or "point_in_time" on 2026-12-04) keep only
     the series that have that value. A value that no stored series has raises ValueError.
     """
     return _readers._select(await _readers._indicator_series(_SERIES_SQL), "USDA", dataset, frequency)

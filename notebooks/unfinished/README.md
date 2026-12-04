@@ -27,9 +27,9 @@ Then do these steps:
 
 Coverage report: `reports/coverage_2026-11-27/usda.md`. Plan row: USDA-ADD.
 
-After USDA-ADD (main repo #317 and #322, loaded on 2026-11-30), the table holds 48 series in 21 datasets, in 3
-forms: 34 annual, 7 monthly and 7 point_in_time series. On 2026-12-01 it holds 14,356 rows. No Coverage proof
-checked these rows yet.
+After USDA-ADD (main repo #317, #322 and #343; the last load on 2026-12-03), the table holds 72 series in 31
+datasets, in 3 forms: 52 annual (13 of them NASS forecasts), 13 monthly and 7 point_in_time series. On 2026-12-04
+it holds 19,572 rows. No Coverage proof checked these rows yet.
 
 **1. Desired coverage** (national NASS rows):
 
@@ -42,12 +42,16 @@ checked these rows yet.
       rows.
 - [x] Livestock inventory on given dates: 1,100 rows. Loaded by USDA-ADD: 4 series, 1,100 rows. The 2-row
       "HOGS - INVENTORY" series stays in `usda/hogs`.
-- [ ] Cattle price for 500 lb or more: 30 calendar-year rows and 2,291 monthly rows.
-- [ ] Monthly milk production: 1,228 rows.
-- [ ] Slaughter: 238 calendar-year rows and 986 monthly rows.
-- [ ] Soybean crush and corn for ethanol: 281 monthly rows and 21 calendar-year rows.
-- [ ] Crop production forecasts for corn and wheat: 356 rows. The report calls this gap optional: load it, or get
-      the operator's decision in writing.
+- [x] Cattle price for 500 lb or more: 30 calendar-year rows and 2,291 monthly rows. Loaded by #343: 30
+      calendar-year rows, and 2,293 monthly rows (1,407 for cattle and 886 for steers and heifers).
+- [x] Monthly milk production: 1,228 rows. Loaded by #343: 1,009 rows, from 1930-01. This is 219 rows fewer than
+      the report: the Coverage proof must explain the difference.
+- [x] Slaughter: 238 calendar-year rows and 986 monthly rows. Loaded by #343: 238 and 986 rows (hogs; cattle
+      calendar-year only).
+- [x] Soybean crush and corn for ethanol: 281 monthly rows and 21 calendar-year rows. Loaded by #343: 283
+      monthly rows and 21 calendar-year rows.
+- [x] Crop production forecasts for corn and wheat: 356 rows. The report calls this gap optional: load it, or get
+      the operator's decision in writing. Loaded by #343: 13 series, 356 rows.
 
 **2. Backend clean** (findings of the report):
 
@@ -62,7 +66,7 @@ checked these rows yet.
 
 **3. Coverage proof:** [ ] a new proof after USDA-ADD.
 
-**4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-12-01).
+**4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-12-04).
 
 **5. Human check:**
 
