@@ -71,8 +71,8 @@ and 0 rows missing. The other 12 rows are newer than those files (11 October 202
 - [x] B (medium). A fetch of a full commodity can reach the 50,000-row cap of Quick Stats. Fetch each new series by its
       `short_desc`. Done in #322: 14 new sources, each with its own `short_desc`.
 - [x] C (low). No USDA timeout or time budget. Done in #317.
-- [ ] D (info). NASS revises the current-year estimates, and the upsert writes over them with no history. Fix it, or
-      get the operator's decision in writing.
+- [x] D (info). NASS revises the current-year estimates, and the upsert writes over them with no history. Fix it, or
+      get the operator's decision in writing. Dropped by the operator in writing, 2026-12-05.
 
 **3. Coverage proof:** [x] `reports/coverage_2026-12-04/usda_proof.md` (2026-12-04): PASS for the 72 series. The
 12 rows newer than the saved NASS files were not checked against NASS.
@@ -99,9 +99,9 @@ gives a `stale` flag for each series.
 - [ ] 6. RBA cash rate target, and Australia CPI, trimmed-mean CPI and unemployment (RBA): 4 series, 5,200 values.
       This gap needs finding B first.
 
-The report also asks for a decision on the 53 stale series: keep them with the stale flag, or move them to direct
-sources. This decision is for Control and the operator. If the series move to other tables, they leave
-`dbnomics()`.
+The report also asked for a decision on the 53 stale series: keep them with the stale flag, or move them to direct
+sources. [x] Decided by the operator in writing, 2026-12-05: the 53 stale series stay in `dbnomics()` with the
+stale flag.
 
 **2. Backend clean** (findings of the report):
 
@@ -111,11 +111,13 @@ sources. This decision is for Control and the operator. If the series move to ot
       must use the start of the period.
 - [ ] C (low). The parser stores each "NA" as a row with a NULL value (185 rows on 2026-11-27).
 - [ ] D (low). The AMECO series mix European Commission forecasts with outturns, with no flag and no history.
-- [ ] E (info). The upsert writes over revised values, and the table keeps no history.
+- [x] E (info). The upsert writes over revised values, and the table keeps no history. Dropped by the operator in
+      writing, 2026-12-05.
 - [x] F (none). No row cap: the single-series fetch gives the full series.
 - [ ] G (low). DBnomics has no request timeout or time budget of its own.
 - [x] H (none). One date for each period: no duplicate dates.
-- [ ] I (info). The `geo` column is never set. `dbnomics()` takes the country from the series code.
+- [x] I (info). The `geo` column is never set. `dbnomics()` takes the country from the series code. Dropped by the
+      operator in writing, 2026-12-05.
 - [ ] J (low). One `commercial_ok` flag for all of DBnomics cannot show the BIS condition or a non-commercial source.
 
 The low and info findings (C, D, E, G, I, J) close with a fix, or when the operator drops them in writing.
@@ -175,9 +177,12 @@ The operator can drop a gap in writing. FRED holds 12 Census series already (for
 - [ ] G (low, only with gaps 7 or 8). The long parser keys on one code column.
 - [ ] H (low). The trade values are probably not seasonally adjusted, on a Census basis, but nobody confirmed this.
       The `census()` docstring and the notebook say so. Backend must confirm it.
-- [ ] I (info). The upsert writes over revised values (the annual trade revision each June), and keeps no history.
-- [ ] J (info). The pension year is the fiscal year of each government. The docstring and the notebook say so.
-- [ ] K (info). The ASM shape (no 2017, `CEXTOT` stops at 2016) is the shape of the source. No fix is necessary.
+- [x] I (info). The upsert writes over revised values (the annual trade revision each June), and keeps no history.
+      Dropped by the operator in writing, 2026-12-05.
+- [x] J (info). The pension year is the fiscal year of each government. The docstring and the notebook say so. Dropped
+      by the operator in writing, 2026-12-05.
+- [x] K (info). The ASM shape (no 2017, `CEXTOT` stops at 2016) is the shape of the source. No fix is necessary.
+      Dropped by the operator in writing, 2026-12-05.
 - [x] L (low). The API notice was in no attribution text. Done in `census()`: the docstring, the code comment and
       the notebook have it.
 
@@ -209,6 +214,7 @@ its outputs: `tests/test_notebooks_offline.py` fails if you do.
 
 - [ ] 1. The MMF weeks 2026-11-04, 11-11, 11-18 and 11-24: 72 values. No code: the operator loads the current file
       (a prod write: it needs a go). Week 11-04 leaves the 20-week ICI file at about 2027-03-24, and then it is lost.
+      Go given by the operator, 2026-12-05; Backend loads it.
 - [ ] 2. The number of share classes of each MMF series: 18 series. This gap needs finding E first.
 - [ ] 3. Weekly combined long-term fund flows and ETF net issuance: 9 series. Code first.
 - [ ] 4. Weekly long-term mutual fund flows: 9 main series and 12 detail series. Code first.
@@ -235,12 +241,12 @@ The operator can drop a gap in writing.
       series.
 - [ ] F (low). A holiday week can end on a Tuesday (2026-11-24). `ici_expected_week` expects a Wednesday and sends a
       false reminder. `ici()` does not move a date to a fixed weekday.
-- [ ] G (info). The loader writes nothing when the newest week is already stored, thus it does not load a revision to
-      an older week.
-- [ ] H (info). The values are whole USD millions, thus the sums can differ by 1. The `ici()` docstring and the
-      notebook say so.
-- [ ] I (info). The download URL has the year 2025 in it. It is still the live link, and the main repo never
-      fetches it.
+- [x] G (info). The loader writes nothing when the newest week is already stored, thus it does not load a revision to
+      an older week. Dropped by the operator in writing, 2026-12-05.
+- [x] H (info). The values are whole USD millions, thus the sums can differ by 1. The `ici()` docstring and the
+      notebook say so. Dropped by the operator in writing, 2026-12-05.
+- [x] I (info). The download URL has the year 2025 in it. It is still the live link, and the main repo never fetches
+      it. Dropped by the operator in writing, 2026-12-05.
 
 The low and info findings (E to I) close with a fix, or when the operator drops them in writing.
 
@@ -289,10 +295,12 @@ The operator can drop a gap in writing.
       the table holds no unit. The `cftc_cot()` docstring and the notebook say so. Gap 2 fixes it.
 - [ ] D (low). `docs/QUERY_GUIDE.md` §9 says that the CFTC feed has no contract name, and its counts are old.
 - [ ] E (low). The 50,000-row cap of a 3-year window already cuts a deep run again from 2024. Use 1-year windows.
-- [ ] F (info). Revisions older than 180 days are not read again. Coverage found no late revision.
-- [ ] G (info). Before 1992-09-30 the report is semi-monthly, with mid-month errors that the CFTC cannot correct.
-      The `cftc_cot()` docstring and the notebook say so.
-- [ ] H (info). `DataProvider("cftc").notes` names only the legacy dataset.
+- [x] F (info). Revisions older than 180 days are not read again. Coverage found no late revision. Dropped by the
+      operator in writing, 2026-12-05.
+- [x] G (info). Before 1992-09-30 the report is semi-monthly, with mid-month errors that the CFTC cannot correct. The
+      `cftc_cot()` docstring and the notebook say so. Dropped by the operator in writing, 2026-12-05.
+- [x] H (info). `DataProvider("cftc").notes` names only the legacy dataset. Dropped by the operator in writing,
+      2026-12-05.
 
 The low and info findings (B to H) close with a fix, or when the operator drops them in writing.
 
@@ -340,11 +348,15 @@ The operator can drop a gap in writing.
       4.5 % more than the number of filings. Some Form 4 rows under a ticker are trades in another company's stock.
 - [ ] E (low). 155 polled tickers have no rows: 148 have no filing of the 5 forms (gap 4), and 7 are not in the SEC's
       ticker map.
-- [ ] F (info). `raw_text` is NULL and `parsed` is false in all rows.
-- [ ] G (info). `ingested_at` is not the time when a row was first seen: 92 % of the rows have 2026-11-27.
-- [ ] H (info). `filing_url` works. 1,749 URLs end at the folder, and a Form 4 URL opens the SEC's formatted view.
-- [ ] I (info). `period_of_report`: 2 NULL, and 46 after `filed_date`, as at the SEC.
-- [ ] J (info). The giant-table guards are safe after the statistics reset.
+- [x] F (info). `raw_text` is NULL and `parsed` is false in all rows. Dropped by the operator in writing, 2026-12-05.
+- [x] G (info). `ingested_at` is not the time when a row was first seen: 92 % of the rows have 2026-11-27. Dropped by
+      the operator in writing, 2026-12-05.
+- [x] H (info). `filing_url` works. 1,749 URLs end at the folder, and a Form 4 URL opens the SEC's formatted view.
+      Dropped by the operator in writing, 2026-12-05.
+- [x] I (info). `period_of_report`: 2 NULL, and 46 after `filed_date`, as at the SEC. Dropped by the operator in
+      writing, 2026-12-05.
+- [x] J (info). The giant-table guards are safe after the statistics reset. Dropped by the operator in writing,
+      2026-12-05.
 - [ ] K (low, Functions, 2026-12-05). Only 2,643 of the 58,645 table pages are all-visible, and the table has no
       vacuum or analyze on record. Thus the ticker list in `filings_series()` reads one table page for each ticker:
       0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it.
