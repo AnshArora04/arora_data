@@ -212,9 +212,9 @@ its outputs: `tests/test_notebooks_offline.py` fails if you do.
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 9; each one is under the ICI terms):
 
-- [ ] 1. The MMF weeks 2026-11-04, 11-11, 11-18 and 11-24: 72 values. No code: the operator loads the current file
-      (a prod write: it needs a go). Week 11-04 leaves the 20-week ICI file at about 2027-03-24, and then it is lost.
-      Go given by the operator, 2026-12-05; Backend loads it.
+- [x] 1. The MMF weeks 2026-11-04, 11-11, 11-18 and 11-24: 72 values. Loaded on 2026-11-29 by `ici_manual_load`
+      (360 rows, 07-15 to 11-24, from `mm_summary_data_2026.xls`). Backend checked all 360 values on 2026-12-05: 0
+      missing, 0 different. Each new week needs a new ICI download, then the loader adds 18 rows.
 - [ ] 2. The number of share classes of each MMF series: 18 series. This gap needs finding E first.
 - [ ] 3. Weekly combined long-term fund flows and ETF net issuance: 9 series. Code first.
 - [ ] 4. Weekly long-term mutual fund flows: 9 main series and 12 detail series. Code first.
