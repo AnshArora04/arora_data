@@ -603,6 +603,8 @@ MUTATIONS = [
     ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})\.)?(', '('),
     ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})', r'(?:(?:{_MODULES})'),
     ('../../tests/test_notebooks_offline.py', r'rf"(?<![\w.])', r'rf"(?<!\w)'),
+    # The notebooks in the schema folders of unfinished/ (unfinished/indicators/function_ici.ipynb) are checked too.
+    ('../../tests/test_notebooks_offline.py', 'root.glob("unfinished/**/*.ipynb")', 'root.glob("unfinished/*.ipynb")'),
     # use_fred(): a made-up USREC, a raise for the other copyrighted FRED series, a real read for the rest.
     ('../../notebooks/_synthetic.py', "    _readers._read_values = _fred_values\n", ""),
     ('../../notebooks/_synthetic.py', 'if table != "macro.observations" or key not in FRED_COPYRIGHTED:', 'if table != "macro.observations":'),

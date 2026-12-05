@@ -2,6 +2,8 @@
 
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
+Each notebook is in the folder of the prod schema of its table: `indicators/` (usda, census, dbnomics and ici) and
+`panels/` (cftc_cot).
 
 ## The graduation rule
 
@@ -19,11 +21,11 @@ A function leaves this folder only when all of these conditions are true:
 
 Then do these steps:
 
-1. Move the notebook back to `notebooks/`.
+1. Move the notebook from its schema folder back to `notebooks/`.
 2. Remove the UNFINISHED marks from the main README.
 3. Send the commit of the move through QA.
 
-## usda() and usda_series(): function_usda.ipynb
+## usda() and usda_series(): indicators/function_usda.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/usda.md`. Plan row: USDA-ADD.
 
@@ -79,7 +81,7 @@ and 0 rows missing. The other 12 rows are newer than those files (11 October 202
 
 **5. Human check:**
 
-## dbnomics() and dbnomics_series(): function_dbnomics.ipynb
+## dbnomics() and dbnomics_series(): indicators/function_dbnomics.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/dbnomics.md`. Plan row: DBN-ADD.
 
@@ -125,7 +127,7 @@ needs a country rule in `dbnomics._AREA`; the prod test fails until it has one.
 
 **5. Human check:**
 
-## census() and census_series(): function_census.ipynb
+## census() and census_series(): indicators/function_census.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/census.md`. Plan row: CEN-F. The board has no row for the Backend
 fixes yet.
@@ -191,7 +193,7 @@ dataset of an ended survey needs `census._ENDED`.
 
 **5. Human check:**
 
-## ici() and ici_series(): function_ici.ipynb
+## ici() and ici_series(): indicators/function_ici.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/ici.md`. Plan row: none on the board yet.
 
@@ -250,7 +252,7 @@ show real values.
 
 **5. Human check:**
 
-## cftc_cot() and cftc_cot_series(): function_cftc_cot.ipynb
+## cftc_cot() and cftc_cot_series(): panels/function_cftc_cot.ipynb
 
 Coverage report: `reports/coverage_2026-11-28/cftc.md`. Plan row: none on the board yet.
 

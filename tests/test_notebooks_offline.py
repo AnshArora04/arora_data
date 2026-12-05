@@ -39,8 +39,8 @@ def code(path):
 
 
 def fmp_notebooks(root, call=_CALL):
-    """The notebooks under root, and under root/unfinished, that call an FMP function (or call), relative to root."""
-    paths = [*root.glob("*.ipynb"), *root.glob("unfinished/*.ipynb")]
+    """The notebooks under root and root/unfinished (any depth) that call an FMP function (or call), relative to root."""
+    paths = [*root.glob("*.ipynb"), *root.glob("unfinished/**/*.ipynb")]
     return sorted(str(p.relative_to(root)) for p in paths if call.search("\n".join("".join(c["source"]) for c in code(p))))
 
 
@@ -57,15 +57,17 @@ def test_every_fmp_function_has_its_notebook_checked():
 
 def test_an_fmp_notebook_in_unfinished_is_checked_and_other_notebooks_are_not(tmp_path):
     def notebook(path, source):
-        path.parent.mkdir(exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"cells": [{"cell_type": "code", "source": [source]}]}))
     notebook(tmp_path / "unfinished" / "function_forex.ipynb", f"{FMP_FUNCTIONS[0]}('EUR', 'USD', start)")
-    notebook(tmp_path / "unfinished" / "function_usda.ipynb", "usda('Corn yield', start)")
+    notebook(tmp_path / "unfinished" / "indicators" / "function_ici.ipynb", "ici('all.total', start)")
+    notebook(tmp_path / "unfinished" / "indicators" / "function_usda.ipynb", "usda('Corn yield', start)")
     notebook(tmp_path / "function_fred.ipynb", "fred('DGS10', start)")
     notebook(tmp_path / "function_bls.ipynb", "rows = sync.bls('CUUR0000SA0', start)\nrows.index(rows[0])")
     notebook(tmp_path / "function_ofr.ipynb", "arora_data.sync.forex('EUR', 'USD', start)")
     notebook(tmp_path / "function_bea.ipynb", "sync.fred('DFF', start)")
-    assert fmp_notebooks(tmp_path) == [str(Path("function_ofr.ipynb")), str(Path("unfinished", "function_forex.ipynb"))]
+    assert fmp_notebooks(tmp_path) == [str(Path("function_ofr.ipynb")), str(Path("unfinished", "function_forex.ipynb")),
+                                       str(Path("unfinished", "indicators", "function_ici.ipynb"))]
     assert fmp_notebooks(tmp_path, calls("fred")) == ["function_bea.ipynb", "function_fred.ipynb"]
 
 

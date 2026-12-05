@@ -199,7 +199,7 @@ the stored tenors, and `cubic_par` can overshoot between them.
 
 `notebooks/` has one notebook per reader, with outputs saved. They are the quickest way to see what each function
 returns. `notebooks/unfinished/` holds the notebooks of functions that are not finished, with the reason in its
-README.
+README. They are in one folder for each prod schema of their table, for example `notebooks/unfinished/indicators/`.
 
 The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA (unfinished), DBnomics (unfinished), Census
 (unfinished), CFTC COT (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced
@@ -229,28 +229,28 @@ The EIA data in `function_eia.ipynb` comes from the U.S. Energy Information Admi
 domain. The notebook has the EIA acknowledgment with its date. arora_data has no affiliation with EIA, and EIA does
 not endorse it.
 
-The USDA data in `notebooks/unfinished/function_usda.ipynb` comes from the USDA National Agricultural Statistics
+The USDA data in `notebooks/unfinished/indicators/function_usda.ipynb` comes from the USDA National Agricultural Statistics
 Service (NASS) Quick Stats. This product uses the NASS API but is not endorsed or certified by NASS. arora_data has
 no affiliation with USDA or NASS.
 
-The DBnomics data in `notebooks/unfinished/function_dbnomics.ipynb` is retrieved via DBnomics. DBnomics' own
+The DBnomics data in `notebooks/unfinished/indicators/function_dbnomics.ipynb` is retrieved via DBnomics. DBnomics' own
 datasets are under the Open Database License (ODbL), and each series keeps the licence of its original provider:
 OECD (CC BY 4.0), Eurostat (free reuse with the source acknowledged), BIS (free use with BIS cited; a commercial
 product must not charge its users more because the BIS data is in it), European Commission AMECO (free reuse),
 World Bank (CC BY 4.0) and ECB (free reuse with the source quoted). The notebook has these terms. arora_data has no
 affiliation with DBnomics or with these providers, and they do not endorse it.
 
-The Census data in `notebooks/unfinished/function_census.ipynb` comes from the U.S. Census Bureau. This product uses
+The Census data in `notebooks/unfinished/indicators/function_census.ipynb` comes from the U.S. Census Bureau. This product uses
 the Census Bureau Data API but is not endorsed or certified by the Census Bureau. The Census timeseries data is under
 CC0 1.0. arora_data has no affiliation with the Census Bureau.
 
 The ICI data of `ici()` comes from the Investment Company Institute (ICI), Money Market Fund Assets
 (https://www.ici.org/research/stats/mmf). It is for internal use only: the ICI terms
 (https://www.ici.org/copyright-and-linking-policies) permit storage for personal use only, and a reuse or a public
-display needs the permission of ICI. Thus `notebooks/unfinished/function_ici.ipynb`, the tests and the docs show
+display needs the permission of ICI. Thus `notebooks/unfinished/indicators/function_ici.ipynb`, the tests and the docs show
 synthetic data only. arora_data has no affiliation with ICI, and ICI does not endorse it.
 
-The CFTC data in `notebooks/unfinished/function_cftc_cot.ipynb` comes from the U.S. Commodity Futures Trading
+The CFTC data in `notebooks/unfinished/panels/function_cftc_cot.ipynb` comes from the U.S. Commodity Futures Trading
 Commission (CFTC), Commitments of Traders. CFTC data is a work of the US Government and is in the public domain; the
 CFTC asks for an acknowledgement as the source. arora_data has no affiliation with the CFTC, and the CFTC does not
 endorse it.
