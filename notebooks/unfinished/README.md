@@ -202,9 +202,11 @@ dataset of an ended survey needs `census._ENDED`.
 
 Coverage report: `reports/coverage_2026-11-27/ici.md`. Plan row: none on the board yet.
 
-The table holds 18 weekly series and 684 rows, from 2026-02-11 to 2026-10-28. In the 17 weeks that are also in the
-operator's ICI file, all 306 values are equal. The 21 older weeks (378 values) are no longer in the ICI file, thus
-nobody can prove them now. The table is 4 weeks behind ICI.
+On 2026-11-27 the table held 18 weekly series and 684 rows, from 2026-02-11 to 2026-10-28, 4 weeks behind ICI. In
+the 17 weeks that were also in the operator's ICI file, all 306 values were equal. After the 2026-11-29 load, the
+table holds 756 rows in 42 weeks, from 2026-02-11 to 2026-11-24 (prod, 2026-12-05). On 2026-12-05 the ICI file has
+20 weeks (360 values), and all of them are equal to the table. The 22 older weeks (396 values) are no longer in the
+ICI file, thus nobody can prove them now.
 
 **Licence.** ICI data is for internal use only (the operator, 2026-11-27). The notebook, the tests and the docs show
 synthetic data only (`notebooks/_synthetic.py`). An internal run with `ARORA_REAL_DATA=1` reads prod. Do not commit
