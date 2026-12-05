@@ -93,7 +93,7 @@ flowchart LR
     reference["<b>reference</b><br/>23 tables · 1.8M rows<br/>tickers, profiles, peers"]
     fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments"]
     estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets"]
-    filings["<b>filings</b><br/>2 tables · 1.9M rows<br/>SEC filing metadata"]
+    filings["<b>filings</b><br/>2 tables · 1.9M rows<br/>SEC filing metadata<br/><i>filings() (unfinished)</i>"]
     transcripts["<b>transcripts</b><br/>1 table · 0.1M rows<br/>earnings calls"]
   end
   subgraph OW["Ownership and positioning"]
@@ -124,7 +124,7 @@ flowchart LR
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
   classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
   class equity_indexes,forex,commodities,crypto,macro,indicators read
-  class panels part
+  class panels,filings part
 ```
 
 ## Functions
@@ -148,6 +148,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `census(series, start, end=None, dataset=None)`, `census_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). US Census Bureau data: the Annual Survey of Manufactures, the Business Dynamics Statistics, the Annual Survey of Public Pensions and monthly goods trade by end-use category. By id or name, with `dataset=` for an id in two datasets; the series list gives each series' table, an ended flag and a stale flag, and filters by dataset or frequency |
 | `ici(series, start, end=None)`, `ici_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). ICI weekly money market fund total net assets, for all funds, institutional and retail, by fund category. By id (`retail.total`) or name; the series list gives the 2 parts of each id and a stale flag, and filters by dataset or frequency. ICI data is for internal use only: the public outputs are synthetic |
 | `cftc_cot(contract, start, end=None, dataset=None)`, `cftc_cot_series(dataset=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). CFTC Commitments of Traders: the weekly futures positions of each trader group, from the legacy report (1986 on) and the disaggregated report (2006 on). By CFTC contract code, with `dataset=` for a code in both reports; the contract list gives each contract's report dates and a stale flag, and filters by dataset |
+| `filings(ticker, start, end=None, form=None)`, `filings_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). SEC EDGAR filings of each company: form, filing date, report period, CIK, accession number and the link to the filing at www.sec.gov. Only the latest filings of each company at the SEC (about 1,000, or 1 year) and the older rows that the table kept. By ticker, with `form=` for one form ("4", "8-K", "10-Q", "10-K" or "13F"); the series list gives the tickers. No filing text |
 | `forex(base, quote, start, end=None)` | Daily FX bars for any currency pair |
 | `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
@@ -254,6 +255,11 @@ The CFTC data in `notebooks/unfinished/panels/function_cftc_cot.ipynb` comes fro
 Commission (CFTC), Commitments of Traders. CFTC data is a work of the US Government and is in the public domain; the
 CFTC asks for an acknowledgement as the source. arora_data has no affiliation with the CFTC, and the CFTC does not
 endorse it.
+
+The SEC filing data in `notebooks/unfinished/filings/function_filings.ipynb` comes from SEC EDGAR. The information on
+the SEC web site is public information, and a user can copy and distribute it without the permission of the SEC.
+arora_data has no affiliation with the SEC, and the SEC does not endorse it. The notebook shows real data, run
+against production.
 
 ## Running it
 

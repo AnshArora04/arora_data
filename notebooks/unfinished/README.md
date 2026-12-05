@@ -2,8 +2,8 @@
 
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
-Each notebook is in the folder of the prod schema of its table: `indicators/` (usda, census, dbnomics and ici) and
-`panels/` (cftc_cot).
+Each notebook is in the folder of the prod schema of its table: `indicators/` (usda, census, dbnomics and ici),
+`panels/` (cftc_cot) and `filings/` (filings).
 
 ## The graduation rule
 
@@ -300,5 +300,59 @@ The low and info findings (B to H) close with a fix, or when the operator drops 
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example TFF)
 needs its trader groups in `tests/test_prod.py` `_COT_GROUPS`, and a stored name needs a name lookup in `cftc_cot()`.
+
+**5. Human check:**
+
+## filings() and filings_series(): filings/function_filings.ipynb
+
+Coverage report: `reports/coverage_2026-12-05/filings.md`. Earlier report: `reports/coverage_2026-11-24/sec_edgar.md`.
+Plan row: none on the board yet.
+
+`filings.filings` holds 1,899,397 SEC EDGAR filings of 3,590 tickers (3,420 CIKs), filed from 1994-01-04 to
+2026-12-04, in 5 forms: "4", "8-K", "10-Q", "10-K" and "13F". In a sample of 20 companies, the table holds each
+in-scope filing of the SEC's latest block (7,254 of 7,254), with 0 field differences. But the main repo reads only that
+block, thus most older filings are missing (gap 1). The functions read the table by ticker through its ticker index,
+and never read the `raw_text` column. SEC EDGAR data is public information, thus the notebook shows real values.
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 7):
+
+- [ ] 1. The older filing history (the SEC's `files[]` pages): in the sample, 13,830 of 14,687 older in-scope
+      filings (94 %) are missing. The client already pages through them (`include_older=True`): one backfill.
+- [ ] 2. The 8-K item codes: all 409,437 8-K rows. One column.
+- [ ] 3. The company SIC code for each CIK (3,420 CIKs), from the same SEC JSON. Then `industry_classification` can
+      join to each filing through `cik`.
+- [ ] 4. The forms of foreign issuers and the other forms (20-F, 40-F, 6-K, S-1, DEF 14A, SC 13D/G, Forms 3, 5 and
+      144): 148 polled tickers have 0 rows.
+- [ ] 5. The amendments (10-K/A, 10-Q/A, 8-K/A, 4/A): 255 in the sample. Store the SEC form as it is.
+- [ ] 6. The fields of each filing: `acceptanceDateTime` (the filing time), `isXBRL`, `size` and others.
+- [ ] 7. The filing text: all rows (`raw_text` is NULL in all rows). High cost.
+
+The operator can drop a gap in writing.
+
+**2. Backend clean** (findings of the report, and one that Functions found):
+
+- [ ] A (medium). The history depth depends on how much a company files: the table stops at about the latest 1,000
+      filings. The data catalog does not state this limit. Gap 1 fixes it.
+- [ ] B (low). Each form that starts with "13F" is stored as "13F", thus a 13F-HR and its amendment look the same.
+- [ ] C (low). After a CIK change, the history stays under the old CIK, and the old entity is not polled now (10
+      polled tickers, for example XOM).
+- [ ] D (low). One accession can be in many tickers (share classes and notes of one CIK), thus a row count is about
+      4.5 % more than the number of filings. Some Form 4 rows under a ticker are trades in another company's stock.
+- [ ] E (low). 155 polled tickers have no rows: 148 have no filing of the 5 forms (gap 4), and 7 are not in the SEC's
+      ticker map.
+- [ ] F (info). `raw_text` is NULL and `parsed` is false in all rows.
+- [ ] G (info). `ingested_at` is not the time when a row was first seen: 92 % of the rows have 2026-11-27.
+- [ ] H (info). `filing_url` works. 1,749 URLs end at the folder, and a Form 4 URL opens the SEC's formatted view.
+- [ ] I (info). `period_of_report`: 2 NULL, and 46 after `filed_date`, as at the SEC.
+- [ ] J (info). The giant-table guards are safe after the statistics reset.
+- [ ] K (low, Functions, 2026-12-05). Only 2,643 of the 58,645 table pages are all-visible, and the table has no
+      vacuum or analyze on record. Thus the ticker list in `filings_series()` reads one table page for each ticker:
+      0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it.
+
+The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
+
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
 **5. Human check:**

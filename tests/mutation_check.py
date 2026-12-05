@@ -603,6 +603,20 @@ MUTATIONS = [
     ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})\.)?(', '('),
     ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})', r'(?:(?:{_MODULES})'),
     ('../../tests/test_notebooks_offline.py', r'rf"(?<![\w.])', r'rf"(?<!\w)'),
+    # filings: skip scans for the tickers and forms, one index probe for a ticker, the ticker and form spelling.
+    ("filings.py", "    SELECT ticker FROM filings.filings WHERE ticker > t.ticker", "    SELECT ticker FROM filings.filings WHERE ticker >= t.ticker"),
+    ("filings.py", "WHERE form_type > f.form_type", "WHERE form_type >= f.form_type"),
+    ("filings.py", "SELECT 1 FROM filings.filings WHERE ticker = $1", "SELECT 1 FROM filings.filings WHERE ticker >= $1"),
+    ("filings.py", "($4::text IS NULL OR form_type = $4)", "($4::text IS NULL OR TRUE)"),
+    ("filings.py", "AND filed_date >= $2 AND", "AND filed_date >= $2 - 400 AND"),
+    ("filings.py", "ORDER BY filed_date, accession_number", "ORDER BY accession_number"),
+    ("filings.py", '.upper().replace(".", "-")', ".upper()"),
+    ("filings.py", 'ticker.strip().upper()', 'ticker.strip()'),
+    ("filings.py", "if key is None or not await _has_ticker(key):", "if key is None:"),
+    ("filings.py", "picked = form.strip().upper()", "picked = form.strip()"),
+    ("filings.py", "        if picked not in forms:\n", "        if False:\n"),
+    ("filings.py", "    end = end or today_et()\n", "    end = end or start\n"),
+    ("filings.py", "    _readers._check_range(start, end)\n", ""),
     # The notebooks in the schema folders of unfinished/ (unfinished/indicators/function_ici.ipynb) are checked too.
     ('../../tests/test_notebooks_offline.py', 'root.glob("unfinished/**/*.ipynb")', 'root.glob("unfinished/*.ipynb")'),
     # use_fred(): a made-up USREC, a raise for the other copyrighted FRED series, a real read for the rest.

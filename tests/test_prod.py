@@ -8,7 +8,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, forex, fred, ici, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, ici, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data.dates import EASTERN, today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -1026,3 +1026,38 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
         assert {p.group for p in served} == groups
     with pytest.raises(ValueError, match=r"^'001602' is a contract of \d+ datasets: give dataset="):
         sync.cftc_cot("001602", start, end)
+
+
+# filings: indexed reads only on the 1.9M rows, and never the raw_text column.
+@pytest.mark.parametrize(("sql", "args"), [
+    (filings._TICKERS_SQL, ()), (filings._FORMS_SQL, ()),
+    (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
+    (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), "10-K"))])
+def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, args):
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
+    assert "Seq Scan" not in plan and "Index" in plan, plan
+    assert "raw_text" not in sql
+
+
+def test_filings_series_is_each_ticker_once():
+    tickers = sync.filings_series()
+    assert tickers == sorted(set(tickers)) and len(tickers) > 3000 and {"AAPL", "BRK-B", "GOOG", "GOOGL"} <= set(tickers)
+    # A DISTINCT over all the rows reads the full table: compare one range of the ticker index.
+    some = query("SELECT DISTINCT ticker FROM filings.filings WHERE ticker >= 'B' AND ticker < 'BB' ORDER BY 1")
+    assert [t for t in tickers if "B" <= t < "BB"] == [r["ticker"] for r in some] != []
+
+
+def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_form():
+    start, end = date(2024, 1, 1), today_et()
+    rows = query("SELECT ticker, cik, form_type, filed_date, period_of_report, accession_number, filing_url"
+                 " FROM filings.filings WHERE ticker = 'AAPL' AND filed_date BETWEEN $1 AND $2"
+                 " ORDER BY filed_date, accession_number", start, end)
+    served = sync.filings("aapl", start, end)
+    assert [tuple(f.model_dump().values()) for f in served] == [tuple(r.values()) for r in rows]
+    assert {f.form for f in served} >= {"10-K", "10-Q", "8-K", "4"} and {f.cik for f in served} == {"0000320193"}
+    assert sync.filings("AAPL", start, end, form="10-k") == [f for f in served if f.form == "10-K"] != []
+    assert sync._sync(filings._forms)() == ["10-K", "10-Q", "13F", "4", "8-K"]  # the 5 forms of 2026-12-05
+    with pytest.raises(ValueError, match=r"^'S-1' is not a stored form: use one of 10-K, 10-Q, 13F, 4, 8-K$"):
+        sync.filings("AAPL", start, end, form="S-1")
+    with pytest.raises(ValueError, match=r"^'AAPLX' is not a stored ticker"):  # between 2 stored tickers
+        sync.filings("AAPLX", start, end)
