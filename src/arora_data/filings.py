@@ -14,7 +14,7 @@ The functions give the rows as the table stores them, with these rules:
 - The history is not complete. The main repo reads only the latest block of each company at the SEC: about 1,000
   filings, or at least 1 year. The table keeps the older rows that it read before, but most older filings are not in
   it. Thus the first date depends on how much a company files: AAPL starts in 2015, and the latest block of JPM
-  starts on 2025-12-05.
+  starts on 2025-12-05 (the table's JPM rows start on 2025-04-11).
 - A company is its ticker, as the table stores it: upper case, and a share class after a dash ("BRK-B"). A dash also
   comes before a unit, right, warrant or preferred share ("PEW-WT"). The table has no index on the CIK, thus the
   functions do not take a CIK. Each filing gives its CIK.

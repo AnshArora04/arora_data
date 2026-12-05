@@ -1030,7 +1030,7 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
 
 # filings: indexed reads only on the 1.9M rows, and never the raw_text column.
 @pytest.mark.parametrize(("sql", "args"), [
-    (filings._TICKERS_SQL, ()), (filings._FORMS_SQL, ()),
+    (filings._TICKERS_SQL, ()), (filings._FORMS_SQL, ()), (filings._TICKER_SQL, ("AAPL",)),
     (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
     (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), "10-K"))])
 def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, args):

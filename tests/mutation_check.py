@@ -617,6 +617,8 @@ MUTATIONS = [
     ("filings.py", "        if picked not in forms:\n", "        if False:\n"),
     ("filings.py", "    end = end or today_et()\n", "    end = end or start\n"),
     ("filings.py", "    _readers._check_range(start, end)\n", ""),
+    ("sync.py", "filings = _sync(_filings.filings)", "filings = None"),
+    ("sync.py", "filings_series = _sync(_filings.filings_series)", "filings_series = None"),
     # The notebooks in the schema folders of unfinished/ (unfinished/indicators/function_ici.ipynb) are checked too.
     ('../../tests/test_notebooks_offline.py', 'root.glob("unfinished/**/*.ipynb")', 'root.glob("unfinished/*.ipynb")'),
     # use_fred(): a made-up USREC, a raise for the other copyrighted FRED series, a real read for the rest.
