@@ -385,8 +385,9 @@ functions do not give the source record (`payload`) unless the caller asks for i
 
 - [ ] 1. The FDA recall history: 17,641 of the 18,202 openFDA drug recalls from 2012-06-20 (97 %) are missing. Each
       run reads only the newest 100. About 19 calls of 1,000 records.
-- [ ] 2. The FDA recalls that FDA adds some weeks later with an older report date: 19 from 2026-04-29 (finding A).
-      Read a date window with paging, not the newest 100.
+- [ ] 2. The FDA recalls that come late. In 2026-04-29 to 11-25 openFDA has 580 and we hold 560: 15 appeared late, 3
+      with recall number "N/A" folded into 1 row and 1 blank (finding L), 1 cut at the edge of the first read
+      (findings A and L). Read a long date window with paging, not the newest 100.
 - [ ] 3. NHTSA: the recalls after the load of 2026-06-28, the models out of the matrix, model year 2026, and GM
       Silverado and Sierra (0 held: the matrix names do not match). Findings B and C.
 - [ ] 4. FDA ticker links: 0 of 561. 21 events of 11 firms match an SEC company name by exact name.
@@ -400,8 +401,9 @@ The operator can drop a gap in writing.
 
 **2. Backend clean** (findings of the report):
 
-- [ ] A (medium). The FDA newest-100 window misses the recalls that FDA adds 2 to 4 weeks after their report date
-      (week 10-07: 15 at FDA, 8 held). Gap 2 fixes it.
+- [ ] A (medium). The FDA newest-100 window misses the recalls that FDA adds some weeks later: 15 in the weeks
+      09-02 to 11-04 (week 10-07: 15 at FDA, 8 held). The publish date is not known: the classification came 1 to 57
+      days after the report date. Gap 2 fixes it.
 - [ ] B (medium). NHTSA is frozen since 2026-06-28, and no alarm shows it: the freshness rule is for the whole table,
       and the FDA and SEC feeds keep it green.
 - [ ] C (low). The NHTSA matrix names `silverado` and `sierra` give 0 results. NHTSA sends an empty result as HTTP 400.
@@ -416,10 +418,15 @@ The operator can drop a gap in writing.
 - [ ] I (info). The SEC release numbers have no gaps (2026-35 to 2026-122).
 - [ ] J (info). The job log counts the rows sent (124 each night), not the rows changed.
 - [ ] K (info). Licence: the 3 provider rows say "public domain (US Government work)". Functions read the openFDA
-      terms on 2026-12-05: CC0 1.0, with a credit line that the docstring, the README and the notebook give. The
-      NHTSA policy page refused an automated read.
+      terms on 2026-12-05: CC0 1.0, with a credit line that the docstring, the README and the notebook give. Coverage
+      confirmed the SEC terms. The NHTSA policy page does not exist (`raw/terms_nhtsa_nhtsa-website-policies.txt`);
+      the basis is US federal work (17 U.S.C. 105).
+- [ ] L (low). openFDA gives some new recalls the recall number "N/A" or a blank number. The parser stores "N/A" as
+      the event id, thus all "N/A" recalls of a read fold into 1 row (3 recalls of FDA event 99860 on 2026-12-05),
+      and it skips a blank number. Skip a number that does not start with "D-", and let the long window of gap 2 load
+      the recall later.
 
-The low and info findings (C to K) close with a fix, or when the operator drops them in writing.
+The low and info findings (C to L) close with a fix, or when the operator drops them in writing.
 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
 

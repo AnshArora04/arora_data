@@ -20,8 +20,9 @@ The table on 2026-12-05 (Coverage report of that date): 871 events in 3 feeds.
   Results").
 - "fda", "drug_enforcement": 561 events from 2026-04-29, of the 18,202 openFDA drug recalls from 2012. The main repo
   reads the newest 100 recalls each day, thus the table does not have the recalls that FDA adds some weeks later with
-  an older report date (19 from 2026-04-29). The payload "status" is the status on the last read of the recall: all
-  561 say "Ongoing". event_type is "drug_recall".
+  an older report date (15 late). One event has the event_uid "N/A": 3 recalls that openFDA gave with no recall
+  number yet, in 1 row. The payload "status" is the status on the last read of the recall: all 561 say "Ongoing".
+  event_type is "drug_recall".
 - "nhtsa", "vehicle_recalls": 222 events from 2021-08-05 to 2026-06-09. One load on 2026-06-28 of the recalls of 16
   models of 5 automakers (F, GM, LCID, RIVN, TSLA), model years 2022 to 2025. No job reads it again, thus the later
   recalls are missing. event_type is "recall". In 4 of 30 recalls that Coverage checked, NHTSA now gives a date 1 day
