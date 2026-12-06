@@ -8,7 +8,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, ici, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data.dates import EASTERN, today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -1096,3 +1096,72 @@ def test_events_filter_by_feed_and_ticker_and_raise_on_an_unknown_one():
         sync.events(provider="cftc")
     with pytest.raises(ValueError, match="^'AAPL' is not a ticker of a stored event"):
         sync.events(ticker="AAPL")
+
+
+# holdings: fund_disclosures (5.2M rows) and etf_holdings_history (3.3M) are read only through an index; the direct
+# SQL of each test reads one symbol through an index too. etf_nport_filings is small (11,944 rows).
+@pytest.mark.parametrize(("sql", "args"), [
+    (holdings._FUNDS_SQL, ()), (holdings._FUND_REPORT_SQL, ("VWITX", date(2026, 12, 5))),
+    (holdings._FUND_HOLDINGS_SQL, ("VWITX", date(2026, 7, 31))), (holdings._ETF_REPORT_SQL, ("AGG", date(2026, 12, 5))),
+    (holdings._ETF_HOLDINGS_SQL, ("AGG", date(2026, 8, 31)))])
+def test_holdings_queries_read_through_an_index_and_never_scan_the_table(sql, args):
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
+    assert "Seq Scan" not in plan and "Index" in plan, plan
+
+
+@pytest.mark.parametrize("fund", ["VWITX", "ABALX"])
+def test_fund_holdings_series_gives_the_sec_reports_of_each_fund(fund):
+    funds = {s.symbol: s for s in sync.fund_holdings_series()}
+    row = query("SELECT count(DISTINCT report_date) AS reports, min(report_date) AS first_date,"
+                " max(report_date) AS latest_date FROM holdings.fund_disclosures"
+                " WHERE fund_symbol = $1 AND source = 'edgar'", fund)[0]
+    assert funds[fund].model_dump() == {"symbol": fund, **dict(row)}
+    assert len(funds) > 180 and list(funds) == sorted(funds) and not {"AKREX", "FCRDX"} & set(funds)  # FMP only
+
+
+def test_fund_holdings_are_the_sec_lines_of_the_latest_report_on_or_before_the_date():
+    first = next(s.first_date for s in sync.fund_holdings_series() if s.symbol == "VWITX")
+    latest = query("SELECT max(report_date) AS d FROM holdings.fund_disclosures"
+                   " WHERE fund_symbol = 'VWITX' AND source = 'edgar' AND report_date <= $1", today_et())[0]["d"]
+    rows = query("SELECT * FROM holdings.fund_disclosures WHERE fund_symbol = 'VWITX' AND report_date = $1"
+                 " AND source = 'edgar' ORDER BY line_no", latest)
+    served = sync.fund_holdings(" vwitx ")
+    assert [h.model_dump() for h in served] == [{k: r[k] for k in holdings.FundHolding.model_fields} for r in rows] != []
+    assert [h.line_no for h in served] == list(range(1, len(served) + 1))
+    assert {h.report_date for h in sync.fund_holdings("VWITX", latest - timedelta(days=1))} == {
+        query("SELECT max(report_date) AS d FROM holdings.fund_disclosures WHERE fund_symbol = 'VWITX'"
+              " AND source = 'edgar' AND report_date < $1", latest)[0]["d"]}
+    with pytest.raises(ValueError, match=f"^VWITX has no report on or before {first - timedelta(days=1)}$"):
+        sync.fund_holdings("VWITX", first - timedelta(days=1))
+    with pytest.raises(ValueError, match=r"^'AKREX' is not a stored fund: use one from fund_holdings_series\(\)$"):
+        sync.fund_holdings("AKREX")
+
+
+def test_etf_holdings_series_is_the_stored_reports_of_the_history():
+    etfs = {s.symbol: s for s in sync.etf_holdings_series()}
+    # The ETFs with an amendment (a second filing for one report) or a filing in error, and 2 large ones.
+    odd = [r["symbol"] for r in query("SELECT DISTINCT symbol FROM holdings.etf_nport_filings"
+                                      " WHERE form_type <> 'NPORT-P' OR status <> 'stored'")]
+    rows = query("SELECT symbol, count(DISTINCT as_of_date) AS reports, min(as_of_date) AS first_date,"
+                 " max(as_of_date) AS latest_date FROM holdings.etf_holdings_history WHERE symbol = ANY($1)"
+                 " GROUP BY symbol ORDER BY symbol", [*odd, "AGG", "IUSB"])
+    assert [etfs[r["symbol"]].model_dump() for r in rows] == [dict(r) for r in rows]
+    assert {"AGG", "IUSB"} <= {r["symbol"] for r in rows} and len(odd) > 50
+    assert not set(odd) - {r["symbol"] for r in rows} & set(etfs)  # an ETF with no stored report is not listed
+    fmp = query("SELECT symbol FROM holdings.etf_holdings WHERE source = 'fmp' ORDER BY symbol LIMIT 1")[0]["symbol"]
+    assert len(etfs) > 4000 and list(etfs) == sorted(etfs) and fmp not in etfs
+    with pytest.raises(ValueError, match=rf"^'{fmp}' is not a stored etf: use one from etf_holdings_series\(\)$"):
+        sync.etf_holdings(fmp)
+
+
+def test_etf_holdings_are_every_line_of_the_report_on_or_before_the_date():
+    on = date(2026, 5, 15)
+    filing = query("SELECT as_of_date, rows_stored FROM holdings.etf_nport_filings WHERE symbol = 'IUSB'"
+                   " AND status = 'stored' AND as_of_date <= $1 ORDER BY as_of_date DESC, filed_date DESC LIMIT 1", on)[0]
+    rows = query("SELECT * FROM holdings.etf_holdings_history WHERE symbol = 'IUSB' AND as_of_date = $1"
+                 " ORDER BY line_no", filing["as_of_date"])
+    served = sync.etf_holdings("iusb", on)
+    assert [h.model_dump() for h in served] == [{k: r[k] for k in holdings.EtfHolding.model_fields} for r in rows] != []
+    assert len(served) == filing["rows_stored"] and {h.as_of_date for h in served} == {filing["as_of_date"]}
+    assert sync.etf_holdings("AGG")[0].as_of_date == next(
+        s.latest_date for s in sync.etf_holdings_series() if s.symbol == "AGG")

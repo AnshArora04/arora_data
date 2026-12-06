@@ -1,0 +1,97 @@
+"""fund_holdings(), etf_holdings() and their series: the symbol lookup, the latest report on or before a date and its
+default, with the database faked."""
+import asyncio
+import re
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from arora_data import holdings
+
+# The symbols are prod labels of 2026-12-05. The reports and the holdings are made up.
+TODAY = date(2026, 12, 5)
+D1, D2 = date(2026, 3, 31), date(2026, 6, 30)
+REPORTS = {holdings._FUND_REPORT_SQL: {"VWITX": [D1, D2]}, holdings._ETF_REPORT_SQL: {"AGG": [D1, D2]}}
+
+
+def fund_row(line_no, on):
+    return {"fund_symbol": "VWITX", "cik": "0000225997", "report_date": on, "line_no": line_no,
+            "holding_symbol": None, "asset_from": None, "holding_name": f"bond {line_no}", "title": None,
+            "cusip": "57585BSJ8", "isin": None, "other_id": None, "other_id_type": None,
+            "balance": Decimal("1315000.0000"), "units": "PA", "currency": "USD", "value_usd": Decimal("1442808.27"),
+            "pct_value": Decimal("0.0100"), "asset_category": "DBT", "issuer_category": "MUN", "inv_country": "US",
+            "payoff_profile": "Long"}
+
+
+def etf_row(line_no, on):
+    return {"symbol": "AGG", "as_of_date": on, "filed_date": date(2026, 8, 25), "accession": "0001410368-26-000001",
+            "form_type": "NPORT-P", "line_no": line_no, "asset": "AAPL", "asset_from": "cusip_map", "name": "APPLE",
+            "security_cusip": "037833100", "isin": None, "other_id": None, "other_id_type": None,
+            "balance": Decimal(10), "units": "NS", "shares_number": 10, "weight_percentage": Decimal("0.5"),
+            "market_value": Decimal("2000.10"), "asset_category": "EC", "payoff_profile": "Long"}
+
+
+SERIES = [{"symbol": "AGG", "reports": 2, "first_date": D1, "latest_date": D2}]
+
+
+@pytest.fixture
+def db(monkeypatch):
+    reads = []
+
+    async def read(sql, *args):
+        reads.append((sql, *args))
+        if sql in REPORTS:
+            symbol, on = args
+            dates = REPORTS[sql].get(symbol)
+            return [{"found": dates is not None, "report_date": max((d for d in dates or () if d <= on), default=None)}]
+        if sql == holdings._FUND_HOLDINGS_SQL:
+            return [fund_row(n, args[1]) for n in (1, 2)]
+        if sql == holdings._ETF_HOLDINGS_SQL:
+            return [etf_row(n, args[1]) for n in (1, 2)]
+        return [dict(s) for s in SERIES]
+
+    monkeypatch.setattr(holdings, "_read", read)
+    monkeypatch.setattr(holdings, "today_et", lambda: TODAY)
+    return reads
+
+
+def test_fund_holdings_default_to_the_latest_report_up_to_today(db):
+    found = asyncio.run(holdings.fund_holdings(" vwitx "))
+    assert [(h.fund_symbol, h.report_date, h.line_no) for h in found] == [("VWITX", D2, 1), ("VWITX", D2, 2)]
+    assert found[0].value_usd == Decimal("1442808.27")
+    assert db == [(holdings._FUND_REPORT_SQL, "VWITX", TODAY), (holdings._FUND_HOLDINGS_SQL, "VWITX", D2)]
+
+
+def test_etf_holdings_on_a_date_give_the_latest_report_on_or_before_it(db):
+    found = asyncio.run(holdings.etf_holdings("Agg", date(2026, 6, 29)))
+    assert [(h.symbol, h.as_of_date, h.line_no) for h in found] == [("AGG", D1, 1), ("AGG", D1, 2)]
+    assert db == [(holdings._ETF_REPORT_SQL, "AGG", date(2026, 6, 29)), (holdings._ETF_HOLDINGS_SQL, "AGG", D1)]
+    assert asyncio.run(holdings.etf_holdings("AGG", D2))[0].as_of_date == D2
+
+
+@pytest.mark.parametrize(("reader", "kind", "bad"), [
+    (holdings.fund_holdings, "fund", "VFIAX"), (holdings.fund_holdings, "fund", ""), (holdings.fund_holdings, "fund", 5),
+    (holdings.etf_holdings, "etf", "SPYX"), (holdings.etf_holdings, "etf", " "), (holdings.etf_holdings, "etf", None)])
+def test_an_unknown_symbol_raises_before_any_read_of_holdings(db, reader, kind, bad):
+    message = f"^{re.escape(repr(bad))} is not a stored {kind}: use one from {kind}_holdings_series\\(\\)$"
+    with pytest.raises(ValueError, match=message):
+        asyncio.run(reader(bad))
+    key = bad.strip().upper() if isinstance(bad, str) else ""
+    sql = holdings._FUND_REPORT_SQL if kind == "fund" else holdings._ETF_REPORT_SQL
+    assert db == ([(sql, key, TODAY)] if key else [])
+
+
+@pytest.mark.parametrize("reader", [holdings.fund_holdings, holdings.etf_holdings])
+def test_a_date_before_the_first_report_raises(db, reader):
+    symbol = "VWITX" if reader is holdings.fund_holdings else "AGG"
+    with pytest.raises(ValueError, match=f"^{symbol} has no report on or before 2026-03-30$"):
+        asyncio.run(reader(symbol, date(2026, 3, 30)))
+    assert len(db) == 1
+
+
+@pytest.mark.parametrize(("series", "sql"), [(holdings.fund_holdings_series, holdings._FUNDS_SQL),
+                                             (holdings.etf_holdings_series, holdings._ETFS_SQL)])
+def test_the_series_are_each_symbol_with_its_report_count_and_dates(db, series, sql):
+    assert [s.model_dump() for s in asyncio.run(series())] == SERIES
+    assert db == [(sql,)]

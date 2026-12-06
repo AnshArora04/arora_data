@@ -3,7 +3,7 @@
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (usda, census, dbnomics and ici),
-`panels/` (cftc_cot), `filings/` (filings) and `feeds/` (events).
+`panels/` (cftc_cot), `filings/` (filings), `feeds/` (events) and `holdings/` (fund_holdings and etf_holdings).
 
 ## The graduation rule
 
@@ -427,6 +427,72 @@ The operator can drop a gap in writing.
       the recall later.
 
 The low and info findings (C to L) close with a fix, or when the operator drops them in writing.
+
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
+
+**5. Human check:**
+
+## fund_holdings(), etf_holdings() and their series: holdings/function_holdings.ipynb
+
+Coverage report: `reports/coverage_2026-12-05/holdings.md`. Plan row: none on the board yet.
+
+`holdings.fund_disclosures` holds the N-PORT reports of the 187 flagship mutual funds (5,308 reports, 2019-09-30 to
+2026-09-30), and they agree with EDGAR. `holdings.etf_holdings_history` holds 4,750 ETFs (11,916 reports, 2023-08-31 to
+2026-10-31), about 2.6 reports for each ETF. The functions read only the SEC rows (`source = 'edgar'`): they leave out
+the 10,093 FMP fund rows (AKREX, FCRDX) and the 125,828 FMP rows of `holdings.etf_holdings`. They do not read
+`holdings.etf_holdings`, because its SEC rows copy the newest report of the history. SEC N-PORT is public, thus the
+notebook shows real values.
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 6):
+
+- [ ] 1. The ETF filings that the nightly job missed after the SEC ticker map changed: MDAA, ESBG and BIOY (filed
+      11-20 to 11-25), and possibly MID. 6 live ETFs will miss their next filing (ESBG, MDAA, BIOY, USEW, TOAK, TSPX).
+      Finding A.
+- [ ] 2. The 573 trading ETFs that are not in the SEC ticker map: they have only the FMP rows of 07-13. 3 of 3
+      checked file N-PORT as their own series with no ticker. Finding B.
+- [ ] 3. The ETF history before 2026: about 46,000 filings and 11M rows (estimate; EDGAR has about 12.3 reports for
+      each ETF, we hold 2.6). About 100,000 to 140,000 SEC calls. Finding C.
+- [ ] 4. The FMP rows in `holdings.etf_holdings` (1,321 ETFs, no date). Finding D.
+- [ ] 5. The filing of each fund report: accession number, filing date and form are not in
+      `holdings.fund_disclosures`. Finding F.
+- [ ] 6. The units of the lines in `holdings.etf_holdings` (only `shares_number`). Finding G. The functions read the
+      history, which has `balance` and `units`.
+
+The operator can drop a gap in writing. The report's scope note (more mutual funds than the 187 flagship funds) is
+not a gap.
+
+**2. Backend clean** (findings of the report):
+
+- [ ] A (medium). The nightly ETF job finds an ETF only through the SEC ticker map. When the map drops an ETF or
+      points it to a new series with no filings, the job misses its filings. Use the (CIK, series) of the ledger.
+- [ ] B (medium). 573 trading ETFs are not in the SEC ticker map, thus they never get SEC rows. Add a second series
+      lookup (the series name in the trust's header).
+- [ ] C (medium). The ETF history holds 2.6 quarters for each ETF; EDGAR has about 12.3. Decide if the deep history
+      is wanted.
+- [ ] D (low). `holdings.etf_holdings` mixes 2 sources: 1,321 ETFs with only FMP rows, no date, frozen since 07-13.
+      The functions do not read this table.
+- [ ] E (low). No vacuum: `holdings.fund_disclosures` has 780,613 dead rows (the weekly job writes about 400K rows
+      also when nothing changed), and `holdings.etf_holdings_history` has no vacuum and no analyze. This makes the
+      skip scan of `fund_holdings_series()` slow with a cold cache (3.5 s of the 5 s limit).
+- [ ] F (low). `holdings.fund_disclosures` has no accession number, filing date or form. The `fund_holdings()`
+      docstring says so.
+- [ ] G (low). `holdings.etf_holdings.shares_number` holds the face amount of the PA lines (#477).
+- [ ] H (low). One HTTP 429 on the SEC fund map fails the whole ETF run (11-30). Retry the map.
+- [ ] I (low). A code comment says that the ETF job is off, but it runs each night since 10-13.
+- [ ] J (info). The freshness rules read the whole table, thus they do not see the lag of one ETF.
+- [ ] K (info). The closed ETFs stay in the snapshot with no closed flag (205 with a newest date before 2026-07). The
+      `etf_holdings()` docstring says that `latest_date` shows it.
+- [ ] L (info). 29 ETFs have SEC rows with no date in `holdings.etf_holdings` (before migration 133). The functions
+      do not give them.
+- [ ] M (info). The ledger is correct: the 11 errors are empty reports, and the 17 amended reports keep the
+      amendment.
+- [ ] N (info). The fund history is complete for the 187 flagship funds. The 2 gaps in a series are EDGAR gaps.
+- [ ] O (info). `funds_failed=1` on 10-28 and 11-25: the log does not name the fund.
+- [ ] P (info). No ETF run on 11-01 and 11-02: likely the database password outage.
+
+The low and info findings (D to P) close with a fix, or when the operator drops them in writing.
 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
 
