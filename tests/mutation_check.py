@@ -669,6 +669,7 @@ MUTATIONS = [
     ("ownership.py", "ORDER BY value DESC NULLS LAST, security_cusip", "ORDER BY security_cusip"),
     ("ownership.py", "WHERE symbol = $1 AND date = $2 AND", "WHERE symbol = $1 AND date >= $2 AND"),
     ("ownership.py", "ORDER BY value DESC NULLS LAST, cik,", "ORDER BY cik,"),
+    ("ownership.py", "WHERE symbol = $1 AND date = $2 AND source = 'edgar'\n", "WHERE symbol = $1 AND date = $2\n"),
     ("ownership.py", "    if filer is None and ticker is None:\n", "    if False:\n"),
     ("ownership.py", "on = date or today_et()", "on = date or dt.date(2026, 1, 1)"),
     ("ownership.py", "ticker.strip().upper() if", "ticker.strip() if"),

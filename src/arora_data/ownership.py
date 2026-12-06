@@ -152,6 +152,10 @@ async def institutional_holdings(
     hold the ticker, or that did not file for that quarter yet, is not in the list. Both: the positions of the filer in
     the ticker, in the latest quarter of the filer. An unknown filer or ticker, or a date before the first quarter,
     raises ValueError.
+
+    Before 2025-12-31 only 2 filers have SEC quarters (Greenlight Capital 2023-09-30 and 2023-12-31, Scion Asset
+    Management 2025-06-30 and 2025-09-30). Thus a ticker with a date from 2023-09-30 to 2025-12-30 gives the positions
+    of 1 filer at most, or an empty list, with no error.
     """
     if filer is None and ticker is None:
         raise ValueError("give a filer, a ticker or both")

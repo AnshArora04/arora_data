@@ -1255,6 +1255,10 @@ def test_a_ticker_gives_the_sec_position_of_each_filer_in_the_latest_quarter():
         sync.institutional_holdings(ticker="AAPL", date=first)
     both = sync.institutional_holdings("1067983", "AAPL", on)
     assert [h.model_dump() for h in both] == [h.model_dump() for h in served if h.cik == berkshire.cik] != []
+    # 2025-09-30 is an SEC quarter of Scion only, which did not hold AAPL; the FMP rows of that quarter hold AAPL.
+    fmp = query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'AAPL' AND date = '2025-09-30'"
+                " AND source = 'fmp'")[0]["n"]
+    assert fmp > 0 and sync.institutional_holdings(ticker="AAPL", date=date(2025, 9, 30)) == []
     # TWTR has only FMP rows (Twitter left the exchange in 2022).
     assert query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'TWTR'")[0]["n"] > 0
     with pytest.raises(ValueError, match="^'TWTR' is not a ticker of a stored SEC 13F report$"):
