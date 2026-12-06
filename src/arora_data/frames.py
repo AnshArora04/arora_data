@@ -13,12 +13,14 @@ from pydantic import BaseModel
 # Decimal is left for Polars to infer, because each column has its own scale.
 # Datetimes are shown in US/Eastern, like every time the package serves.
 _DTYPES: dict[Any, Any] = {str: pl.String, int: pl.Int64, bool: pl.Boolean, date: pl.Date,
-                           datetime: pl.Datetime("us", "America/New_York"), Decimal: None}
+                           datetime: pl.Datetime("us", "America/New_York"), Decimal: None, dict: pl.Object}
 
 
 def _dtype(annotation: Any) -> Any:
     if get_origin(annotation) is Literal:
         return pl.String
+    if get_origin(annotation) is list:
+        return pl.List(_dtype(get_args(annotation)[0]))
     args = [a for a in get_args(annotation) if a is not NoneType]
     return _DTYPES[args[0] if args else annotation]
 

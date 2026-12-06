@@ -112,7 +112,7 @@ flowchart LR
     direction TB
     events["<b>events</b><br/>4 tables · 73K rows<br/>earnings, dividend, IPO calendars"]
     news["<b>news</b><br/>3 tables · 68K rows<br/>NYT articles"]
-    feeds["<b>feeds</b><br/>2 tables · 1K rows<br/>SEC, FDA, NHTSA events"]
+    feeds["<b>feeds</b><br/>2 tables · 1K rows<br/>SEC, FDA, NHTSA events<br/><i>events() (unfinished)</i>"]
   end
   PR ~~~ CO ~~~ OW ~~~ MA ~~~ EV
   market ~~~ equity_indexes ~~~ forex ~~~ commodities ~~~ crypto
@@ -124,7 +124,7 @@ flowchart LR
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
   classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
   class equity_indexes,forex,commodities,crypto,macro,indicators read
-  class panels,filings part
+  class panels,filings,feeds part
 ```
 
 ## Functions
@@ -149,6 +149,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `ici(series, start, end=None)`, `ici_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). ICI weekly money market fund total net assets, for all funds, institutional and retail, by fund category. By id (`retail.total`) or name; the series list gives the 2 parts of each id and a stale flag, and filters by dataset or frequency. ICI data is for internal use only: the public outputs are synthetic |
 | `cftc_cot(contract, start, end=None, dataset=None)`, `cftc_cot_series(dataset=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). CFTC Commitments of Traders: the weekly futures positions of each trader group, from the legacy report (1986 on) and the disaggregated report (2006 on). By CFTC contract code, with `dataset=` for a code in both reports; the contract list gives each contract's report dates and a stale flag, and filters by dataset |
 | `filings(ticker, start, end=None, form=None)`, `filings_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). SEC EDGAR filings of each company: form, filing date, report period, CIK, accession number and the link to the filing at www.sec.gov. Only the latest filings of each company at the SEC (about 1,000, or 1 year) and the older rows that the table kept. By ticker, with `form=` for one form ("4", "8-K", "10-Q", "10-K" or "13F"); the series list gives the tickers. No filing text |
+| `events(provider=None, start=None, end=None, ticker=None, payload=False)`, `events_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). Dated events of US government agencies: SEC press releases (each day from 2026-04), openFDA drug recalls (each day from 2026-04) and NHTSA vehicle recalls of 5 automakers (one load, 2021 to 2026-06). Each event has its date, type, title, summary, link and the tickers that it names. Filter by provider, dates or ticker; the record of the source only with `payload=True`. The series list gives each feed's number of events and its first and latest dates |
 | `forex(base, quote, start, end=None)` | Daily FX bars for any currency pair |
 | `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
@@ -260,6 +261,14 @@ The SEC filing data in `notebooks/unfinished/filings/function_filings.ipynb` com
 the SEC web site is public information, and a user can copy and distribute it without the permission of the SEC.
 arora_data has no affiliation with the SEC, and the SEC does not endorse it. The notebook shows real data, run
 against production.
+
+The event data in `notebooks/unfinished/feeds/function_events.ipynb` comes from 3 US government agencies: the SEC
+press releases (www.sec.gov), the FDA drug enforcement reports via openFDA (open.fda.gov) and the NHTSA recalls
+(www.nhtsa.gov). The information on the SEC web site is public information, and a user can copy and distribute it
+without the permission of the SEC. The openFDA data is in the public domain (CC0 1.0 dedication): data provided by
+the U.S. Food and Drug Administration (https://open.fda.gov). The NHTSA recalls are a work of the US Government.
+arora_data has no affiliation with the SEC, the FDA or NHTSA, and they do not endorse it. The notebook shows real
+data, run against production.
 
 ## Running it
 

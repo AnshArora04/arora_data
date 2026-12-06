@@ -3,7 +3,7 @@
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (usda, census, dbnomics and ici),
-`panels/` (cftc_cot) and `filings/` (filings).
+`panels/` (cftc_cot), `filings/` (filings) and `feeds/` (events).
 
 ## The graduation rule
 
@@ -364,6 +364,62 @@ The operator can drop a gap in writing.
       0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it.
 
 The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
+
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
+
+**5. Human check:**
+
+## events() and events_series(): feeds/function_events.ipynb
+
+Coverage report: `reports/coverage_2026-12-05/feeds.md`. Plan row: none on the board yet.
+
+`feeds.events` holds 871 events in 3 feeds: 88 SEC press releases (2026-04-08 to 12-04, no gap in the release
+numbers), 561 openFDA drug recalls (2026-04-29 to 11-25) and 222 NHTSA vehicle recalls (2021-08-05 to 2026-06-09, one
+load). `feeds.event_tickers` links each NHTSA recall to 1 automaker ticker (222 links, all correct); the SEC and FDA
+events have no ticker. The 3 sources are works of the US Government, thus the notebook shows real values. The
+functions do not give the source record (`payload`) unless the caller asks for it.
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 8):
+
+- [ ] 1. The FDA recall history: 17,641 of the 18,202 openFDA drug recalls from 2012-06-20 (97 %) are missing. Each
+      run reads only the newest 100. About 19 calls of 1,000 records.
+- [ ] 2. The FDA recalls that FDA adds some weeks later with an older report date: 19 from 2026-04-29 (finding A).
+      Read a date window with paging, not the newest 100.
+- [ ] 3. NHTSA: the recalls after the load of 2026-06-28, the models out of the matrix, model year 2026, and GM
+      Silverado and Sierra (0 held: the matrix names do not match). Findings B and C.
+- [ ] 4. FDA ticker links: 0 of 561. 21 events of 11 firms match an SEC company name by exact name.
+- [ ] 5. The FDA fields that the parser does not store: 14 of 24 (for example `event_id`, `product_type`,
+      `voluntary_mandated`, `product_quantity`).
+- [ ] 6. The SEC press release history before release 2026-35 (the RSS holds about 2 months). HTML pages, not a feed.
+- [ ] 7. SEC ticker links: 0 of 88. High cost for small value.
+- [ ] 8. The NHTSA fields that the parser does not store: `Notes` and `overTheAirUpdate`.
+
+The operator can drop a gap in writing.
+
+**2. Backend clean** (findings of the report):
+
+- [ ] A (medium). The FDA newest-100 window misses the recalls that FDA adds 2 to 4 weeks after their report date
+      (week 10-07: 15 at FDA, 8 held). Gap 2 fixes it.
+- [ ] B (medium). NHTSA is frozen since 2026-06-28, and no alarm shows it: the freshness rule is for the whole table,
+      and the FDA and SEC feeds keep it green.
+- [ ] C (low). The NHTSA matrix names `silverado` and `sierra` give 0 results. NHTSA sends an empty result as HTTP 400.
+- [ ] D (low). The SEC "enforcement" label is often wrong: 8 of 25 have no action. The `events()` docstring and the
+      notebook say so.
+- [ ] E (low). The FDA `status` stops when a recall leaves the newest 100: all 561 say "Ongoing". The `events()`
+      docstring says so.
+- [ ] F (low). The UA of the SEC RSS fetch has a personal email address. Use the role address.
+- [ ] G (low). In 4 of 30 sampled NHTSA recalls, the API now gives a date 1 day after the stored date. The cause is
+      not known. The `events()` docstring says so.
+- [ ] H (info). No duplicate events.
+- [ ] I (info). The SEC release numbers have no gaps (2026-35 to 2026-122).
+- [ ] J (info). The job log counts the rows sent (124 each night), not the rows changed.
+- [ ] K (info). Licence: the 3 provider rows say "public domain (US Government work)". Functions read the openFDA
+      terms on 2026-12-05: CC0 1.0, with a credit line that the docstring, the README and the notebook give. The
+      NHTSA policy page refused an automated read.
+
+The low and info findings (C to K) close with a fix, or when the operator drops them in writing.
 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
 

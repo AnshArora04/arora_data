@@ -1061,3 +1061,38 @@ def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_
         sync.filings("AAPL", start, end, form="S-1")
     with pytest.raises(ValueError, match=r"^'AAPLX' is not a stored ticker"):  # between 2 stored tickers
         sync.filings("AAPLX", start, end)
+
+
+# feeds: 871 events on 2026-12-05, thus a full read is cheap. The direct SQL is the reference.
+def test_events_series_is_each_feed_of_the_table():
+    rows = query("SELECT provider, dataset, count(*) AS events, min(event_date) AS first_date,"
+                 " max(event_date) AS latest_date FROM feeds.events GROUP BY 1, 2 ORDER BY 1, 2")
+    assert [s.model_dump() for s in sync.events_series()] == [dict(r) for r in rows]
+    assert {(r["provider"], r["dataset"]) for r in rows} >= {
+        ("fda", "drug_enforcement"), ("nhtsa", "vehicle_recalls"), ("sec", "press_releases")}
+
+
+def test_events_are_the_tables_rows_with_their_tickers_and_the_payload_only_on_request():
+    rows = query("SELECT e.provider, e.dataset, e.event_uid, e.event_date, e.event_type, e.title, e.summary, e.url,"
+                 " coalesce((SELECT array_agg(t.ticker ORDER BY t.ticker) FROM feeds.event_tickers t"
+                 " WHERE t.provider = e.provider AND t.event_uid = e.event_uid), '{}') AS tickers, e.payload"
+                 " FROM feeds.events e ORDER BY e.event_date, e.provider, e.event_uid")
+    served = sync.events()
+    assert [e.model_dump() for e in served] == [{**r, "tickers": list(r["tickers"]), "payload": None} for r in rows]
+    with_payload = sync.events(provider="SEC", start=date(2026, 11, 1), payload=True)
+    expected = [r for r in rows if r["provider"] == "sec" and r["event_date"] >= date(2026, 11, 1)]
+    assert [e.payload for e in with_payload] == [json.loads(r["payload"]) for r in expected] != []
+    assert set(with_payload[0].payload or ()) == {"title", "link", "description", "pub_date", "guid"}
+
+
+def test_events_filter_by_feed_and_ticker_and_raise_on_an_unknown_one():
+    linked = {r["event_uid"] for r in query("SELECT event_uid FROM feeds.event_tickers WHERE ticker = 'TSLA'")}
+    tesla = sync.events(ticker="tsla")
+    assert {e.event_uid for e in tesla} == linked != set() and {e.provider for e in tesla} == {"nhtsa"}
+    fda = sync.events(" FDA", date(2026, 10, 1), date(2026, 10, 31))
+    assert fda != [] and {(e.provider, e.dataset) for e in fda} == {("fda", "drug_enforcement")}
+    assert all(date(2026, 10, 1) <= e.event_date <= date(2026, 10, 31) and e.url is None for e in fda)
+    with pytest.raises(ValueError, match="^'cftc' is not a stored provider: use one of fda, nhtsa, sec$"):
+        sync.events(provider="cftc")
+    with pytest.raises(ValueError, match="^'AAPL' is not a ticker of a stored event"):
+        sync.events(ticker="AAPL")

@@ -77,3 +77,18 @@ def test_datetimes_keep_their_instant_shown_in_eastern():
     df = to_df([row], CrpEdition)
     assert df.schema["first_seen_at"] == pl.Datetime("us", "America/New_York")
     assert df["first_seen_at"][0] == seen and df["first_seen_at"].dt.date()[0] == date(2026, 11, 12)
+
+
+def test_list_and_dict_columns_keep_their_values():
+    from arora_data.events import Event
+
+    def event(tickers, payload):
+        return Event(provider="nhtsa", dataset="vehicle_recalls", event_uid="26V371000", event_date=date(2026, 6, 9),
+                     event_type="recall", title=None, summary=None, url=None, tickers=tickers, payload=payload)
+
+    rows = [event(["F", "GM"], {"make": "FORD", "model_year": "2024"}), event([], None)]
+    df = to_df(rows, Event)
+    assert df.schema["tickers"] == pl.List(pl.String) and df.schema["payload"] == pl.Object
+    assert df["tickers"].to_list() == [["F", "GM"], []]
+    assert df["payload"].to_list() == [{"make": "FORD", "model_year": "2024"}, None]
+    assert to_df([], Event).schema["tickers"] == pl.List(pl.String)
