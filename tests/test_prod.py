@@ -8,7 +8,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, nyfed, ofr, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data.dates import EASTERN, today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -1165,3 +1165,97 @@ def test_etf_holdings_are_every_line_of_the_report_on_or_before_the_date():
     assert len(served) == filing["rows_stored"] and {h.as_of_date for h in served} == {filing["as_of_date"]}
     assert sync.etf_holdings("AGG")[0].as_of_date == next(
         s.latest_date for s in sync.etf_holdings_series() if s.symbol == "AGG")
+
+
+# ownership: institutional_holdings (1.8M rows) is read only through its index on (cik, date) or on symbol; the direct
+# SQL of each test does the same. institutional_filer_performance is small (5,293 rows).
+@pytest.mark.parametrize(("sql", "args"), [
+    (ownership._TICKER_REPORT_SQL, ("AAPL", date(2026, 12, 6))),
+    (ownership._FILER_HOLDINGS_SQL, ("0001067983", date(2026, 9, 30))),
+    (ownership._TICKER_HOLDINGS_SQL, ("AAPL", date(2026, 9, 30)))])
+def test_ownership_queries_read_the_large_table_through_an_index(sql, args):
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
+    assert "Seq Scan on institutional_holdings " not in plan and "idx_institutional_holdings" in plan, plan
+
+
+# Each (cik, quarter) of institutional_holdings with a skip scan of its (cik, date) index, and the source of one row of
+# it: the main repo writes a quarter from one source only. 5 s with a cold cache, thus a limit of 30 s.
+_SEC_QUARTERS_SQL = """
+WITH RECURSIVE f AS (
+  (SELECT cik FROM ownership.institutional_holdings ORDER BY cik LIMIT 1)
+  UNION ALL
+  SELECT (SELECT h.cik FROM ownership.institutional_holdings h WHERE h.cik > f.cik ORDER BY h.cik LIMIT 1)
+    FROM f WHERE f.cik IS NOT NULL
+), q AS (
+  SELECT cik, (SELECT max(date) FROM ownership.institutional_holdings h WHERE h.cik = f.cik) AS date
+    FROM f WHERE cik IS NOT NULL
+  UNION ALL
+  SELECT q.cik, (SELECT max(date) FROM ownership.institutional_holdings h WHERE h.cik = q.cik AND h.date < q.date)
+    FROM q WHERE q.date IS NOT NULL
+), s AS (
+  SELECT cik, date, (SELECT source FROM ownership.institutional_holdings h
+                      WHERE h.cik = q.cik AND h.date = q.date LIMIT 1) AS source
+    FROM q WHERE date IS NOT NULL
+)
+SELECT cik, count(*) AS quarters, min(date) AS first_date, max(date) AS latest_date
+  FROM s WHERE source = 'edgar' GROUP BY cik ORDER BY cik
+"""
+
+
+async def _slow_query(sql):
+    async with _db.connection() as conn, conn.transaction(readonly=True):
+        await conn.execute("SET LOCAL statement_timeout = '30s'")
+        return await conn.fetch(sql)
+
+
+def test_institutional_holdings_series_is_the_sec_quarters_of_each_filer():
+    served = sync.institutional_holdings_series()
+    assert [f.model_dump(exclude={"filer_name"}) for f in served] == [
+        dict(r) for r in sync._sync(_slow_query)(_SEC_QUARTERS_SQL)]
+    assert len(served) >= 70 and len({f.cik for f in served}) == len(served) and all(f.filer_name for f in served)
+
+
+def test_a_filer_gives_its_sec_positions_in_its_latest_quarter_on_or_before_the_date():
+    berkshire = next(f for f in sync.institutional_holdings_series() if f.cik == "0001067983")
+    rows = query("SELECT * FROM ownership.institutional_holdings WHERE cik = $1 AND date = $2 AND source = 'edgar'"
+                 " ORDER BY value DESC NULLS LAST, security_cusip, share_type, put_call_share",
+                 berkshire.cik, berkshire.latest_date)
+    served = sync.institutional_holdings(" 1067983 ")
+    assert [h.model_dump() for h in served] == [
+        {k: r[k] for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
+    assert {h.filer_name for h in served} == {berkshire.filer_name}
+    total = query("SELECT market_value FROM ownership.institutional_filer_performance WHERE cik = $1 AND date = $2",
+                  berkshire.cik, berkshire.latest_date)[0]["market_value"]
+    assert sum(h.value for h in served if not h.put_call_share and h.value is not None) == total  # in US dollars, as the derived total
+    earlier = sync.institutional_holdings(berkshire.cik, date=berkshire.latest_date - timedelta(days=1))
+    assert {h.date for h in earlier} == {query(
+        "SELECT max(date) AS d FROM ownership.institutional_holdings WHERE cik = $1 AND date < $2 AND source = 'edgar'",
+        berkshire.cik, berkshire.latest_date)[0]["d"]}
+    before = berkshire.first_date - timedelta(days=1)
+    with pytest.raises(ValueError, match=f"^0001067983 has no SEC 13F report on or before {before}$"):
+        sync.institutional_holdings(berkshire.cik, date=before)
+    with pytest.raises(ValueError, match="^'0000000001' is not a filer of a stored SEC 13F report$"):
+        sync.institutional_holdings("0000000001")
+
+
+def test_a_ticker_gives_the_sec_position_of_each_filer_in_the_latest_quarter():
+    berkshire = next(f for f in sync.institutional_holdings_series() if f.cik == "0001067983")
+    on = berkshire.latest_date
+    rows = query("SELECT * FROM ownership.institutional_holdings WHERE symbol = 'AAPL' AND date = $1 AND source = 'edgar'"
+                 " ORDER BY value DESC NULLS LAST, cik, security_cusip, share_type, put_call_share", on)
+    served = sync.institutional_holdings(ticker=" aapl ", date=on)
+    assert [h.model_dump() for h in served] == [
+        {k: r[k] for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
+    assert len({h.cik for h in served}) > 10
+    before = query("SELECT max(date) AS d FROM ownership.institutional_filer_performance WHERE source = 'edgar'"
+                   " AND date < $1", on)[0]["d"]  # the SEC quarter before on, of any filer
+    assert {h.date for h in sync.institutional_holdings(ticker="AAPL", date=on - timedelta(days=1))} == {before}
+    first = min(f.first_date for f in sync.institutional_holdings_series()) - timedelta(days=1)
+    with pytest.raises(ValueError, match=f"^AAPL has no SEC 13F report on or before {first}$"):
+        sync.institutional_holdings(ticker="AAPL", date=first)
+    both = sync.institutional_holdings("1067983", "AAPL", on)
+    assert [h.model_dump() for h in both] == [h.model_dump() for h in served if h.cik == berkshire.cik] != []
+    # TWTR has only FMP rows (Twitter left the exchange in 2022).
+    assert query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'TWTR'")[0]["n"] > 0
+    with pytest.raises(ValueError, match="^'TWTR' is not a ticker of a stored SEC 13F report$"):
+        sync.institutional_holdings(ticker="TWTR")

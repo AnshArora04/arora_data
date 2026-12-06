@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
-from arora_data import _db, bea as _bea, bls as _bls, catalog, commodities as _commodities, country_risk_premium as _country_risk_premium, crypto as _crypto, damodaran_editions as _damodaran_editions, eia as _eia, equity_risk_premium as _equity_risk_premium, forex as _forex, fred as _fred, index as _index, nyfed as _nyfed, ofr as _ofr, series, sovereign_rating as _sovereign_rating, sovereign_spread as _sovereign_spread, treasury as _treasury, treasury_curve as _treasury_curve, treasury_fiscal as _treasury_fiscal, usda as _usda, dbnomics as _dbnomics, census as _census, ici as _ici, cftc_cot as _cftc_cot, filings as _filings, events as _events, holdings as _holdings
+from arora_data import _db, bea as _bea, bls as _bls, catalog, commodities as _commodities, country_risk_premium as _country_risk_premium, crypto as _crypto, damodaran_editions as _damodaran_editions, eia as _eia, equity_risk_premium as _equity_risk_premium, forex as _forex, fred as _fred, index as _index, nyfed as _nyfed, ofr as _ofr, series, sovereign_rating as _sovereign_rating, sovereign_spread as _sovereign_spread, treasury as _treasury, treasury_curve as _treasury_curve, treasury_fiscal as _treasury_fiscal, usda as _usda, dbnomics as _dbnomics, census as _census, ici as _ici, cftc_cot as _cftc_cot, filings as _filings, events as _events, holdings as _holdings, ownership as _ownership
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -77,3 +77,5 @@ fund_holdings = _sync(_holdings.fund_holdings)
 fund_holdings_series = _sync(_holdings.fund_holdings_series)
 etf_holdings = _sync(_holdings.etf_holdings)
 etf_holdings_series = _sync(_holdings.etf_holdings_series)
+institutional_holdings = _sync(_ownership.institutional_holdings)
+institutional_holdings_series = _sync(_ownership.institutional_holdings_series)

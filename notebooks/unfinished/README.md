@@ -3,7 +3,8 @@
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (usda, census, dbnomics and ici),
-`panels/` (cftc_cot), `filings/` (filings), `feeds/` (events) and `holdings/` (fund_holdings and etf_holdings).
+`panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
+`ownership/` (institutional_holdings).
 
 ## The graduation rule
 
@@ -497,5 +498,70 @@ The low and info findings (D to P) close with a fix, or when the operator drops 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
+
+**5. Human check:**
+
+## institutional_holdings() and institutional_holdings_series(): ownership/function_ownership.ipynb
+
+Coverage report: `reports/coverage_2026-12-06/ownership.md`. Plan row: none on the board yet.
+
+`ownership.institutional_holdings` holds the 13F positions of 72 superinvestors (a fixed CIK list): 3,715 quarters,
+3,434 from FMP (2013-03-31 to 2025-09-30) and 281 from SEC EDGAR (177,937 rows, mostly 2025-12-31 to 2026-09-30).
+The history agrees with EDGAR: 3,647 of 3,652 EDGAR quarters, and 76 of 76 sample filings by total value. The
+functions read only the SEC rows (`source = 'edgar'`). They take the list of quarters from the SEC rows of
+`ownership.institutional_filer_performance`. They do not read `ownership.institutional_holder_analytics` (FMP only)
+or `ownership.institutional_positions_summary` (its `ownership_percent` uses FMP data). SEC 13F is public, thus the
+notebook shows real values.
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 7):
+
+- [ ] 1. The holder detail after 2026-03-31: `institutional_holder_analytics` has 7% of 2026-06-30 and no 2026-09-30.
+      The bulk 13F data sets have every filer. Finding A. The functions do not read this table.
+- [ ] 2. The superinvestors that moved CIK or stopped: Pershing Square 2026-06-30 and 2026-09-30 (new CIK
+      0002026053). Decide on Oaktree (now in the Brookfield filing), Scion and Greenlight. Finding B.
+- [ ] 3. The flow columns (new, increased, closed, reduced positions), `cik`, the put/call ratio changes and
+      `ownership_percent` in the SEC rows of `institutional_positions_summary`. Finding C.
+- [ ] 4. The option positions and the performance columns in the SEC rows of `institutional_filer_performance`.
+      Finding D.
+- [ ] 5. The ticker of the SEC holdings rows: the SEC CUSIP map has one list (2026q2) and only our tickers. 37 % of
+      the SEC rows have no ticker (Citadel 2026-09-30: 51 %). Finding E.
+- [ ] 6. The filing of each SEC quarter: `filing_date`, `accepted_date`, `filing_url` and `final_link` are empty.
+      Finding F. The functions do not give these columns.
+- [ ] 7. The summary quarter 2026-09-30: the SEC has not published its data set (01sep2026 to 30nov2026). The weekly
+      job loads it after the SEC publishes it.
+
+The operator can drop a gap in writing. A full SEC rebuild of the FMP quarters of `institutional_holdings` (about
+3,700 filer quarters) is possible, but the report does not rank it as a gap.
+
+**2. Backend clean** (findings of the report):
+
+- [ ] A (medium). `institutional_holder_analytics` is frozen FMP data (one load on 07-14), and its newest quarter
+      (2026-06-30) is 7% complete. The weekly job only updates rows and matches 0 rows.
+- [ ] B (medium). The superinvestor list is a fixed CIK list and has drifted (Pershing Square, Oaktree, Scion,
+      Greenlight). Add a check for a listed CIK that files 13F-NT or no 13F-HR for 2 quarters.
+- [ ] C (medium). The SEC rows of `institutional_positions_summary` leave 15 of 37 columns empty.
+- [ ] D (medium). `institutional_filer_performance` changes its definition at the source change: the SEC rows do not
+      count the option positions, the FMP rows do (Citadel: $182.5B against a 13F total of $899.6B). The
+      performance columns are empty. The functions use this table only for the list of quarters; the docstring says
+      that a quarter with only option positions is not in the list.
+- [ ] E (low). About half of the SEC holdings rows of the large filers have no ticker. The SEC map has no beat.
+- [ ] F (low). The SEC holdings rows have no filing date, accepted date or link.
+- [x] G (low). The catalog said that `institutional_holder_analytics` has SEC rows. Fixed in `arora_data`
+      `catalog.py` in this change ("FMP only"). The backend `data_catalog.py:383` still says it.
+- [ ] H (low). `put_call_share` is `Call`/`Put` in the SEC rows and `CALL`/`PUT` in the FMP rows. The functions give
+      only the SEC rows; the docstring says so.
+- [ ] I (low). A personal email address is in 2 SEC User-Agents of the main repo. Use the role address.
+- [ ] J (low). The job reads only the 2 newest quarters of each filer, thus an amendment to an older quarter is
+      lost. None so far.
+- [ ] K (info). The summary job logs `partial` each week until the SEC publishes the next data set.
+- [ ] L (info). 2026-03-31 and 2026-06-30 of the summary have 44 FMP rows among the SEC rows.
+- [ ] M (info). FMP summary rows have `ownership_percent` above 100 % (85 to 483 for each quarter).
+- [ ] N (info). XOM 2026-06-30 lost 19 % of its holders while its shares fell 1.5 %. Cause not found.
+
+The low and info findings (E to N) close with a fix, or when the operator drops them in writing.
+
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06).
 
 **5. Human check:**

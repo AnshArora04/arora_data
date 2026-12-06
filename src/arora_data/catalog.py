@@ -1,6 +1,6 @@
 """What is in the database: schemas, tables, columns and series.
 
-Each table holds one vendor's data unless its description says otherwise. Six ownership and
+Each table holds one vendor's data unless its description says otherwise. Five ownership and
 holdings tables mix FMP history with recent SEC EDGAR rows (one source per period), and
 panels.snapshots and feeds.events are shared factory tables with a provider column.
 """
@@ -127,7 +127,7 @@ TABLES: dict[str, tuple[str, str | None]] = {
     "news.articles": ("New York Times. Article metadata.", "pub_date"),
     "ownership.iha_backfill_progress": ("Internal ledger of the holder-analytics backfill.", None),
     "ownership.institutional_filer_performance": ("FMP history and SEC EDGAR. Superinvestor size, turnover and performance per quarter.", "date"),
-    "ownership.institutional_holder_analytics": ("FMP history and SEC EDGAR. One institution's position in one security per quarter.", "date"),
+    "ownership.institutional_holder_analytics": ("FMP only (one load on 2026-07-14). One institution's position in one security per quarter.", "date"),
     "ownership.institutional_holdings": ("FMP history and SEC EDGAR. Superinvestor 13F positions per quarter.", "date"),
     "ownership.institutional_positions_summary": ("FMP history and SEC EDGAR. Aggregate 13F ownership per symbol and quarter.", "date"),
     "panels.snapshots": ("CFTC Commitments of Traders and FINRA short volume; the provider column gives the source.", "as_of_date"),
