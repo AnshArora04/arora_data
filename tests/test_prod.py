@@ -1098,7 +1098,7 @@ def test_events_filter_by_feed_and_ticker_and_raise_on_an_unknown_one():
         sync.events(ticker="AAPL")
 
 
-# holdings: fund_disclosures (5.2M rows) and etf_holdings_history (3.3M) are read only through an index; the direct
+# holdings: fund_disclosures (5.2M rows) and etf_holdings_history (3,586,724) are read only through an index; the direct
 # SQL of each test reads one symbol through an index too. etf_nport_filings is small (11,944 rows).
 @pytest.mark.parametrize(("sql", "args"), [
     (holdings._FUNDS_SQL, ()), (holdings._FUND_REPORT_SQL, ("VWITX", date(2026, 12, 5))),

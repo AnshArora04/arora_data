@@ -1,4 +1,4 @@
-"""The holdings of US funds and ETFs, line by line, as the funds report them to the SEC each month on Form N-PORT.
+"""The holdings of US funds and ETFs, line by line, from the public SEC report of each fiscal quarter (Form N-PORT).
 Source: SEC EDGAR (Form N-PORT), via holdings.fund_disclosures and holdings.etf_holdings_history.
 
 The information on the SEC web site is public information: a user can copy and distribute it without the permission of
@@ -11,14 +11,16 @@ etf_holdings_series() give each fund and ETF with its number of reports and its 
 The tables on 2026-12-05 (Coverage report of that date):
 - holdings.fund_disclosures: the mutual funds of the main repo's flagship list. 187 funds have SEC rows, 5,308 reports
   from 2019-09-30 to 2026-09-30. A weekly job reads the 2 newest reports of each fund again. The history agrees with
-  EDGAR: Coverage compared the reports of 10 funds, and 7 filings line by line. The SEC lists about 12,000 fund and ETF
-  series; the main repo keeps only the flagship funds.
+  EDGAR: Coverage compared the list of reports of 10 funds, and 4 fund filings and 3 ETF filings by the line count, the
+  sums of value and percent, and the counts of CUSIPs and ISINs. The SEC lists about 12,000 fund and ETF series; the
+  main repo keeps only the flagship funds.
 - holdings.etf_holdings_history: 4,750 ETFs, 11,916 reports from 2023-08-31 to 2026-10-31 (1 to 4 reports for each
   ETF). holdings.etf_nport_filings (the list of the filings that the main repo stored) gives the same 11,916 reports.
   A nightly job adds the new filings. The history is short: about 2.6 reports for each ETF, and EDGAR has about 12
   (from 2019). Some ETFs are missing: an ETF that is not in the SEC ticker map has no SEC rows (for example 573 ETFs
-  that trade), and an ETF that leaves the map gets no new reports (MDAA, ESBG and BIOY missed one in 2026-11). An ETF
-  that stopped filing keeps its last report: its latest_date in etf_holdings_series() shows it.
+  that trade), and an ETF that leaves the map, or that the map points to a new series, gets no new reports (MDAA,
+  ESBG and BIOY missed one in 2026-11). An ETF that stopped filing keeps its last report: its latest_date in
+  etf_holdings_series() shows it.
 
 The functions give only the SEC rows: each read keeps the rows with source = 'edgar'. They leave out:
 - the rows from FMP (Financial Modeling Prep, a vendor): 10,093 rows of the 2 funds AKREX and FCRDX, and 125,828 rows
