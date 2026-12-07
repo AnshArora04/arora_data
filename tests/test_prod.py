@@ -8,7 +8,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, industry, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data.dates import EASTERN, today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -1263,3 +1263,39 @@ def test_a_ticker_gives_the_sec_position_of_each_filer_in_the_latest_quarter():
     assert query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'TWTR'")[0]["n"] > 0
     with pytest.raises(ValueError, match="^'TWTR' is not a ticker of a stored SEC 13F report$"):
         sync.institutional_holdings(ticker="TWTR")
+
+
+# industry: filings.filings (1.9M rows) is read through its ticker index. The filed_date index walks the table.
+def test_industry_reads_filings_through_the_ticker_index():
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {industry._INDUSTRY_SQL}", "AAPL"))
+    assert "idx_filings_ticker" in plan and "idx_filings_filed" not in plan and "Seq Scan on filings " not in plan, plan
+
+
+def test_industries_is_the_sec_sic_list_with_the_companies_of_each_code():
+    rows = query("SELECT sic_code, industry_title, office FROM filings.industry_classification WHERE source = 'edgar'"
+                 " ORDER BY sic_code::int")
+    served = sync.industries()
+    assert [r.model_dump(exclude={"companies"}) for r in served] == [dict(r) for r in rows] and len(served) >= 400
+    assert next(r for r in served if r.sic_code == "3571").industry_title == "ELECTRONIC COMPUTERS"
+    joined = query("SELECT count(*) AS n FROM filings.sec_companies c JOIN filings.industry_classification i"
+                   " ON i.sic_code = c.sic AND i.source = 'edgar'")[0]["n"]
+    if query("SELECT EXISTS (SELECT 1 FROM filings.sec_companies) AS loaded")[0]["loaded"]:
+        assert sum(r.companies or 0 for r in served) == joined
+    else:  # 0 rows until FIL-ADD PR-B (2026-12-06)
+        assert {r.companies for r in served} == {None}
+
+
+def test_industry_gives_the_sic_code_of_the_latest_cik_of_a_ticker():
+    aapl = sync.industry(" aapl ")
+    assert (aapl.ticker, aapl.cik) == ("AAPL", "0000320193")
+    company = query("SELECT name, sic FROM filings.sec_companies WHERE cik = $1", aapl.cik)
+    if company:
+        assert (aapl.name, aapl.sic_code, aapl.industry_title, aapl.note) == (
+            company[0]["name"], "3571", "ELECTRONIC COMPUTERS", None)
+    else:  # 0 rows until FIL-ADD PR-B (2026-12-06)
+        assert (aapl.name, aapl.sic_code, aapl.industry_title, aapl.office) == (None, None, None, None)
+        assert aapl.note == "the SEC data of CIK 0000320193 (filings.sec_companies) is not loaded yet: no SIC code"
+    # XOM filed under 0000034088 until 2026-07-01, then under its new holding company.
+    assert sync.industry("XOM").cik == "0002115436"
+    with pytest.raises(ValueError, match="^'ZZZZ9' is not a stored ticker"):
+        sync.industry("ZZZZ9")

@@ -93,7 +93,7 @@ flowchart LR
     reference["<b>reference</b><br/>23 tables · 1.8M rows<br/>tickers, profiles, peers"]
     fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments"]
     estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets"]
-    filings["<b>filings</b><br/>2 tables · 1.9M rows<br/>SEC filing metadata<br/><i>filings() (unfinished)</i>"]
+    filings["<b>filings</b><br/>3 tables · 1.9M rows<br/>SEC filing metadata, SIC codes<br/><i>filings(), industry() (unfinished)</i>"]
     transcripts["<b>transcripts</b><br/>1 table · 0.1M rows<br/>earnings calls"]
   end
   subgraph OW["Ownership and positioning"]
@@ -152,6 +152,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `events(provider=None, start=None, end=None, ticker=None, payload=False)`, `events_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). Dated events of US government agencies: SEC press releases (each day from 2026-04), openFDA drug recalls (each day from 2026-04) and NHTSA vehicle recalls of 5 automakers (one load, 2021 to 2026-06). Each event has its date, type, title, summary, link and the tickers that it names. Filter by provider, dates or ticker; the record of the source only with `payload=True`. The series list gives each feed's number of events and its first and latest dates |
 | `fund_holdings(fund, date=None)`, `fund_holdings_series()`, `etf_holdings(etf, date=None)`, `etf_holdings_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The holdings of US mutual funds and ETFs from the public SEC report of each fiscal quarter (Form N-PORT), line by line: the holding's ticker, name, CUSIP and ISIN, the number of shares or the face amount, the value in US dollars and the part of the fund in percent. About 187 flagship mutual funds (from 2019) and 4,750 ETFs (from 2023, 1 to 4 reports each). One report: the latest on or before `date`. The series lists give each fund and ETF with its number of reports and its first and latest report dates. SEC rows only |
 | `institutional_holdings(filer=None, ticker=None, date=None)`, `institutional_holdings_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The 13F holdings of 72 large investment managers (superinvestors) from the public SEC report of each quarter (Form 13F-HR), one row for each position: the CUSIP, the ticker, the issuer, the number of shares or the principal amount, put or call, and the value in US dollars. Most filers have the 4 quarters from 2025-12-31 to 2026-09-30. All the positions of one filer (by CIK), the position of each filer in one ticker, or both; one quarter: the latest on or before `date`. The series list gives each filer with its number of quarters and its first and latest quarter. SEC rows only |
+| `industry(ticker)`, `industries()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The SEC list of SIC codes (Standard Industrial Classification): 444 codes, each with its industry title and the SEC office that reviews its filings, and the number of companies of each code. The SIC code, title and office of one company, by ticker (the CIK of its latest filing). The SIC code of each company comes from `filings.sec_companies`, which is empty until the main repo fills it: until then `industry()` gives the CIK with no SIC code and a note |
 | `forex(base, quote, start, end=None)` | Daily FX bars for any currency pair |
 | `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
@@ -281,6 +282,11 @@ The 13F data in `notebooks/unfinished/ownership/function_ownership.ipynb` comes 
 information on the SEC web site is public information, and a user can copy and distribute it without the permission
 of the SEC. The functions do not give the 13F rows from FMP. arora_data has no affiliation with the SEC, and the SEC
 does not endorse it. The notebook shows real data, run against production.
+
+The SIC data in `notebooks/unfinished/industry/function_industry.ipynb` comes from SEC EDGAR (the SEC list of SIC
+codes and the SEC data of each company). The information on the SEC web site is public information, and a user can
+copy and distribute it without the permission of the SEC. arora_data has no affiliation with the SEC, and the SEC does
+not endorse it. The notebook shows real data, run against production.
 
 ## Running it
 

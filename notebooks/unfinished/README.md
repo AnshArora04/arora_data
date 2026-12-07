@@ -4,7 +4,7 @@ This folder holds the notebooks of functions that are not finished. The function
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (usda, census, dbnomics and ici),
 `panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
-`ownership/` (institutional_holdings).
+`ownership/` (institutional_holdings) and `industry/` (industry).
 
 ## The graduation rule
 
@@ -563,5 +563,31 @@ The low and info findings (E to N) close with a fix, or when the operator drops 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06).
+
+**5. Human check:**
+
+## industry() and industries(): industry/function_industry.ipynb
+
+Coverage report: none yet (a Coverage proof follows). Plan row: IND-F.
+
+`filings.industry_classification` holds the SEC list of SIC codes: 444 codes (`source = 'edgar'`), each with its
+industry title and its SEC office. The main repo loaded it from the SEC on 2026-12-06 (SIC-SEC; before, the rows came
+from FMP) and reads it again each Saturday. The SIC code of each company is in `filings.sec_companies` (mig 146),
+which has 0 rows on 2026-12-06. `industry()` takes the CIK of the latest filing of a ticker in `filings.filings`
+through the ticker index, then the SIC code of that CIK. The functions read only the SEC rows. SEC data is public,
+thus the notebook shows real values.
+
+**1. Desired coverage:**
+
+- [ ] 1. The SIC code of each company: `filings.sec_companies` has 0 rows. FIL-ADD PR-B fills it from the SEC JSON
+      of each CIK (3,420 CIKs in `filings.filings`). Gap 3 of `filings()` is the same gap. Until then
+      `industry()` gives no SIC code and a note, and `industries()` gives no company counts.
+
+**2. Backend clean:** [ ] the findings of the Coverage report (none yet).
+
+**3. Coverage proof:** [ ] a Coverage proof after `filings.sec_companies` has rows.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06). [ ] A rerun after
+`filings.sec_companies` has rows.
 
 **5. Human check:**

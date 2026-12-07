@@ -31,8 +31,8 @@ The functions give the rows as the table stores them, with these rules:
 - url is the link to the filing document at www.sec.gov, or to the filing folder for 1,749 rows. A "4" links to the
   SEC's formatted view. The table does not hold the text of the filings (its raw_text column is empty), and the
   functions do not read it.
-- The table has no SIC code for a filing or a company, thus filings.industry_classification (the SIC codes, from FMP)
-  cannot be joined to it.
+- The table has no SIC code for a filing or a company. industry() (industry.py) joins the CIK of a ticker to
+  filings.sec_companies and its SIC code to filings.industry_classification (the SEC list of SIC codes).
 """
 from __future__ import annotations
 
