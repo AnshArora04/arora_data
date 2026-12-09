@@ -1032,7 +1032,7 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
 @pytest.mark.parametrize(("sql", "args"), [
     (filings._TICKERS_SQL, ()), (filings._FORMS_SQL, ()), (filings._TICKER_SQL, ("AAPL",)),
     (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
-    (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), "10-K"))])
+    (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), ["10-K"]))])
 def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, args):
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
     assert "Seq Scan" not in plan and "Index" in plan, plan
@@ -1047,6 +1047,26 @@ def test_filings_series_is_each_ticker_once():
     assert [t for t in tickers if "B" <= t < "BB"] == [r["ticker"] for r in some] != []
 
 
+# The 36 forms that filings.filings permits: main repo db/migrations/146_filings_add_columns_sec_companies.sql
+# (filings_form_type_check). "13F" is the legacy form of the rows before FIL-ADD PR-B.
+_FILING_FORMS = {
+    "4", "8-K", "10-Q", "10-K", "13F", "13F-HR", "13F-NT", "S-1", "S-3", "S-4",
+    "DEF 14A", "20-F", "40-F", "SC 13D", "SC 13G", "SD", "6-K",
+    "10-K/A", "10-Q/A", "8-K/A", "4/A", "13F-HR/A", "13F-NT/A", "13FCONP", "13FCONP/A",
+    "13F-E", "13F-E/A", "20-F/A", "40-F/A", "6-K/A",
+    "10-K405", "10-K405/A", "10-KT", "10-KT/A", "10-QT", "10-QT/A"}
+
+
+def test_filings_13f_is_each_13f_form_of_the_ticker():
+    start, end = date(2015, 1, 1), today_et()
+    rows = query("SELECT accession_number, form_type FROM filings.filings WHERE ticker = 'BRK-B' AND form_type LIKE '13F%'"
+                 " AND filed_date BETWEEN $1 AND $2 ORDER BY filed_date, accession_number", start, end)
+    served = sync.filings("brk-b", start, end, form="13f")
+    assert [(f.accession_number, f.form) for f in served] == [tuple(r.values()) for r in rows] != []
+    for form in {f.form for f in served} - {"13F"}:  # the SEC forms after FIL-ADD PR-B
+        assert sync.filings("BRK-B", start, end, form=form) == [f for f in served if f.form == form]
+
+
 def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_form():
     start, end = date(2024, 1, 1), today_et()
     rows = query("SELECT ticker, cik, form_type, filed_date, period_of_report, accession_number, filing_url"
@@ -1056,9 +1076,10 @@ def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_
     assert [tuple(f.model_dump().values()) for f in served] == [tuple(r.values()) for r in rows]
     assert {f.form for f in served} >= {"10-K", "10-Q", "8-K", "4"} and {f.cik for f in served} == {"0000320193"}
     assert sync.filings("AAPL", start, end, form="10-k") == [f for f in served if f.form == "10-K"] != []
-    assert sync._sync(filings._forms)() == ["10-K", "10-Q", "13F", "4", "8-K"]  # the 5 forms of 2026-12-05
-    with pytest.raises(ValueError, match=r"^'S-1' is not a stored form: use one of 10-K, 10-Q, 13F, 4, 8-K$"):
-        sync.filings("AAPL", start, end, form="S-1")
+    forms = sync._sync(filings._forms)()
+    assert forms == sorted(forms) and {"10-K", "10-Q", "13F", "4", "8-K"} <= set(forms) <= _FILING_FORMS
+    with pytest.raises(ValueError, match=f"^'N-PORT' is not a stored form: use one of {re.escape(', '.join(forms))}$"):
+        sync.filings("AAPL", start, end, form="N-PORT")
     with pytest.raises(ValueError, match=r"^'AAPLX' is not a stored ticker"):  # between 2 stored tickers
         sync.filings("AAPLX", start, end)
 

@@ -13,6 +13,8 @@ TODAY = date(2026, 12, 5)
 D1, D2, D3 = date(2026, 1, 5), date(2026, 2, 2), date(2026, 3, 2)
 TICKERS = ["AAPL", "BRK-B", "MSFT"]
 FORMS = ["10-K", "10-Q", "13F", "4", "8-K"]
+# The forms after FIL-ADD PR-B (main repo): the legacy "13F" stays on the older rows, the new rows have the SEC form.
+FORMS_PRB = ["10-K", "10-K/A", "10-Q", "13F", "13F-HR", "13F-HR/A", "13F-NT", "13FCONP", "20-F", "4", "4/A", "8-K"]
 
 
 def filing(ticker, form, filed, number):
@@ -21,7 +23,8 @@ def filing(ticker, form, filed, number):
 
 
 STORED = [filing("AAPL", "10-K", D1, "0001"), filing("AAPL", "4", D2, "0002"), filing("AAPL", "10-K", D3, "0003"),
-          filing("BRK-B", "8-K", D2, "0004")]
+          filing("BRK-B", "8-K", D2, "0004"), filing("BRK-B", "13F", D1, "0005"), filing("BRK-B", "13F-HR", D2, "0006"),
+          filing("BRK-B", "13F-HR/A", D3, "0007"), filing("BRK-B", "10-K/A", D3, "0008")]
 
 
 @pytest.fixture
@@ -40,10 +43,10 @@ def db(monkeypatch):
         reads.append("forms")
         return list(FORMS)
 
-    async def stored(ticker, start, end, form):
-        reads.append((ticker, start, end, form))
+    async def stored(ticker, start, end, forms):
+        reads.append((ticker, start, end, forms))
         return [dict(f) for f in STORED if f["ticker"] == ticker and start <= f["filed_date"] <= end
-                and form in (None, f["form"])]
+                and (forms is None or f["form"] in forms)]
 
     monkeypatch.setattr(filings, "_tickers", tickers)
     monkeypatch.setattr(filings, "_has_ticker", has_ticker)
@@ -70,7 +73,22 @@ def test_a_ticker_in_any_case_and_spacing_and_with_a_dot_is_the_stored_ticker(db
 
 def test_a_form_in_any_case_keeps_only_that_form(db):
     assert [f.accession_number for f in run("AAPL", form=" 10-k")] == ["0001", "0003"]
-    assert db == [("ticker", "AAPL"), "forms", ("AAPL", D1, D3, "10-K")]
+    assert db == [("ticker", "AAPL"), "forms", ("AAPL", D1, D3, ["10-K"])]
+
+
+def test_13f_keeps_each_13f_form_and_the_other_forms_stay_exact(db, monkeypatch):
+    assert [f.accession_number for f in run("BRK-B", form="13f")] == ["0005"]  # the forms of 2026-12-05
+    assert db[-1] == ("BRK-B", D1, D3, ["13F"])
+
+    async def forms_prb():
+        return list(FORMS_PRB)
+
+    monkeypatch.setattr(filings, "_forms", forms_prb)
+    assert [f.accession_number for f in run("BRK-B", form=" 13F")] == ["0005", "0006", "0007"]
+    assert db[-1] == ("BRK-B", D1, D3, ["13F", "13F-HR", "13F-HR/A", "13F-NT", "13FCONP"])
+    assert [f.accession_number for f in run("BRK-B", form="13f-hr")] == ["0006"]
+    assert [f.accession_number for f in run("BRK-B", form="10-K")] == []  # "10-K" does not give "10-K/A"
+    assert [f.accession_number for f in run("BRK-B", form="10-k/a")] == ["0008"]
 
 
 @pytest.mark.parametrize("bad", ["AAP", "BRK B", "", None, 5])
