@@ -92,3 +92,14 @@ def test_list_and_dict_columns_keep_their_values():
     assert df["tickers"].to_list() == [["F", "GM"], []]
     assert df["payload"].to_list() == [{"make": "FORD", "model_year": "2024"}, None]
     assert to_df([], Event).schema["tickers"] == pl.List(pl.String)
+
+
+class Tagged(BaseModel):
+    tags: list[str] | None
+
+
+def test_an_optional_list_is_a_list_column_with_nulls():
+    # filings: items is a list of 8-K item codes, or None for each other form.
+    df = to_df([Tagged(tags=["2.02", "9.01"]), Tagged(tags=None)], Tagged)
+    assert df.schema["tags"] == pl.List(pl.String) and df["tags"].to_list() == [["2.02", "9.01"], None]
+    assert to_df([], Tagged).schema["tags"] == pl.List(pl.String)

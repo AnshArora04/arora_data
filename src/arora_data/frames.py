@@ -22,7 +22,7 @@ def _dtype(annotation: Any) -> Any:
     if get_origin(annotation) is list:
         return pl.List(_dtype(get_args(annotation)[0]))
     args = [a for a in get_args(annotation) if a is not NoneType]
-    return _DTYPES[args[0] if args else annotation]
+    return _dtype(args[0]) if args else _DTYPES[annotation]  # X | None is the type of X
 
 
 def to_df(rows: Sequence[BaseModel], model: type[BaseModel]) -> pl.DataFrame:

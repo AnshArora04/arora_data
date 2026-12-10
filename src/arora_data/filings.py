@@ -1,5 +1,5 @@
-"""The SEC filings of each company: form, filing date, report period and link. Source: SEC EDGAR, via
-filings.filings.
+"""The SEC filings of each company: form, filing date, report period, link, acceptance time, 8-K items, XBRL flag and
+size. Source: SEC EDGAR, via filings.filings.
 
 The information on the SEC web site is public information: a user can copy and distribute it without the permission of
 the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
@@ -7,36 +7,47 @@ the SEC. arora_data has no affiliation with the SEC, and the SEC does not endors
 The companies are the companies that filings.filings holds. The main repo's EDGAR job writes them. Each call reads the
 table, thus a company that the main repo adds needs no change here. filings_series() gives the tickers.
 
-The table on 2026-12-05 (Coverage report of that date): 1,899,397 rows of 3,590 tickers, filed from 1994-01-04, in 5
-forms: "4" (insider transactions, 71 % of the rows), "8-K", "10-Q", "10-K" and "13F". From FIL-ADD PR-B (main repo),
-the nightly poll writes each new row with its form as the SEC sends it, from a list of 28 forms (edgar._FORM_TYPES):
-also the amendments ("10-K/A", "10-Q/A", "8-K/A", "4/A"), "13F-HR", "13F-HR/A", "13F-NT", "20-F", "40-F", "6-K" and
-old forms such as "10-K405". The table's CHECK permits 36 forms (main repo migration 146). The poll does not write the
-other 8 ("13F", "S-1", "S-3", "S-4", "DEF 14A", "SC 13D", "SC 13G" and "SD"). The older rows keep their form.
+The table on 2026-12-10 (Coverage report of that date): 3,504,455 rows of 3,759 tickers, in 27 forms as the SEC sends
+them: "4" (insider transactions, 70 % of the rows), "8-K", "10-Q", "10-K", their amendments ("4/A", "8-K/A",
+"10-K/A", "10-Q/A"), the 13F forms ("13F-HR", "13F-NT", "13FCONP", "13F-E" and their "/A"), the forms of foreign
+filers ("20-F", "40-F", "6-K" and their "/A") and old forms ("10-K405", "10-KT", "10-QT"). The main repo writes the
+forms of a list of 28 (edgar._FORM_TYPES). The table's CHECK permits 36 forms (main repo migrations 146 and 147). The
+main repo does not write the other 8 ("13F", "S-1", "S-3", "S-4", "DEF 14A", "SC 13D", "SC 13G" and "SD").
 
 The functions give the rows as the table stores them, with these rules:
-- The history is not complete. The main repo reads only the latest block of each company at the SEC: about 1,000
-  filings, or at least 1 year. The table keeps the older rows that it read before, but most older filings are not in
-  it. Thus the first date depends on how much a company files: AAPL starts in 2015, and the latest block of JPM
-  starts on 2025-12-05 (the table's JPM rows start on 2025-04-11).
+- The history is complete from the start of EDGAR. The FIL-ADD backfill of the main repo (done on 2026-12-10) read
+  all the filings of each company at the SEC, and the nightly poll adds each new filing. Most tickers start in 1994
+  to 1996: AAPL on 1994-01-26 and JPM on 1994-01-21. A company that came to the SEC later starts later, for example
+  ASML on 2002-02-06. Coverage found the first filing equal to the SEC's for 3,611 of 3,611 tickers.
 - A company is its ticker, as the table stores it: upper case, and a share class after a dash ("BRK-B"). A dash also
   comes before a unit, right, warrant or preferred share ("PEW-WT"). The table has no index on the CIK, thus the
   functions do not take a CIK. Each filing gives its CIK.
-- Each ticker of a company holds the company's filings, and the lists can differ in their older rows: on 2026-12-05
-  GOOG had 676 filings from 2023-04-27 and GOOGL 757 from 2022-11-15, with one CIK.
+- Each ticker of a company holds the company's filings: the table stores one filing once for each ticker. On
+  2026-12-10 GOOG and GOOGL each had 2,049 filings from 2015-10-08, with one CIK.
 - After a change of CIK (a new holding company), a ticker has rows under the old and the new CIK, for example XOM.
 - A "4" under a ticker can be a trade in the stock of another company, when the company of the ticker is the
   reporting owner: for example GE's Form 4s for GEHC shares. The table does not show which company is the issuer.
-- Before FIL-ADD PR-B, the main repo stored each 13F form as "13F": the report (13F-HR), its amendment (13F-HR/A),
-  the notice (13F-NT) and 13FCONP. The rows after it have the SEC form. form="13F" gives each 13F form: the "13F"
-  rows and each stored form that starts with "13F", as the main repo's API does. Each other form gives only that form:
-  "10-K" does not give "10-K/A". Before FIL-ADD PR-B the table holds no amendment of the other forms and no other
-  form (for example 20-F or 6-K), thus a foreign filer has no rows.
+- Before FIL-ADD, the main repo stored each 13F form as "13F". The backfill wrote the SEC form, thus no row has the
+  form "13F" now. form="13F" gives each stored form that starts with "13F" ("13F-HR", "13F-HR/A", "13F-NT" ...), as
+  the main repo's API does. Each other form gives only that form: "10-K" does not give "10-K/A".
 - filed_date is the date of the filing at the SEC. period_of_report is the SEC report date (for a "4", the date of the
   transaction). It can be None, and in a few rows it is after filed_date, as at the SEC.
-- url is the link to the filing document at www.sec.gov, or to the filing folder for 1,749 rows. A "4" links to the
-  SEC's formatted view. The table does not hold the text of the filings (its raw_text column is empty), and the
-  functions do not read it.
+- acceptance_datetime is the time when the SEC accepted the filing, in US/Eastern (the table holds UTC). It is not the
+  filing date: use filed_date for that. The SEC gives a filing that it accepts after its cut-off (17:30 ET, 22:00 ET
+  for a "4") the next business day as filed_date. A paper filing and a few other filings have a filed_date before the
+  acceptance. On 2026-12-10, 2.0 % of the rows (70,180) had an acceptance date in US/Eastern that is not filed_date:
+  for example the AAPL 8-K 0000912057-02-029692, accepted 2002-08-02 at 18:59 ET and filed on 2002-08-05. For the
+  older filings the SEC gives only a date, thus the time is 00:00 ET: for AAPL and JPM, each filing to April 2002.
+- items are the 8-K item codes as the SEC sends them, only for an "8-K" or "8-K/A" (None for each other form). The
+  codes before 2004-08-23 are the old codes "1" to "13", and the codes from that date are the new codes ("2.02",
+  "9.01" ...). The functions do not change one code system to the other. One 8-K (SPB, 2011) has no items, because
+  the SEC sends none.
+- is_xbrl is True when the filing has XBRL data. size_bytes is the size of the filing at the SEC, in bytes.
+- 3 rows have no acceptance_datetime, is_xbrl or size_bytes: a "4" of GOLF, LOB and RVSB that the SEC does not list
+  now. All other rows have them.
+- url is the link to the filing document at www.sec.gov, or to the filing folder for some rows (1,749 rows on
+  2026-12-05, before the backfill). A "4" links to the SEC's formatted view. The table does not hold the text of the
+  filings (its raw_text column is empty), and the functions do not read it.
 - The table has no SIC code for a filing or a company. industry() (industry.py) joins the CIK of a ticker to
   filings.sec_companies and its SIC code to filings.industry_classification (the SEC list of SIC codes).
 """
@@ -47,7 +58,7 @@ import datetime as dt
 from arora_data import _readers
 from arora_data._db import connection, fetch
 from arora_data.catalog import _Row
-from arora_data.dates import today_et
+from arora_data.dates import EASTERN, today_et
 
 # Skip scans on the ticker and form indexes: one index probe for each value. A DISTINCT over the 1.9M rows reads the
 # full table (5 s on 2026-12-05). The 3,590 tickers took 0.1 s with a warm cache and about 3 s with a cold one,
@@ -75,7 +86,8 @@ _TICKER_SQL = "SELECT EXISTS (SELECT 1 FROM filings.filings WHERE ticker = $1) A
 
 # The ticker index finds the rows. Never select raw_text: it is the large column.
 _FILINGS_SQL = """
-SELECT ticker, cik, form_type AS form, filed_date, period_of_report, accession_number, filing_url AS url
+SELECT ticker, cik, form_type AS form, filed_date, period_of_report, accession_number, filing_url AS url, items,
+       acceptance_datetime, is_xbrl, size_bytes
   FROM filings.filings
  WHERE ticker = $1 AND filed_date >= $2 AND filed_date <= $3 AND ($4::text[] IS NULL OR form_type = ANY($4))
  ORDER BY filed_date, accession_number
@@ -92,6 +104,10 @@ class Filing(_Row):
     period_of_report: dt.date | None
     accession_number: str
     url: str
+    items: list[str] | None
+    acceptance_datetime: dt.datetime | None
+    is_xbrl: bool | None
+    size_bytes: int | None
 
 
 async def _tickers() -> list[str]:
@@ -125,7 +141,7 @@ async def filings(ticker: str, start: dt.date, end: dt.date | None = None, form:
 
     ticker is a ticker from filings_series(), for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is
     "BRK-B"). form (for example "10-K"; any case) keeps only the filings of that form. form="13F" keeps each 13F form
-    ("13F", "13F-HR", "13F-HR/A", "13F-NT" and the others that start with "13F"). An unknown ticker or form raises
+    ("13F-HR", "13F-HR/A", "13F-NT" and the others that start with "13F"). An unknown ticker or form raises
     ValueError.
     """
     end = end or today_et()
@@ -137,8 +153,12 @@ async def filings(ticker: str, start: dt.date, end: dt.date | None = None, form:
     if form is not None:
         forms = await _forms()
         picked = form.strip().upper() if isinstance(form, str) else None
-        # "13F" is each 13F form, as in the main repo's API: the legacy "13F" rows and the SEC forms (13F-HR, 13F-NT ...).
+        # "13F" is each form that starts with "13F" (13F-HR, 13F-NT ...), as in the main repo's API.
         kept = [f for f in forms if f == picked or (picked == "13F" and f.startswith("13F"))]
         if not kept:
             raise ValueError(f"{form!r} is not a stored form: use one of {', '.join(forms)}")
-    return [Filing(**r) for r in await _filings(key, start, end, kept)]
+    rows = await _filings(key, start, end, kept)
+    for r in rows:  # the table holds UTC; the package gives each time in US/Eastern
+        if r["acceptance_datetime"] is not None:
+            r["acceptance_datetime"] = r["acceptance_datetime"].astimezone(EASTERN)
+    return [Filing(**r) for r in rows]

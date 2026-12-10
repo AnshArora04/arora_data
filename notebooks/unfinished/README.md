@@ -334,27 +334,41 @@ Plan row: none on the board yet.
 in-scope filing of the SEC's latest block (7,254 of 7,254), with 0 field differences. But the main repo reads only that
 block, thus most older filings are missing (gap 1). The functions read the table by ticker through its ticker index,
 and never read the `raw_text` column. SEC EDGAR data is public information, thus the notebook shows real values.
+After the FIL-ADD backfill (done 2026-12-10), the table holds 3,504,455 rows of 3,759 tickers in 27 forms as the SEC
+sends them, with the new fields `items`, `acceptance_datetime`, `is_xbrl` and `size_bytes` (Coverage P8 report
+`reports/coverage_2026-12-10/filings.md`).
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 7):
 
-- [ ] 1. The older filing history (the SEC's `files[]` pages): in the sample, 13,830 of 14,687 older in-scope
+- [x] 1. The older filing history (the SEC's `files[]` pages): in the sample, 13,830 of 14,687 older in-scope
       filings (94 %) are missing. The client already pages through them (`include_older=True`): one backfill.
-- [ ] 2. The 8-K item codes: all 409,437 8-K rows. One column.
+      Loaded by the FIL-ADD backfill (2026-12-10): the first filing is equal to the SEC's for 3,611 of 3,611
+      tickers, and the row counts for 25,039 of 25,042 (ticker, form) pairs (P8 report, check 1).
+- [x] 2. The 8-K item codes: all 409,437 8-K rows. One column. Loaded by FIL-ADD (column `items`): only 1 8-K has
+      no items (SPB, the SEC sends none), and 0 other forms have items (P8 report, section 3).
 - [ ] 3. The company SIC code for each CIK (3,420 CIKs), from the same SEC JSON. Then `industry_classification` can
       join to each filing through `cik`.
-- [ ] 4. The forms of foreign issuers and the other forms (20-F, 40-F, 6-K, S-1, DEF 14A, SC 13D/G, Forms 3, 5 and
-      144): 148 polled tickers have 0 rows.
-- [ ] 5. The amendments (10-K/A, 10-Q/A, 8-K/A, 4/A): 255 in the sample. Store the SEC form as it is.
-- [ ] 6. The fields of each filing: `acceptanceDateTime` (the filing time), `isXBRL`, `size` and others.
+- [x] 4. The forms of foreign issuers and the other forms (20-F, 40-F, 6-K, S-1, DEF 14A, SC 13D/G, Forms 3, 5 and
+      144): 148 polled tickers have 0 rows. Loaded by FIL-ADD: 20-F, 40-F, 6-K and their /A, for 146 of 146 foreign
+      filers (P8 report, section 2). The other forms are out of scope: the operator dropped them in writing on
+      2026-12-05 ("drop gap 7 and the other forms", `reports/fil_add_2026-12-05/PLAN.md`, line 5).
+- [x] 5. The amendments (10-K/A, 10-Q/A, 8-K/A, 4/A): 255 in the sample. Store the SEC form as it is. Loaded by
+      FIL-ADD with the SEC form: for example 4/A 53,911, 8-K/A 16,995, 10-K/A 6,897 and 10-Q/A 5,744 rows (P8 report,
+      section 3).
+- [x] 6. The fields of each filing: `acceptanceDateTime` (the filing time), `isXBRL`, `size` and others. Loaded by
+      FIL-ADD (`acceptance_datetime`, `is_xbrl`, `size_bytes`): only 3 Form 4 rows are blank, and the sample is equal
+      to the SEC's on each field (P8 report, section 3).
 - [ ] 7. The filing text: all rows (`raw_text` is NULL in all rows). High cost.
 
 The operator can drop a gap in writing.
 
 **2. Backend clean** (findings of the report, and one that Functions found):
 
-- [ ] A (medium). The history depth depends on how much a company files: the table stops at about the latest 1,000
-      filings. The data catalog does not state this limit. Gap 1 fixes it.
-- [ ] B (low). Each form that starts with "13F" is stored as "13F", thus a 13F-HR and its amendment look the same.
+- [x] A (medium). The history depth depends on how much a company files: the table stops at about the latest 1,000
+      filings. The data catalog does not state this limit. Gap 1 fixes it. Fixed by the FIL-ADD backfill: the history
+      is complete (P8 report, section 1).
+- [x] B (low). Each form that starts with "13F" is stored as "13F", thus a 13F-HR and its amendment look the same.
+      Fixed by FIL-ADD: 0 rows have the form "13F", and migration 147 validates the CHECK (P8 report, section 4).
 - [ ] C (low). After a CIK change, the history stays under the old CIK, and the old entity is not polled now (10
       polled tickers, for example XOM).
 - [ ] D (low). One accession can be in many tickers (share classes and notes of one CIK), thus a row count is about
@@ -370,15 +384,21 @@ The operator can drop a gap in writing.
       writing, 2026-12-05.
 - [x] J (info). The giant-table guards are safe after the statistics reset. Dropped by the operator in writing,
       2026-12-05.
-- [ ] K (low, Functions, 2026-12-05). Only 2,643 of the 58,645 table pages are all-visible, and the table has no
+- [x] K (low, Functions, 2026-12-05). Only 2,643 of the 58,645 table pages are all-visible, and the table has no
       vacuum or analyze on record. Thus the ticker list in `filings_series()` reads one table page for each ticker:
-      0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it.
+      0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it. Fixed by
+      the VACUUM of FIL-ADD step P7 (2026-12-10 12:36 ET): 108,316 of 108,316 pages are all-visible
+      (`reports/fil_add_147_2026-12-10/p7_after_out.txt`).
 
 The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-10/filings.md` (2026-12-10): PASS. The history is equal to
+the SEC's for 3,611 of 3,611 tickers, the 146 foreign filers have rows, the new fields have only 4 known blanks, and
+0 rows have the legacy form "13F".
 
-**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05). [x] The rerun after
+FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
+acceptance time (P8-2).
 
 **5. Human check:**
 

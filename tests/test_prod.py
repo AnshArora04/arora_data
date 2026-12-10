@@ -3,7 +3,7 @@ import json
 import os
 import re
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Context, Decimal
 
 import pytest
@@ -1037,7 +1037,7 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
         sync.cftc_cot("001602", start, end)
 
 
-# filings: indexed reads only on the 1.9M rows, and never the raw_text column.
+# filings: indexed reads only on the 3.5M rows (2026-12-10), and never the raw_text column.
 @pytest.mark.parametrize(("sql", "args"), [
     (filings._TICKERS_SQL, ()), (filings._FORMS_SQL, ()), (filings._TICKER_SQL, ("AAPL",)),
     (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
@@ -1057,7 +1057,8 @@ def test_filings_series_is_each_ticker_once():
 
 
 # The 36 forms that filings.filings permits: main repo db/migrations/146_filings_add_columns_sec_companies.sql
-# (filings_form_type_check). "13F" is the legacy form of the rows before FIL-ADD PR-B.
+# (filings_form_type_check). "13F" is the legacy form of the rows before FIL-ADD: no row has it after the backfill
+# (main repo migration 147 validates the CHECK).
 _FILING_FORMS = {
     "4", "8-K", "10-Q", "10-K", "13F", "13F-HR", "13F-NT", "S-1", "S-3", "S-4",
     "DEF 14A", "20-F", "40-F", "SC 13D", "SC 13G", "SD", "6-K",
@@ -1072,13 +1073,15 @@ def test_filings_13f_is_each_13f_form_of_the_ticker():
                  " AND filed_date BETWEEN $1 AND $2 ORDER BY filed_date, accession_number", start, end)
     served = sync.filings("brk-b", start, end, form="13f")
     assert [(f.accession_number, f.form) for f in served] == [tuple(r.values()) for r in rows] != []
-    for form in {f.form for f in served} - {"13F"}:  # the SEC forms after FIL-ADD PR-B
+    assert "13F" not in {f.form for f in served}  # the backfill wrote the SEC form on each row
+    for form in {f.form for f in served}:
         assert sync.filings("BRK-B", start, end, form=form) == [f for f in served if f.form == form]
 
 
 def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_form():
     start, end = date(2024, 1, 1), today_et()
-    rows = query("SELECT ticker, cik, form_type, filed_date, period_of_report, accession_number, filing_url"
+    rows = query("SELECT ticker, cik, form_type, filed_date, period_of_report, accession_number, filing_url, items,"
+                 " acceptance_datetime, is_xbrl, size_bytes"
                  " FROM filings.filings WHERE ticker = 'AAPL' AND filed_date BETWEEN $1 AND $2"
                  " ORDER BY filed_date, accession_number", start, end)
     served = sync.filings("aapl", start, end)
@@ -1086,12 +1089,36 @@ def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_
     assert {f.form for f in served} >= {"10-K", "10-Q", "8-K", "4"} and {f.cik for f in served} == {"0000320193"}
     assert sync.filings("AAPL", start, end, form="10-k") == [f for f in served if f.form == "10-K"] != []
     forms = sync._sync(filings._forms)()
-    assert forms == sorted(forms) and {"10-K", "10-Q", "13F", "4", "8-K"} <= set(forms) <= _FILING_FORMS
+    assert forms == sorted(forms) and {"10-K", "10-Q", "4", "8-K", "13F-HR"} <= set(forms) <= _FILING_FORMS - {"13F"}
     with pytest.raises(ValueError, match=f"^'N-PORT' is not a stored form: use one of {re.escape(', '.join(forms))}$"):
         sync.filings("AAPL", start, end, form="N-PORT")
     with pytest.raises(ValueError, match=r"^'AAPLX' is not a stored ticker"):  # between 2 stored tickers
         sync.filings("AAPLX", start, end)
 
+
+def test_filings_history_acceptance_time_and_items_are_the_ones_the_docstring_names():
+    aapl = sync.filings("AAPL", date(1990, 1, 1))
+    # The history is complete from the start of EDGAR (FIL-ADD backfill, Coverage 2026-12-10).
+    assert (aapl[0].filed_date, sync.filings("JPM", date(1990, 1, 1))[0].filed_date) == (date(1994, 1, 26),
+                                                                                         date(1994, 1, 21))
+    by_number = {f.accession_number: f for f in aapl}
+    late = by_number["0000912057-02-029692"]  # accepted after the cut-off: filed on the next business day
+    assert (late.form, late.filed_date, str(late.acceptance_datetime)) == (
+        "8-K", date(2002, 8, 5), "2002-08-02 18:59:57-04:00")
+    early = by_number["0001181431-09-033919"]  # a "4" with a filing date before the acceptance
+    assert (early.form, early.filed_date, str(early.acceptance_datetime)) == (
+        "4", date(2009, 7, 2), "2009-07-05 16:07:43-04:00")
+    assert all(f.acceptance_datetime.tzinfo == EASTERN for f in aapl if f.acceptance_datetime)
+    # The SEC gives only a date for the older filings: 00:00 ET, for AAPL to April 2002.
+    midnight = {(f.filed_date < date(2002, 5, 1), f.acceptance_datetime is not None
+                 and f.acceptance_datetime.time() == time(0)) for f in aapl}
+    assert midnight == {(True, True), (False, False)}
+    # items only on an 8-K: the old codes before 2004-08-23, the new codes from that date.
+    assert all((f.items is not None) == (f.form in ("8-K", "8-K/A")) for f in aapl)
+    old = {i for f in aapl if f.items and f.filed_date < date(2004, 8, 23) for i in f.items}
+    new = {i for f in aapl if f.items and f.filed_date >= date(2004, 8, 23) for i in f.items}
+    assert old and old <= {str(n) for n in range(1, 14)}
+    assert new and all(re.fullmatch(r"\d\.\d\d", i) for i in new)
 
 
 def test_filings_sql_keeps_each_form_of_a_list_of_forms():

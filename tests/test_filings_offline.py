@@ -2,11 +2,12 @@
 faked."""
 import asyncio
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
 from arora_data import filings
+from arora_data.dates import EASTERN
 
 # The tickers and forms are prod labels of 2026-12-05. The filings are made up.
 TODAY = date(2026, 12, 5)
@@ -15,15 +16,22 @@ TICKERS = ["AAPL", "BRK-B", "MSFT"]
 FORMS = ["10-K", "10-Q", "13F", "4", "8-K"]
 # The forms after FIL-ADD PR-B (main repo): the legacy "13F" stays on the older rows, the new rows have the SEC form.
 FORMS_PRB = ["10-K", "10-K/A", "10-Q", "13F", "13F-HR", "13F-HR/A", "13F-NT", "13FCONP", "20-F", "4", "4/A", "8-K"]
+# The forms on 2026-12-10, after the FIL-ADD backfill and migration 147: no row has the legacy "13F".
+FORMS_NOW = ["10-K", "10-K/A", "10-K405", "10-Q", "13F-E", "13F-HR", "13F-HR/A", "13F-NT", "13FCONP", "20-F", "4",
+             "6-K", "8-K", "8-K/A"]
+# 23:15 UTC is 18:15 ET on the day before the filing date: the SEC accepted it after its cut-off.
+LATE = datetime(2026, 1, 2, 23, 15, tzinfo=UTC)
 
 
-def filing(ticker, form, filed, number):
+def filing(ticker, form, filed, number, accepted: datetime | None = LATE):
     return {"ticker": ticker, "cik": "0000320193", "form": form, "filed_date": filed, "period_of_report": None,
-            "accession_number": number, "url": f"https://www.sec.gov/Archives/edgar/data/{number}.htm"}
+            "accession_number": number, "url": f"https://www.sec.gov/Archives/edgar/data/{number}.htm",
+            "items": ["2.02", "9.01"] if form == "8-K" else None, "acceptance_datetime": accepted, "is_xbrl": True,
+            "size_bytes": 12345}
 
 
 STORED = [filing("AAPL", "10-K", D1, "0001"), filing("AAPL", "4", D2, "0002"), filing("AAPL", "10-K", D3, "0003"),
-          filing("BRK-B", "8-K", D2, "0004"), filing("BRK-B", "13F", D1, "0005"), filing("BRK-B", "13F-HR", D2, "0006"),
+          filing("BRK-B", "8-K", D2, "0004", accepted=None), filing("BRK-B", "13F", D1, "0005"), filing("BRK-B", "13F-HR", D2, "0006"),
           filing("BRK-B", "13F-HR/A", D3, "0007"), filing("BRK-B", "10-K/A", D3, "0008")]
 
 
@@ -89,6 +97,23 @@ def test_13f_keeps_each_13f_form_and_the_other_forms_stay_exact(db, monkeypatch)
     assert [f.accession_number for f in run("BRK-B", form="13f-hr")] == ["0006"]
     assert [f.accession_number for f in run("BRK-B", form="10-K")] == []  # "10-K" does not give "10-K/A"
     assert [f.accession_number for f in run("BRK-B", form="10-k/a")] == ["0008"]
+
+    async def forms_now():
+        return list(FORMS_NOW)
+
+    monkeypatch.setattr(filings, "_forms", forms_now)  # no "13F" form is stored: the alias still gives the 13F forms
+    assert [f.accession_number for f in run("BRK-B", form="13F")] == ["0006", "0007"]
+    assert db[-1] == ("BRK-B", D1, D3, ["13F-E", "13F-HR", "13F-HR/A", "13F-NT", "13FCONP"])
+
+
+def test_the_acceptance_time_is_in_us_eastern_and_the_new_fields_are_the_tables(db):
+    aapl = run("AAPL")[0]
+    at = aapl.acceptance_datetime
+    assert at is not None and at == LATE and at.tzinfo == EASTERN
+    assert str(aapl.acceptance_datetime) == "2026-01-02 18:15:00-05:00"  # not the filing date: filed_date is D1
+    assert (aapl.items, aapl.is_xbrl, aapl.size_bytes) == (None, True, 12345)
+    brk = run("BRK-B", form="8-k")[0]
+    assert (brk.items, brk.acceptance_datetime) == (["2.02", "9.01"], None)
 
 
 @pytest.mark.parametrize("bad", ["AAP", "BRK B", "", None, 5])

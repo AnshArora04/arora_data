@@ -621,6 +621,11 @@ MUTATIONS = [
     ("filings.py", "picked = form.strip().upper()", "picked = form.strip()"),
     ("filings.py", "    end = end or today_et()\n", "    end = end or start\n"),
     ("filings.py", "    _readers._check_range(start, end)\n", ""),
+    # filings: the new fields of FIL-ADD and the acceptance time in US/Eastern.
+    ("filings.py", '.astimezone(EASTERN)', ''),
+    ("filings.py", 'if r["acceptance_datetime"] is not None:', 'if True:'),
+    ("filings.py", "filing_url AS url, items,", "filing_url AS url, NULL::text[] AS items,"),
+    ("filings.py", "acceptance_datetime, is_xbrl, size_bytes", "acceptance_datetime, is_xbrl, NULL::bigint AS size_bytes"),
     ("sync.py", "filings = _sync(_filings.filings)", "filings = None"),
     ("sync.py", "filings_series = _sync(_filings.filings_series)", "filings_series = None"),
     # events: the feed list, the SQL filters and order, the tickers, the payload opt-in, the input spelling.
@@ -703,6 +708,7 @@ MUTATIONS = [
     ("catalog.py", '    "panels.cftc_contracts": (', '    "panels.cftc_contracts_x": ('),
     ("frames.py", "    if get_origin(annotation) is list:\n        return pl.List(_dtype(get_args(annotation)[0]))\n", ""),
     ("frames.py", ", dict: pl.Object}", "}"),
+    ("frames.py", "    return _dtype(args[0]) if args else _DTYPES[annotation]", "    return _DTYPES[args[0] if args else annotation]"),
     # The notebooks in the schema folders of unfinished/ (unfinished/indicators/function_ici.ipynb) are checked too.
     ('../../tests/test_notebooks_offline.py', 'root.glob("unfinished/**/*.ipynb")', 'root.glob("unfinished/*.ipynb")'),
     # use_fred(): a made-up USREC, a raise for the other copyrighted FRED series, a real read for the rest.
