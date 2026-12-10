@@ -20,14 +20,16 @@ The datasets on 2026-12-09 (95 series in 38 datasets):
 - usda/hogs_inventory, usda/hogs_breeding_inventory, usda/hogs_market_inventory, usda/cattle_inventory,
   usda/milk_cows_inventory, usda/cattle_on_feed and usda/cattle_on_feed_total: head counts on the NASS survey dates
   (frequency "point_in_time"). Cattle on feed is monthly, for feedlots of 1,000 or more head. Cattle on feed total
-  has no feedlot size limit.
+  is for all feedlots, on 1 Jan and 1 Jul.
 - usda/cattle_price, usda/steers_heifers_price, usda/hogs_slaughter, usda/milk_production, usda/soybeans_crush and
   usda/corn_fuel_alcohol: other monthly series (" | MONTHLY"): the price of cattle and of steers and heifers of 500 lb
   or more, the commercial hog slaughter, the milk production, the soybean crush and the corn for fuel alcohol.
 - usda/<crop>_production_forecast and usda/<crop>_yield_forecast for corn, soybeans, wheat and cotton: the NASS Crop
   Production forecasts (" | <MON> FORECAST", for example " | AUG FORECAST", frequency "annual"). Each forecast month
-  is one series: JUL to NOV, and for cotton also DEC and JAN. The JAN forecast of a crop year comes in January of the
-  next year: on 2026-12-09 the latest JAN forecast is of 2025.
+  is one series. The months: corn and soybeans AUG to NOV; wheat JUL and AUG (the wheat yield also SEP, only for
+  1990 to 1999); cotton AUG to DEC and JAN. The JAN forecast of a crop year comes in January of the next year: on
+  2026-12-09 the latest JAN forecast is of 2025. Some years have no forecast for a month, for example no OCT forecast
+  of the corn production for 2013 and 2025.
 usda_series(dataset=..., frequency=...) gives only the series of one dataset or one frequency.
 
 The functions give the rows as the table stores them, with these rules:

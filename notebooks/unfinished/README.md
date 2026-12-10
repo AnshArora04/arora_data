@@ -34,6 +34,9 @@ After USDA-ADD (main repo #317, #322 and #343; the last load on 2026-12-03), the
 datasets, in 3 forms: 52 annual (13 of them NASS forecasts), 13 monthly and 7 point_in_time series. On 2026-12-04
 it holds 19,572 rows. The Coverage proof of 2026-12-04 found 19,560 rows equal to the saved NASS rows of 2026-11-27
 and 0 rows missing. The other 12 rows are newer than those files (11 October 2026 values and 1 NASS revision).
+Main repo #347 (merged 2026-12-06, first load 2026-12-07) added gaps 10 and 11. On 2026-12-09 the table holds 95
+series in 38 datasets, in 3 forms: 72 annual (33 of them NASS forecasts), 13 monthly and 10 point_in_time series,
+20,601 rows.
 
 **1. Desired coverage** (national NASS rows):
 
@@ -58,11 +61,13 @@ and 0 rows missing. The other 12 rows are newer than those files (11 October 202
       monthly rows and 21 calendar-year rows.
 - [x] Crop production forecasts for corn and wheat: 356 rows. The report calls this gap optional: load it, or get
       the operator's decision in writing. Loaded by #343: 13 series, 356 rows.
-- [ ] 10. The optional rank-4 inventory series: "HOGS, BREEDING - INVENTORY" and "HOGS, MARKET - INVENTORY"
+- [x] 10. The optional rank-4 inventory series: "HOGS, BREEDING - INVENTORY" and "HOGS, MARKET - INVENTORY"
       (1963-2026), and "CATTLE, ON FEED - INVENTORY" with domain TOTAL (1 Jan and 1 Jul, 1965-2026): 500 rows. In
-      scope (operator, 2026-12-04). Not loaded.
-- [ ] 11. The Crop Production forecasts and yields of soybeans and cotton: 529 rows in 20 series (4 datasets), counted
-      from NASS on 2026-12-04 (usda_step4.md (b)). In scope (operator, 2026-12-04). Not loaded.
+      scope (operator, 2026-12-04). Loaded by #347 (2026-12-07): 3 datasets, 500 rows (204 breeding, 204 market,
+      92 cattle on feed total), read on prod 2026-12-09.
+- [x] 11. The Crop Production forecasts and yields of soybeans and cotton: 529 rows in 20 series (4 datasets), counted
+      from NASS on 2026-12-04 (usda_step4.md (b)). In scope (operator, 2026-12-04). Loaded by #347 (2026-12-07):
+      20 series, 529 rows, read on prod 2026-12-09. The cotton forecasts also have DEC and JAN (the next year).
 
 **2. Backend clean** (findings of the report):
 
@@ -75,10 +80,15 @@ and 0 rows missing. The other 12 rows are newer than those files (11 October 202
 - [x] D (info). NASS revises the current-year estimates, and the upsert writes over them with no history. Fix it, or
       get the operator's decision in writing. Dropped by the operator in writing, 2026-12-05.
 
-**3. Coverage proof:** [x] `reports/coverage_2026-12-04/usda_proof.md` (2026-12-04): PASS for the 72 series. The
-12 rows newer than the saved NASS files were not checked against NASS.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-10/usda_proof.md` (2026-12-10; the run was on 2026-12-09,
+22:01-22:14 ET): PASS for the 95 series in 38 datasets. All 20,601 prod rows are equal to NASS Quick Stats: 0
+missing, 0 extra, 0 values differ. It also checked the 12 newer rows that the proof of 2026-12-04 did not check. 0
+new Backend findings. The proof before gaps 10 and 11: [x] `reports/coverage_2026-12-04/usda_proof.md` (2026-12-04):
+PASS for the 72 series.
 
-**4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-12-04).
+**4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-12-04). [x] The rerun
+for gaps 10 and 11 (2026-12-09): 95 series in 38 datasets, the forecast months of each crop, and a cotton forecast
+table. test_prod pins the counts and the forecast months.
 
 **5. Human check:**
 

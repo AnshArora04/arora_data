@@ -840,8 +840,15 @@ def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
     forecasts = [s for s in stored if s.dataset.endswith("_forecast")]
     assert len(forecasts) == 33 and all(s.frequency == "annual" for s in forecasts)
     assert all(re.search(r" \| (JUL|AUG|SEP|OCT|NOV|DEC|JAN) FORECAST$", s.series_id) for s in forecasts)
-    assert {s.dataset for s in forecasts if re.search(r" \| (DEC|JAN) FORECAST$", s.series_id)} == {
-        "usda/cotton_production_forecast", "usda/cotton_yield_forecast"}
+    months = {}
+    for s in forecasts:
+        months.setdefault(s.dataset.removeprefix("usda/").removesuffix("_forecast"), set()).add(s.series_id[-12:-9])
+    corn = {"AUG", "SEP", "OCT", "NOV"}
+    assert months == {"corn_production": corn, "corn_yield": corn, "soybeans_production": corn, "soybeans_yield": corn,
+                      "wheat_production": {"JUL", "AUG"}, "wheat_yield": {"JUL", "AUG", "SEP"},
+                      "cotton_production": corn | {"DEC", "JAN"}, "cotton_yield": corn | {"DEC", "JAN"}}
+    assert [s.latest_date for s in forecasts if s.series_id.startswith("WHEAT - YIELD") and "SEP" in s.series_id] == [
+        date(1999, 1, 1)]
     marketing = [s for s in stored if s.series_id.endswith(" | MARKETING YEAR")]
     assert len(marketing) == 7
     assert {(s.frequency, s.dataset.endswith("_price")) for s in marketing} == {("annual", True)}
