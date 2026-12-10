@@ -830,16 +830,18 @@ def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
                   " count(*) FILTER (WHERE frequency IS NULL) AS no_frequency FROM indicators.usda")
     assert dict(dates[0]) == {"not_jan1": 0, "not_month_start": 0, "no_frequency": 0}
     stored = sync.usda_series()
-    # 7 commodity, 7 price, 3 stocks, 4 inventory, 6 other monthly and 4 forecast datasets
-    assert len(stored) == 72 and len({s.dataset for s in stored}) == 31
+    # 2026-12-09: 7 commodity, 7 price, 3 stocks, 7 inventory, 6 other monthly and 8 forecast datasets
+    assert len(stored) == 95 and len({s.dataset for s in stored}) == 38
     suffix = {"monthly": " | MONTHLY", "point_in_time": " | POINT IN TIME"}
     assert {s.frequency for s in stored} == {"annual", *suffix}
     assert all(s.series_id.endswith(suffix[s.frequency or ""]) for s in stored if s.frequency != "annual")
     commodities = {"usda/corn", "usda/soybeans", "usda/wheat", "usda/cotton", "usda/cattle", "usda/hogs", "usda/milk"}
     assert all(s.frequency == "annual" and " | " not in s.series_id for s in stored if s.dataset in commodities)
     forecasts = [s for s in stored if s.dataset.endswith("_forecast")]
-    assert len(forecasts) == 13 and all(s.frequency == "annual" for s in forecasts)
-    assert all(re.search(r" \| (JUL|AUG|SEP|OCT|NOV) FORECAST$", s.series_id) for s in forecasts)
+    assert len(forecasts) == 33 and all(s.frequency == "annual" for s in forecasts)
+    assert all(re.search(r" \| (JUL|AUG|SEP|OCT|NOV|DEC|JAN) FORECAST$", s.series_id) for s in forecasts)
+    assert {s.dataset for s in forecasts if re.search(r" \| (DEC|JAN) FORECAST$", s.series_id)} == {
+        "usda/cotton_production_forecast", "usda/cotton_yield_forecast"}
     marketing = [s for s in stored if s.series_id.endswith(" | MARKETING YEAR")]
     assert len(marketing) == 7
     assert {(s.frequency, s.dataset.endswith("_price")) for s in marketing} == {("annual", True)}
@@ -1082,6 +1084,17 @@ def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_
         sync.filings("AAPL", start, end, form="N-PORT")
     with pytest.raises(ValueError, match=r"^'AAPLX' is not a stored ticker"):  # between 2 stored tickers
         sync.filings("AAPLX", start, end)
+
+
+
+def test_filings_sql_keeps_each_form_of_a_list_of_forms():
+    # filings() sends 2 or more forms only for "13F", and a ticker can hold 1 13F form. Thus this test sends 2 forms.
+    start, end = date(2024, 1, 1), today_et()
+    read = sync._sync(filings._filings)
+    every = read("AAPL", start, end, None)
+    picked = read("AAPL", start, end, ["10-K", "10-Q"])
+    assert picked == [r for r in every if r["form"] in ("10-K", "10-Q")]
+    assert {r["form"] for r in picked} == {"10-K", "10-Q"}
 
 
 # feeds: 871 events on 2026-12-05, thus a full read is cheap. The direct SQL is the reference.

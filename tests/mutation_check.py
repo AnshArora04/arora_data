@@ -608,6 +608,7 @@ MUTATIONS = [
     ("filings.py", "WHERE form_type > f.form_type", "WHERE form_type >= f.form_type"),
     ("filings.py", "SELECT 1 FROM filings.filings WHERE ticker = $1", "SELECT 1 FROM filings.filings WHERE ticker >= $1"),
     ("filings.py", "($4::text[] IS NULL OR form_type = ANY($4))", "($4::text[] IS NULL OR TRUE)"),
+    ("filings.py", "($4::text[] IS NULL OR form_type = ANY($4))", "($4::text[] IS NULL OR form_type = ($4)[1])"),
     ("filings.py", ' or (picked == "13F" and f.startswith("13F"))]', "]"),
     ("filings.py", 'f.startswith("13F"))]', 'f.startswith("13F-HR"))]'),
     ("filings.py", "kept = [f for f in forms if f == picked or", "kept = [f for f in forms if f.startswith(picked or '') or"),

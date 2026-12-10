@@ -9,9 +9,10 @@ table, thus a company that the main repo adds needs no change here. filings_seri
 
 The table on 2026-12-05 (Coverage report of that date): 1,899,397 rows of 3,590 tickers, filed from 1994-01-04, in 5
 forms: "4" (insider transactions, 71 % of the rows), "8-K", "10-Q", "10-K" and "13F". From FIL-ADD PR-B (main repo),
-the nightly poll writes each new row with its form as the SEC sends it, from a list of 36 forms (main repo migration
-146): also the amendments ("10-K/A", "10-Q/A", "8-K/A", "4/A"), "13F-HR", "13F-HR/A", "13F-NT", "20-F", "40-F",
-"6-K" and old forms such as "10-K405". The older rows keep their form.
+the nightly poll writes each new row with its form as the SEC sends it, from a list of 28 forms (edgar._FORM_TYPES):
+also the amendments ("10-K/A", "10-Q/A", "8-K/A", "4/A"), "13F-HR", "13F-HR/A", "13F-NT", "20-F", "40-F", "6-K" and
+old forms such as "10-K405". The table's CHECK permits 36 forms (main repo migration 146). The poll does not write the
+other 8 ("13F", "S-1", "S-3", "S-4", "DEF 14A", "SC 13D", "SC 13G" and "SD"). The older rows keep their form.
 
 The functions give the rows as the table stores them, with these rules:
 - The history is not complete. The main repo reads only the latest block of each company at the SEC: about 1,000

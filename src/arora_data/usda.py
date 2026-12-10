@@ -8,7 +8,7 @@ example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU". The id of a NASS for
 for example "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU | MONTHLY". An id is in one dataset only. The names are
 shorter, for example "Corn price received".
 
-The datasets on 2026-12-04 (72 series in 31 datasets):
+The datasets on 2026-12-09 (95 series in 38 datasets):
 - usda/corn, usda/soybeans, usda/wheat, usda/cotton, usda/cattle, usda/hogs and usda/milk: one for each commodity,
   for example its production, yield, acreage, price received, slaughter, crush and corn for fuel alcohol. All are
   annual, in the NASS calendar-year form ("YEAR").
@@ -17,14 +17,17 @@ The datasets on 2026-12-04 (72 series in 31 datasets):
   1913, and milk in 1980. The " | MARKETING YEAR" series (frequency "annual") are the marketing-year averages.
 - usda/corn_stocks, usda/soybeans_stocks and usda/wheat_stocks: grain stocks on 1 Mar, 1 Jun, 1 Sep and 1 Dec
   (" | POINT IN TIME", frequency "point_in_time").
-- usda/hogs_inventory, usda/cattle_inventory, usda/milk_cows_inventory and usda/cattle_on_feed: head counts on the
-  NASS survey dates (frequency "point_in_time"). Cattle on feed is monthly, for feedlots of 1,000 or more head.
+- usda/hogs_inventory, usda/hogs_breeding_inventory, usda/hogs_market_inventory, usda/cattle_inventory,
+  usda/milk_cows_inventory, usda/cattle_on_feed and usda/cattle_on_feed_total: head counts on the NASS survey dates
+  (frequency "point_in_time"). Cattle on feed is monthly, for feedlots of 1,000 or more head. Cattle on feed total
+  has no feedlot size limit.
 - usda/cattle_price, usda/steers_heifers_price, usda/hogs_slaughter, usda/milk_production, usda/soybeans_crush and
   usda/corn_fuel_alcohol: other monthly series (" | MONTHLY"): the price of cattle and of steers and heifers of 500 lb
   or more, the commercial hog slaughter, the milk production, the soybean crush and the corn for fuel alcohol.
-- usda/corn_production_forecast, usda/corn_yield_forecast, usda/wheat_production_forecast and
-  usda/wheat_yield_forecast: the NASS Crop Production forecasts (" | <MON> FORECAST", for example " | AUG FORECAST",
-  frequency "annual"). Each forecast month is one series.
+- usda/<crop>_production_forecast and usda/<crop>_yield_forecast for corn, soybeans, wheat and cotton: the NASS Crop
+  Production forecasts (" | <MON> FORECAST", for example " | AUG FORECAST", frequency "annual"). Each forecast month
+  is one series: JUL to NOV, and for cotton also DEC and JAN. The JAN forecast of a crop year comes in January of the
+  next year: on 2026-12-09 the latest JAN forecast is of 2025.
 usda_series(dataset=..., frequency=...) gives only the series of one dataset or one frequency.
 
 The functions give the rows as the table stores them, with these rules:
