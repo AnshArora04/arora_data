@@ -106,7 +106,7 @@ flowchart LR
   subgraph MA["Macro"]
     direction TB
     macro["<b>macro</b><br/>4 tables · 0.3M rows<br/><i>fred(), treasury(), Damodaran</i>"]
-    indicators["<b>indicators</b><br/>13 tables · 0.8M rows<br/><i>bls(), bea(), nyfed(), treasury_fiscal(), ofr(), eia(), usda() (unfinished), dbnomics() (unfinished), census() (unfinished), ici() (unfinished)</i>"]
+    indicators["<b>indicators</b><br/>13 tables · 0.8M rows<br/><i>bls(), bea(), nyfed(), treasury_fiscal(), ofr(), eia(), usda(), dbnomics() (unfinished), census() (unfinished), ici() (unfinished)</i>"]
   end
   subgraph EV["Events and news"]
     direction TB
@@ -143,7 +143,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `treasury_fiscal(series, start, end=None)`, `treasury_fiscal_series()` | Treasury's daily federal debt (Debt to the Penny) and its two parts, by id or name |
 | `ofr(series, start, end=None)`, `ofr_series()` | The OFR Short-term Funding Monitor (repo, money market funds, primary dealers, reference rates, Treasury yields) and the OFR Financial Stress Index, by id or name |
 | `eia(series, start, end=None)`, `eia_series(dataset=None, frequency=None)` | EIA energy data: monthly crude, product and Henry Hub spot prices and US crude production; weekly petroleum stocks, refinery utilization, product supplied and natural gas storage. By id or name; the series list filters by dataset or frequency |
-| `usda(series, start, end=None)`, `usda_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). USDA NASS agriculture data: the US production, yield, acreage and price received for corn, soybeans, wheat, cotton, cattle, hogs and milk, yearly and monthly; grain stocks and livestock inventories; slaughter, milk production, soybean crush and corn for fuel alcohol; and the NASS crop forecasts of corn, soybeans, wheat and cotton. By id or name; the series list filters by dataset or frequency |
+| `usda(series, start, end=None)`, `usda_series(dataset=None, frequency=None)` | USDA NASS agriculture data: the US production, yield, acreage and price received for corn, soybeans, wheat, cotton, cattle, hogs and milk, yearly and monthly; grain stocks and livestock inventories; slaughter, milk production, soybean crush and corn for fuel alcohol; and the NASS crop forecasts of corn, soybeans, wheat and cotton. By id or name; the series list filters by dataset or frequency |
 | `dbnomics(series, start, end=None)`, `dbnomics_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). International macro series via DBnomics (OECD leading indicators and confidence, Eurostat, BIS, AMECO, World Bank and ECB). By id or name; the series list gives each series' country and a stale flag, and filters by dataset or frequency |
 | `census(series, start, end=None, dataset=None)`, `census_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). US Census Bureau data: the Annual Survey of Manufactures, the Business Dynamics Statistics, the Annual Survey of Public Pensions and monthly goods trade by end-use category. By id or name, with `dataset=` for an id in two datasets; the series list gives each series' table, an ended flag and a stale flag, and filters by dataset or frequency |
 | `ici(series, start, end=None)`, `ici_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). ICI weekly money market fund total net assets, for all funds, institutional and retail, by fund category. By id (`retail.total`) or name; the series list gives the 2 parts of each id and a stale flag, and filters by dataset or frequency. ICI data is for internal use only: the public outputs are synthetic |
@@ -206,7 +206,7 @@ the stored tenors, and `cubic_par` can overshoot between them.
 returns. `notebooks/unfinished/` holds the notebooks of functions that are not finished, with the reason in its
 README. They are in one folder for each prod schema of their table, for example `notebooks/unfinished/indicators/`.
 
-The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA (unfinished), DBnomics (unfinished), Census
+The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA, DBnomics (unfinished), Census
 (unfinished), CFTC COT (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced
 notebooks (forex, commodities, crypto, index, treasury and treasury_curve) and the ICI notebook (unfinished) show
 synthetic data: the terms of FMP and ICI don't allow displaying their data publicly, so their outputs come from
@@ -234,7 +234,7 @@ The EIA data in `function_eia.ipynb` comes from the U.S. Energy Information Admi
 domain. The notebook has the EIA acknowledgment with its date. arora_data has no affiliation with EIA, and EIA does
 not endorse it.
 
-The USDA data in `notebooks/unfinished/indicators/function_usda.ipynb` comes from the USDA National Agricultural Statistics
+The USDA data in `notebooks/function_usda.ipynb` comes from the USDA National Agricultural Statistics
 Service (NASS) Quick Stats. This product uses the NASS API but is not endorsed or certified by NASS. arora_data has
 no affiliation with USDA or NASS.
 
