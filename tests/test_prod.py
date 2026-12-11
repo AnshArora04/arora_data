@@ -661,15 +661,16 @@ def test_treasury_fiscal_is_the_tables_values_with_its_gaps_left_out():
 
 def test_treasury_fiscal_parts_add_up_to_the_total():
     # Treasury restated 2025-08-04 (its total was 10,000 USD millions below the parts until then; seen 2026-12-11).
-    # The $1 tolerance passes Treasury's own 3-cent gap on 2011-02-01.
-    rows = query("""
-        SELECT count(*) AS days, count(*) FILTER (WHERE abs(p.value + i.value - t.value) >= 0.000001) AS off
+    # No tolerance: the values are exact, and only 2011-02-01 is off, by Treasury's own 3 cents.
+    both = """
           FROM indicators.treasury_fiscal t
           JOIN indicators.treasury_fiscal p ON p.date = t.date AND p.series_id = 'debt_held_public_amt'
           JOIN indicators.treasury_fiscal i ON i.date = t.date AND i.series_id = 'intragov_hold_amt'
-         WHERE t.series_id = 'tot_pub_debt_out_amt' AND p.value IS NOT NULL AND i.value IS NOT NULL""")
-    assert rows[0]["days"] > 5000  # every day from 2005-04-04, so the check is not empty
-    assert rows[0]["off"] == 0
+         WHERE t.series_id = 'tot_pub_debt_out_amt' AND p.value IS NOT NULL AND i.value IS NOT NULL"""
+    assert query(f"SELECT count(*) AS days {both}")[0]["days"] > 5000  # every day from 2005-04-04: not empty
+    rows = query(f"SELECT t.date, p.value + i.value - t.value AS gap {both} AND p.value + i.value <> t.value"
+                 " ORDER BY t.date")
+    assert [(r["date"], r["gap"]) for r in rows] == [(date(2011, 2, 1), Decimal("0.00000003"))]
 
 
 _OFR_LATEST_SQL = """
