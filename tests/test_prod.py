@@ -993,9 +993,15 @@ def test_ici_is_the_tables_values_by_id_or_name():
 
 
 # CFTC: the trader groups that the main repo's parser writes for each report.
-_COT_GROUPS = {"cot_legacy_futures": {"commercial", "noncommercial", "nonreportable", "total"},
-               "cot_disaggregated_futures": {"producer_merchant", "swap_dealer", "managed_money", "other_reportable",
-                                             "total_reportable", "nonreportable", "total"}}
+# Each dataset: a contract with a report in the last 60 days, and the trader groups.
+_LEGACY = {"commercial", "noncommercial", "nonreportable", "total"}
+_DISAGGREGATED = {"producer_merchant", "swap_dealer", "managed_money", "other_reportable", "total_reportable",
+                  "nonreportable", "total"}
+_TFF = {"dealer", "asset_manager", "leveraged_funds", "other_reportable", "total_reportable", "nonreportable", "total"}
+_COT_GROUPS = {"cot_legacy_futures": ("001602", _LEGACY), "cot_legacy_combined": ("001602", _LEGACY),
+               "cot_disaggregated_futures": ("001602", _DISAGGREGATED),
+               "cot_disaggregated_combined": ("001602", _DISAGGREGATED),
+               "cot_tff_futures": ("13874A", _TFF), "cot_tff_combined": ("13874A", _TFF)}
 
 
 def test_cftc_cot_series_is_each_contract_once_with_its_first_and_latest_total_report_and_stale_flag():
@@ -1007,7 +1013,7 @@ def test_cftc_cot_series_is_each_contract_once_with_its_first_and_latest_total_r
     assert sync.cftc_cot_series("cot_legacy_futures") == [s for s in stored if s.dataset == "cot_legacy_futures"]
     known = [s for s in stored if s.dataset in _COT_GROUPS]
     picked = [known[0], known[-1], *(s for s in known if s.contract in ("001602", "067651"))]
-    assert len(picked) == 6
+    assert len(picked) == 10  # 001602 and 067651 are in the 4 legacy and disaggregated datasets
     for s in picked:
         (row,) = query("SELECT min(as_of_date) AS first, max(as_of_date) AS latest FROM panels.snapshots"
                        " WHERE provider = 'cftc' AND dataset = $1 AND entity_id = $2 AND component_id = 'total'",
@@ -1019,12 +1025,12 @@ def test_cftc_cot_series_is_each_contract_once_with_its_first_and_latest_total_r
 
 def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_dataset():
     start, end = today_et() - timedelta(days=60), today_et()
-    for dataset, groups in _COT_GROUPS.items():
+    for dataset, (contract, groups) in _COT_GROUPS.items():
         rows = query("SELECT as_of_date, component_id, measures FROM panels.snapshots WHERE provider = 'cftc'"
-                     " AND dataset = $1 AND entity_id = '001602' AND as_of_date BETWEEN $2 AND $3"
-                     " ORDER BY as_of_date, component_id", dataset, start, end)
-        assert rows, f"no 001602 report in the last 60 days of {dataset}"
-        served = sync.cftc_cot("001602", start, end, dataset=dataset)
+                     " AND dataset = $1 AND entity_id = $4 AND as_of_date BETWEEN $2 AND $3"
+                     " ORDER BY as_of_date, component_id", dataset, start, end, contract)
+        assert rows, f"no {contract} report in the last 60 days of {dataset}"
+        served = sync.cftc_cot(contract, start, end, dataset=dataset)
         fields = ("long", "short", "spread", "open_interest", "rept_long")
         expected = []
         for r in rows:
