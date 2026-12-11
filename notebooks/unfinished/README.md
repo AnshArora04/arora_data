@@ -277,18 +277,26 @@ Coverage report: `reports/coverage_2026-11-28/cftc.md`. Plan row: none on the bo
 
 `panels.snapshots` holds the CFTC futures-only legacy report (965 contracts, from 1986-01-15) and the disaggregated
 report (663 contracts, from 2006-06-13), to 2026-11-17. The values that Coverage compared are equal to the CFTC.
+On 2026-12-11 it also holds the TFF report and the futures-and-options combined reports (legacy, disaggregated and
+TFF), from 2026-11-10 only, to 2026-12-01: 6 datasets. Coverage has not compared these new rows.
 The table holds no contract name, so the functions use the CFTC contract code only. CFTC data is in the public
 domain, thus the notebook shows real values.
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 8):
 
 - [ ] 1 (high). The Traders in Financial Futures (TFF) report, futures only: 47,517 rows from 2006-06-13, 109
-      contracts now. One component map and one source, with the same parser.
+      contracts now. One component map and one source, with the same parser. 2026-12-11: `cot_tff_futures` holds
+      99 contracts from 2026-11-10 only; the history from 2006-06-13 is not held.
 - [ ] 2 (high). The contract name, units and commodity: in each CFTC row, but not stored. The text needs a place
       outside `measures` (a reference table, which is a migration). Then `cftc_cot()` can find a contract by name.
-- [ ] 3 (medium). The number of traders of each group: not stored, and it cannot be derived.
-- [ ] 4 (medium). The concentration ratios (the 4 and 8 largest traders): not stored.
+- [ ] 3 (medium). The number of traders of each group: not stored, and it cannot be derived. 2026-12-11: stored in
+      `measures` (`traders_long`, `traders_short`, `traders_spread`, and `traders` in the `total` group), but
+      `cftc_cot()` does not give it.
+- [ ] 4 (medium). The concentration ratios (the 4 and 8 largest traders): not stored. 2026-12-11: stored in
+      `measures` of the `total` group (`top4_gross_long` to `top8_net_short`), but `cftc_cot()` does not give them.
 - [ ] 5 (medium). The futures-and-options combined reports (legacy from 1995, disaggregated, TFF): not held.
+      2026-12-11: `cot_legacy_combined` (404 contracts), `cot_disaggregated_combined` (305) and `cot_tff_combined`
+      (99) hold the reports from 2026-11-10 only; the history is not held.
 - [x] 6 (low). The supplemental report of index traders (CIT) for 13 agricultural contracts: not held.
       Dropped by the operator in writing, 2026-11-28.
 - [x] 7 (low). The old-crop and other-crop splits: not held. Dropped by the operator in writing, 2026-11-28.
@@ -321,6 +329,7 @@ The low and info findings (B to H) close with a fix, or when the operator drops 
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example TFF)
 needs its trader groups in `tests/test_prod.py` `_COT_GROUPS`, and a stored name needs a name lookup in `cftc_cot()`.
+2026-12-11: done for the 6 datasets of that day. Do it again when the history of the new datasets is loaded.
 
 **5. Human check:**
 

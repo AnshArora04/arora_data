@@ -9,21 +9,28 @@ The contracts are the contracts that panels.snapshots holds. The main repo's CFT
 table, thus a contract that the main repo adds needs no change here. cftc_cot_series() gives the dataset, first and
 latest report dates and stale flag of each contract.
 
-The datasets on 2026-11-28, both futures only:
-- "cot_legacy_futures": the legacy report from 1986-01-15, 965 contracts. The groups are "commercial",
-  "noncommercial", "nonreportable" and "total".
-- "cot_disaggregated_futures": the disaggregated report from 2006-06-13, 663 contracts. The groups are
-  "producer_merchant", "swap_dealer", "managed_money", "other_reportable", "total_reportable", "nonreportable" and
-  "total".
+The datasets on 2026-12-11. A "_futures" dataset is the futures-only report, and a "_combined" dataset is the
+futures-and-options combined report:
+- "cot_legacy_futures" from 1986-01-15, 966 contracts, and "cot_legacy_combined" from 2026-11-10, 404 contracts: the
+  legacy report. The groups are "commercial", "noncommercial", "nonreportable" and "total".
+- "cot_disaggregated_futures" from 2006-06-13, 664 contracts, and "cot_disaggregated_combined" from 2026-11-10, 305
+  contracts: the disaggregated report. The groups are "producer_merchant", "swap_dealer", "managed_money",
+  "other_reportable", "total_reportable", "nonreportable" and "total".
+- "cot_tff_futures" and "cot_tff_combined", both from 2026-11-10, 99 contracts each: the Traders in Financial Futures
+  (TFF) report. The groups are "dealer", "asset_manager", "leveraged_funds", "other_reportable", "total_reportable",
+  "nonreportable" and "total".
+The combined and TFF datasets have no report before 2026-11-10.
 
 A contract is its CFTC contract market code, for example "001602" (CBOT wheat) or "067651" (NYMEX WTI crude oil). The
-table does not hold the contract names now: find a code in the CFTC report, at https://www.cftc.gov. Most codes are in
-both datasets: then give dataset=.
+table does not hold the contract names now: find a code in the CFTC report, at https://www.cftc.gov. A code can be in
+up to 4 datasets (for example "001602" is in the legacy and disaggregated reports, futures only and combined): then
+give dataset=.
 
 The functions give the rows as the table stores them, with these rules:
 - One row for each report date and trader group. long, short and spread are the open positions of the group. The
   "total" group has open_interest (all the open contracts), and in the legacy report also rept_long (the long
-  positions of all the reportable traders). A field that a group does not have is None.
+  positions of all the reportable traders). A field that a group does not have is None. The table also holds the
+  number of traders and the concentration ratios (the 4 and 8 largest traders), but the functions do not give them.
 - The values are numbers of contracts, with one exception: to 2010-04-27, the grain rows under 12 old legacy codes
   (3,579 CFTC report rows, for example "001601", CBOT wheat to 1997) and the disaggregated "005603" (175) are in
   thousand bushels. The table does not hold the units, thus the functions cannot mark these rows.
