@@ -1364,17 +1364,55 @@ def test_industries_is_the_sec_sic_list_with_the_companies_of_each_code():
         assert {r.companies for r in served} == {None}
 
 
-def test_industry_gives_the_sic_code_of_the_latest_cik_of_a_ticker():
+def test_industry_gives_the_sic_code_of_the_cik_of_a_ticker():
     aapl = sync.industry(" aapl ")
-    assert (aapl.ticker, aapl.cik) == ("AAPL", "0000320193")
-    company = query("SELECT name, sic FROM filings.sec_companies WHERE cik = $1", aapl.cik)
-    if company:
-        assert (aapl.name, aapl.sic_code, aapl.industry_title, aapl.note) == (
-            company[0]["name"], "3571", "ELECTRONIC COMPUTERS", None)
-    else:  # 0 rows until FIL-ADD PR-B (2026-12-06)
-        assert (aapl.name, aapl.sic_code, aapl.industry_title, aapl.office) == (None, None, None, None)
-        assert aapl.note == "the SEC data of CIK 0000320193 (filings.sec_companies) is not loaded yet: no SIC code"
+    assert (aapl.ticker, aapl.cik, aapl.name, aapl.sic_code, aapl.industry_title, aapl.note) == (
+        "AAPL", "0000320193", "Apple Inc.", "3571", "ELECTRONIC COMPUTERS", None)
     # XOM filed under 0000034088 until 2026-07-01, then under its new holding company.
     assert sync.industry("XOM").cik == "0002115436"
-    with pytest.raises(ValueError, match="^'ZZZZ9' is not a stored ticker"):
+    with pytest.raises(ValueError, match="^no company in filings.sec_companies or filings.filings has the ticker 'ZZZZ9'$"):
         sync.industry("ZZZZ9")
+
+
+# Coverage 2026-12-09 finding A: these 3 raised ValueError then. On 2026-12-11 VRSA and TLWR have filings too.
+def test_industry_finds_a_ticker_of_sec_companies_with_no_filing():
+    assert query("SELECT count(*) AS n FROM filings.filings WHERE ticker = 'PFBC'")[0]["n"] == 0
+    pfbc = sync.industry("PFBC")  # a bank that files with its bank regulator: SEC gives no SIC code
+    assert (pfbc.cik, pfbc.name, pfbc.sic_code, pfbc.industry_title, pfbc.note) == (
+        "0001492165", "Preferred Bank", None, None, None)
+    got = [sync.industry(t) for t in ("VRSA", "TLWR")]
+    assert [(r.cik, r.name, r.sic_code) for r in got] == [
+        ("0002100848", "Versa Bancorp", "6029"), ("0002140859", "Talawar Tx Inc.", "2836")]
+
+
+# The fallback SQL and the empty table: no ticker reaches them on 2026-12-11, so the SQL runs on XOM and on an empty
+# filings.sec_companies (its state before 2026-12-09).
+_NO_SEC_COMPANIES = "(SELECT NULL::text AS cik, NULL::text AS name, NULL::text AS sic WHERE false)"
+
+
+def test_industry_fallback_sql_takes_the_cik_of_the_latest_filing():
+    xom = {"ticker": "XOM", "cik": "0002115436", "name": "ExxonMobil Holdings Corp", "sic_code": "2911",
+           "industry_title": "PETROLEUM REFINING", "office": "Office of Energy & Transportation", "loaded": True}
+    assert [dict(r) for r in query(industry._INDUSTRY_SQL, "XOM")] == [xom]
+    sql = industry._INDUSTRY_SQL.replace("filings.sec_companies", _NO_SEC_COMPANIES)
+    assert sql != industry._INDUSTRY_SQL
+    assert [dict(r) for r in query(sql, "XOM")] == [
+        {**xom, "name": None, "sic_code": None, "industry_title": None, "office": None, "loaded": False}]
+
+
+def test_industries_gives_no_company_counts_while_sec_companies_is_empty():
+    sql = industry._INDUSTRIES_SQL.replace("filings.sec_companies", _NO_SEC_COMPANIES)
+    assert sql.count(_NO_SEC_COMPANIES) == 2
+    rows = query(sql)
+    assert len(rows) >= 400 and {r["companies"] for r in rows} == {None}
+
+
+def test_industry_gives_the_highest_cik_for_a_ticker_in_2_sec_companies_rows():
+    # No ticker is in 2 rows on 2026-12-11, so the SQL runs on 2 made-up rows, the old CIK first.
+    rows = ("(VALUES ('0000000001', 'OLD', '2836', ARRAY['DUP', 'X']), ('0000000002', 'NEW', '6029', ARRAY['DUP']))"
+            " AS c(cik, name, sic, tickers)")
+    sql = industry._SEC_TICKER_SQL.replace("filings.sec_companies c", rows)
+    assert sql != industry._SEC_TICKER_SQL
+    assert [(r["cik"], r["sic_code"], r["industry_title"]) for r in query(sql, "DUP")] == [
+        ("0000000002", "6029", "COMMERCIAL BANKS, NEC")]
+    assert [r["cik"] for r in query(sql, "X")] == ["0000000001"]

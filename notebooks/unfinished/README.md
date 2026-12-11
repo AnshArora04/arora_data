@@ -547,27 +547,44 @@ The low and info findings (E to N) close with a fix, or when the operator drops 
 
 ## industry() and industries(): industry/function_industry.ipynb
 
-Coverage report: none yet (a Coverage proof follows). Plan row: IND-F.
+Coverage report: `reports/coverage_2026-12-09/industry.md`. Plan row: IND-F.
 
 `filings.industry_classification` holds the SEC list of SIC codes: 444 codes (`source = 'edgar'`), each with its
 industry title and its SEC office. The main repo loaded it from the SEC on 2026-12-06 (SIC-SEC; before, the rows came
-from FMP) and reads it again each Saturday. The SIC code of each company is in `filings.sec_companies` (mig 146),
-which has 0 rows on 2026-12-06. `industry()` takes the CIK of the latest filing of a ticker in `filings.filings`
-through the ticker index, then the SIC code of that CIK. The functions read only the SEC rows. SEC data is public,
-thus the notebook shows real values.
+from FMP) and reads it again each Saturday. The SIC code of each company is in `filings.sec_companies`, which the
+nightly filings poll fills. On 2026-12-11 it holds 3,592 CIKs: 3,526 with a SIC code and 3,458 with tickers.
+`industry()` finds the CIK of a ticker in the tickers of `filings.sec_companies` first (the highest CIK if 2 rows
+hold it), else it takes the CIK of the latest filing of the ticker in `filings.filings`. The functions read only the
+SEC rows. SEC data is public, thus the notebook shows real values.
 
-**1. Desired coverage:**
+**1. Desired coverage** (section 6 of the Coverage report):
 
-- [ ] 1. The SIC code of each company: `filings.sec_companies` has 0 rows. FIL-ADD PR-B fills it from the SEC JSON
-      of each CIK (3,420 CIKs in `filings.filings`). Gap 3 of `filings()` is the same gap. Until then
-      `industry()` gives no SIC code and a note, and `industries()` gives no company counts.
+- [x] 1. The SIC list: 444 of 444 codes.
+- [x] 2. The current SIC code of each polled ticker that is in SEC's map and whose company has a SEC SIC code:
+      `filings.sec_companies` filled by the poll (first on 2026-12-09).
+- [x] 3. The SIC code of a polled ticker with no in-scope filing (PFBC, TLWR, VRSA; gap 1, finding A). Main repo
+      #356 and #357 store the SEC tickers in `filings.sec_companies`, and arora_data reads them first (2026-12-11).
+- [ ] 4. Renamed tickers (BKH, KPTI, RLYB; gap 2, finding B).
+- Not available from SEC: a SIC code for BDCs, closed-end funds and banks that file with their bank regulator (63
+  CIKs, 74 tickers on 2026-12-09), for example PFBC (Preferred Bank). SEC gives `sic` "" or "0000", and
+  `industry()` gives `sic_code` None. Also not available: SIC history (SEC gives only the current SIC) and NAICS codes.
+- Not desired unless the operator asks: company counts over all SEC filers.
 
-**2. Backend clean:** [ ] the findings of the Coverage report (none yet).
+**2. Backend clean** (findings of the report):
 
-**3. Coverage proof:** [ ] a Coverage proof after `filings.sec_companies` has rows.
+- [x] A (medium). No ticker to CIK link except `filings.filings`. Fixed: main repo #356 (migration 150) and #357 store
+      the SEC tickers; arora_data `industry()` reads them first, with `filings.filings` as the fallback.
+- [ ] B (medium). Renamed registry tickers stay active, and the poll skips them.
+- [ ] C (low). A missing `sic` key wipes the stored code. Main repo #357 says that it fixes this; not yet checked.
+- [ ] D (low). `sec_companies` rows never leave, so `industries()` counts keep CIKs of tickers that left.
+- [ ] E, F, G (info).
+- [x] H (low, Functions). The `industry.py` text: the docstrings, the note and the `ValueError` text now give the
+      real state (2026-12-11).
+
+**3. Coverage proof:** [ ] a Coverage proof after the findings are closed.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06). [ ] A rerun after
-`filings.sec_companies` has rows.
+`filings.sec_companies` has rows. The rerun of 2026-12-11 shows PFBC, VRSA and TLWR.
 
 **5. Human check:**
 

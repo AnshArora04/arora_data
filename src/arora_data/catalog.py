@@ -61,7 +61,7 @@ TABLES: dict[str, tuple[str, str | None]] = {
     "feeds.events": ("SEC, FDA and NHTSA dated events; the provider column gives the source.", "event_date"),
     "filings.filings": ("SEC EDGAR. Filing metadata by company and form type.", "period_of_report"),
     "filings.industry_classification": ("SEC EDGAR. SIC codes, industry titles and SEC offices.", None),
-    "filings.sec_companies": ("SEC EDGAR. One row per SEC filer: name, SIC code, fiscal year end and entity type.", None),
+    "filings.sec_companies": ("SEC EDGAR. One row per SEC filer: name, SIC code, fiscal year end, entity type, tickers and exchanges.", None),
     "forex.prices": ("FMP. Daily currency-pair prices.", "date"),
     "fundamentals.balance_sheets": ("FMP. Standardized balance sheets.", "period_end_date"),
     "fundamentals.balance_sheets_as_reported": ("FMP. Annual balance sheets as filed, in JSON.", "period_end_date"),

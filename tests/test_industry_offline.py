@@ -1,5 +1,6 @@
-"""industry() and industries(): the ticker key, the unknown ticker, the note while filings.sec_companies has no row for
-the CIK, with the database faked."""
+"""industry() and industries(): the ticker key, the lookup order (the tickers of filings.sec_companies, then the
+latest filing), the unknown ticker, the note when filings.sec_companies has no row for the CIK, with the database
+faked."""
 import asyncio
 
 import pytest
@@ -11,6 +12,11 @@ AAPL = {"ticker": "AAPL", "cik": "0000320193", "name": "Apple Inc.", "sic_code":
         "industry_title": "ELECTRONIC COMPUTERS", "office": "Office of Technology", "loaded": True}
 BRK = {"ticker": "BRK-B", "cik": "0001067983", "name": None, "sic_code": None, "industry_title": None, "office": None,
        "loaded": False}
+# The tickers of filings.sec_companies (2026-12-11). PFBC has no filing; SEC gives no SIC code. The made-up AAPL row has
+# another CIK than the AAPL filings, so a test sees which table gave the result.
+PFBC = {"ticker": "PFBC", "cik": "0001492165", "name": "Preferred Bank", "sic_code": None, "industry_title": None,
+        "office": None, "loaded": True}
+AAPL_SEC = {**AAPL, "cik": "0009999999"}
 CODES = [{"sic_code": "100", "industry_title": "AGRICULTURAL PRODUCTION-CROPS",
           "office": "Industrial Applications and Services", "companies": None}]
 
@@ -21,6 +27,8 @@ def db(monkeypatch):
 
     async def read(sql, *args):
         reads.append((sql, *args))
+        if sql == industry._SEC_TICKER_SQL:
+            return [dict(r) for r in (PFBC, AAPL_SEC) if r["ticker"] == args[0]]
         if sql == industry._INDUSTRY_SQL:
             return [dict(r) for r in (AAPL, BRK) if r["ticker"] == args[0]]
         assert sql == industry._INDUSTRIES_SQL
@@ -30,16 +38,25 @@ def db(monkeypatch):
     return reads
 
 
-def test_industry_of_a_loaded_company(db):
+def test_industry_takes_the_tickers_of_sec_companies_first(db):
     got = asyncio.run(industry.industry("AAPL"))
     assert (got.cik, got.sic_code, got.industry_title, got.office, got.note) == (
-        "0000320193", "3571", "ELECTRONIC COMPUTERS", "Office of Technology", None)
+        "0009999999", "3571", "ELECTRONIC COMPUTERS", "Office of Technology", None)
+    assert db == [(industry._SEC_TICKER_SQL, "AAPL")]
 
 
-def test_industry_without_sec_companies_row_gives_a_note_not_an_error(db):
+def test_industry_of_a_company_with_no_filing_and_no_sec_sic_code(db):
+    got = asyncio.run(industry.industry("pfbc"))
+    assert (got.ticker, got.cik, got.name, got.sic_code, got.industry_title, got.note) == (
+        "PFBC", "0001492165", "Preferred Bank", None, None, None)
+    assert db == [(industry._SEC_TICKER_SQL, "PFBC")]
+
+
+def test_industry_falls_back_to_the_latest_filing_and_gives_a_note_not_an_error(db):
     got = asyncio.run(industry.industry("BRK-B"))
     assert (got.cik, got.sic_code, got.industry_title) == ("0001067983", None, None)
-    assert got.note == "the SEC data of CIK 0001067983 (filings.sec_companies) is not loaded yet: no SIC code"
+    assert got.note == "filings.sec_companies has no row for CIK 0001067983: no SIC code"
+    assert db == [(industry._SEC_TICKER_SQL, "BRK-B"), (industry._INDUSTRY_SQL, "BRK-B")]
 
 
 def test_industry_ticker_key(db):
@@ -49,8 +66,9 @@ def test_industry_ticker_key(db):
 
 @pytest.mark.parametrize("ticker", ["ZZZZ", "", "  ", None, 5])
 def test_unknown_ticker_raises(db, ticker):
-    with pytest.raises(ValueError, match="is not a stored ticker"):
+    with pytest.raises(ValueError, match=r"^no company in filings.sec_companies or filings.filings has the ticker "):
         asyncio.run(industry.industry(ticker))
+    assert [sql for sql, *_ in db] == [industry._SEC_TICKER_SQL, industry._INDUSTRY_SQL]
 
 
 def test_industries(db):
