@@ -659,13 +659,17 @@ def test_treasury_fiscal_is_the_tables_values_with_its_gaps_left_out():
     assert sync.treasury_fiscal("DEBT_HELD_PUBLIC_AMT", start, end) == served
 
 
-def test_treasury_fiscal_parts_add_up_to_the_total_except_treasurys_own_2025_08_04():
+def test_treasury_fiscal_parts_add_up_to_the_total():
+    # Treasury restated 2025-08-04 (its total was 10,000 USD millions below the parts until then; seen 2026-12-11).
+    # The $1 tolerance passes Treasury's own 3-cent gap on 2011-02-01.
     rows = query("""
-        SELECT t.date, p.value + i.value - t.value AS gap FROM indicators.treasury_fiscal t
+        SELECT count(*) AS days, count(*) FILTER (WHERE abs(p.value + i.value - t.value) >= 0.000001) AS off
+          FROM indicators.treasury_fiscal t
           JOIN indicators.treasury_fiscal p ON p.date = t.date AND p.series_id = 'debt_held_public_amt'
           JOIN indicators.treasury_fiscal i ON i.date = t.date AND i.series_id = 'intragov_hold_amt'
-         WHERE t.series_id = 'tot_pub_debt_out_amt' AND abs(p.value + i.value - t.value) >= 0.000001""")
-    assert [(r["date"], r["gap"]) for r in rows] == [(date(2025, 8, 4), Decimal("10000"))]
+         WHERE t.series_id = 'tot_pub_debt_out_amt' AND p.value IS NOT NULL AND i.value IS NOT NULL""")
+    assert rows[0]["days"] > 5000  # every day from 2005-04-04, so the check is not empty
+    assert rows[0]["off"] == 0
 
 
 _OFR_LATEST_SQL = """

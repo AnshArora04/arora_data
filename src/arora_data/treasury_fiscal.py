@@ -10,8 +10,8 @@ dataset, name, units, frequency and category, taken from the series' latest row.
 - the total starts 1993-04-01. Its two parts are NULL there until Treasury split it out, and a NULL is left out,
   never filled: the parts have a value only at fiscal year end from 1997-09-30 to 2000-09-29, at month end from
   2001-09-28 to 2005-03-31 (no January 2003), and every day from 2005-04-04;
-- the parts add up to the total, as Treasury publishes them, except 2025-08-04, where Treasury's own figures put
-  the parts $10 billion above the total;
+- the parts add up to the total on every day with both parts, as Treasury publishes them, to the cent except
+  2011-02-01 (3 cents). Treasury restated 2025-08-04: its first total for that day was $10 billion below the parts;
 - the main repo re-reads the whole history on every run, so a revised value replaces the earlier one;
 - not here: quarterly total public debt is fred("GFDEBTN").
 """
