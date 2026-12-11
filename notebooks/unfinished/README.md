@@ -346,8 +346,12 @@ sends them, with the new fields `items`, `acceptance_datetime`, `is_xbrl` and `s
       tickers, and the row counts for 25,039 of 25,042 (ticker, form) pairs (P8 report, check 1).
 - [x] 2. The 8-K item codes: all 409,437 8-K rows. One column. Loaded by FIL-ADD (column `items`): only 1 8-K has
       no items (SPB, the SEC sends none), and 0 other forms have items (P8 report, section 3).
-- [ ] 3. The company SIC code for each CIK (3,420 CIKs), from the same SEC JSON. Then `industry_classification` can
-      join to each filing through `cik`.
+- [x] 3. The company SIC code for each CIK (3,420 CIKs), from the same SEC JSON. Then `industry_classification` can
+      join to each filing through `cik`. Loaded by FIL-ADD (`filings.sec_companies`, 3,592 rows, 3,526 with a SIC
+      that joins `industry_classification`). Read-only count by Functions (2026-12-10 20:32 ET): 3,597 of the 3,607
+      polled tickers have filings, of 3,455 CIKs. All 3,455 CIKs have a row, and 3,393 have a SIC that joins. The
+      other 62 CIKs (74 tickers, for example the BDCs ARCC, MAIN and PSEC) have no SIC: the client stores NULL when
+      SEC's `sic` is empty or "0000". The 10 tickers with no filings are industry findings A and B (Backend).
 - [x] 4. The forms of foreign issuers and the other forms (20-F, 40-F, 6-K, S-1, DEF 14A, SC 13D/G, Forms 3, 5 and
       144): 148 polled tickers have 0 rows. Loaded by FIL-ADD: 20-F, 40-F, 6-K and their /A, for 146 of 146 foreign
       filers (P8 report, section 2). The other forms are out of scope: the operator dropped them in writing on
@@ -358,7 +362,8 @@ sends them, with the new fields `items`, `acceptance_datetime`, `is_xbrl` and `s
 - [x] 6. The fields of each filing: `acceptanceDateTime` (the filing time), `isXBRL`, `size` and others. Loaded by
       FIL-ADD (`acceptance_datetime`, `is_xbrl`, `size_bytes`): only 3 Form 4 rows are blank, and the sample is equal
       to the SEC's on each field (P8 report, section 3).
-- [ ] 7. The filing text: all rows (`raw_text` is NULL in all rows). High cost.
+- [x] 7. The filing text: all rows (`raw_text` is NULL in all rows). High cost. Dropped by the operator in writing,
+      2026-12-10.
 
 The operator can drop a gap in writing.
 
@@ -369,12 +374,13 @@ The operator can drop a gap in writing.
       is complete (P8 report, section 1).
 - [x] B (low). Each form that starts with "13F" is stored as "13F", thus a 13F-HR and its amendment look the same.
       Fixed by FIL-ADD: 0 rows have the form "13F", and migration 147 validates the CHECK (P8 report, section 4).
-- [ ] C (low). After a CIK change, the history stays under the old CIK, and the old entity is not polled now (10
-      polled tickers, for example XOM).
-- [ ] D (low). One accession can be in many tickers (share classes and notes of one CIK), thus a row count is about
+- [x] C (low). After a CIK change, the history stays under the old CIK, and the old entity is not polled now (10
+      polled tickers, for example XOM). Dropped by the operator in writing, 2026-12-10.
+- [x] D (low). One accession can be in many tickers (share classes and notes of one CIK), thus a row count is about
       4.5 % more than the number of filings. Some Form 4 rows under a ticker are trades in another company's stock.
-- [ ] E (low). 155 polled tickers have no rows: 148 have no filing of the 5 forms (gap 4), and 7 are not in the SEC's
-      ticker map.
+      Dropped by the operator in writing, 2026-12-10.
+- [x] E (low). 155 polled tickers have no rows: 148 have no filing of the 5 forms (gap 4), and 7 are not in the SEC's
+      ticker map. Dropped by the operator in writing, 2026-12-10.
 - [x] F (info). `raw_text` is NULL and `parsed` is false in all rows. Dropped by the operator in writing, 2026-12-05.
 - [x] G (info). `ingested_at` is not the time when a row was first seen: 92 % of the rows have 2026-11-27. Dropped by
       the operator in writing, 2026-12-05.
