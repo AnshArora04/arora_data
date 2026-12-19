@@ -92,7 +92,7 @@ class InsiderFiling(BaseModel):
     issuer_name: str | None = None
     issuer_symbol: str | None = None
     remarks: str | None = None
-    owners: list[InsiderOwner]
+    owners: list[InsiderOwner]  # in the filing order (the main repo parser sorted them by CIK)
     lines: list[InsiderLine] = Field(default_factory=list)
     footnotes: list[InsiderFootnote] = Field(default_factory=list)
 
@@ -363,7 +363,7 @@ def _parse(data: bytes, accession_number: str, filed_date: date) -> InsiderFilin
         issuer_name=_text(_xml_text(root, "issuer/issuerName")),
         issuer_symbol=_text(_xml_text(root, "issuer/issuerTradingSymbol")),
         remarks=_text(_xml_text(root, "remarks")),
-        owners=sorted(owners, key=lambda o: o.owner_cik), lines=lines, footnotes=notes)
+        owners=owners, lines=lines, footnotes=notes)
 
 
 # ---- URL ----

@@ -5,10 +5,12 @@ raw XML URL rule.
 Fixtures (tests/fixtures/sec/form345/): the 8 real SEC Form 4 XML files of the main repo, with the owner street
 addresses blanked. parsed_07f1754.json is the output of the main repo parser (07f1754) on these 8 files, with the
 filed date 2026-08-18. The main repo proved that output against the SEC data sets (its test
-test_xml_and_data_set_give_the_same_filing), thus the port must give the same output.
+test_xml_and_data_set_give_the_same_filing), thus the port must give the same output, with one difference: that
+parser sorted the owners by CIK, and the port keeps the file order (P2-FIX4, Coverage proof 2026-12-19).
 """
 import datetime as dt
 import json
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -36,10 +38,27 @@ def _refused(edit: Callable[[str], str], acc: str = AMD) -> str:
     return e.value.rule
 
 
+def _file_ciks(text: str) -> list[str]:
+    """The owner CIKs in the order of the XML file (read without the parser)."""
+    return re.findall(r"<rptOwnerCik>\s*(\d+)\s*</rptOwnerCik>", text)
+
+
 @pytest.mark.parametrize("acc", sorted(p.stem for p in FX.glob("*.xml")))
-def test_the_port_gives_the_output_of_the_main_repo_parser(acc):
+def test_the_port_gives_the_output_of_the_main_repo_parser_with_the_owners_in_the_file_order(acc):
+    """The main repo parser sorted the owners by CIK. The port keeps the file order: that is the only difference."""
     want = json.loads((FX / "parsed_07f1754.json").read_text())[acc]
-    assert _xml(acc).model_dump(mode="json") == want
+    got = _xml(acc).model_dump(mode="json")
+    ciks = _file_ciks((FX / f"{acc}.xml").read_text(encoding="utf-8"))
+    assert [o["owner_cik"] for o in got["owners"]] == ciks
+    assert {**got, "owners": sorted(got["owners"], key=lambda o: o["owner_cik"])} == want
+    assert (got == want) == (ciks == sorted(ciks))  # 2 of the 8 files (10 and 5 owners) are not in CIK order
+
+
+def test_two_owners_keep_the_file_order_also_when_it_is_not_the_cik_order():
+    def second_owner(t: str) -> str:
+        block = t[t.index("<reportingOwner>"):t.index("</reportingOwner>") + len("</reportingOwner>")]
+        return t.replace(block, block + block.replace("0001449649", "0000000001"), 1)
+    assert [o.owner_cik for o in _xml(AMD, second_owner).owners] == ["0001449649", "0000000001"]
 
 
 def test_the_8_fixtures_are_the_8_files_of_the_snapshot():

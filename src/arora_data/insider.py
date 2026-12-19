@@ -20,6 +20,7 @@ The functions give the rows as SEC sends them, with these rules:
 - One row for each line, in the order of the filing: Table I transactions, Table I holdings, Table II transactions,
   Table II holdings (kind, and line_no from 1 in each kind). A filing with no lines (a Form 3 with no securities
   owned) gives one row with kind None, so that the filing stays visible. The filing columns repeat on each row.
+- owners: the reporting owners in the filing order (the main owner is usually first), with their roles.
 - Each filing is a row as filed: a 4/A is a filing of its own, with date_of_orig_sub. Nothing is merged or dropped.
 - issuer_cik is the issuer of the XML. A "4" under a ticker can be a trade in the stock of another company, when the
   company of the ticker is a reporting owner (GE's Form 4s for GEHC shares): then as_owner is True (rule I1).

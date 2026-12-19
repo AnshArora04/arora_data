@@ -864,6 +864,7 @@ MUTATIONS = [
     ("_form345.py", "        raise Form345Refused(e.rule, e.detail, accession_number) from None", "        raise"),
     ("_form345.py", "(?:xslF345X\\d+/)?", ""),
     ("_form345.py", "data/)0*(\\d+)", "data/)(\\d+)"),
+    ("_form345.py", "owners=owners, lines=lines", "owners=sorted(owners, key=lambda o: o.owner_cik), lines=lines"),
     # insider.py: the index (stored and listed forms), I1-I3, the rows, and the stop after a refusal.
     ("insider.py", "    if form is not None and picked not in _form345.FORMS:", "    if False:"),
     ("insider.py", "    if stored := [f for f in _STORED if f in forms]:", "    if stored := list(_STORED):"),
