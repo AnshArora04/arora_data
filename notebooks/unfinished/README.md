@@ -596,17 +596,22 @@ content of each Form 3, 4 and 5 from SEC at call time (operator decision of 2026
 (`form345.py`, 07f1754). The filing list comes from `filings.filings` (Forms 4 and 4/A) and from the SEC submissions
 JSON (Forms 3 and 5). SEC data is public, thus the notebook shows real values.
 
-**1. Desired coverage:** [ ] the P2 pilot: the full Form 3/4/5 history of AAPL, ERIE, CLH, COMP and GE (about
-9,000-12,000 SEC calls, one go of the operator). Gate: 0 refusals, or each refusal is explained.
+**1. Desired coverage:** [x] the P2 pilot (2026-12-19, 5b99c11): the full Form 3/4/5 history of AAPL, ERIE, CLH,
+COMP and GE. `reports/functions_onDemand_2026-12-18/pilot/RESULT.md`: 11,465 filings, 32,819 rows, 0 refusals; 417
+real Form 3, 3/A and 5 filings parse. 11,498 SEC calls in the day, 0 HTTP 403. 171 filings of 2001-2003 with no XML
+are before the start dates (rule I2).
 
 **2. Backend clean:** [x] nothing to load. Mig 153 (main repo PR #362) dropped the 4 `filings.insider_*` tables and
 `form345.py`.
 
-**3. Coverage proof:** [ ] the function output for a sample of filings against the SEC files (values and row counts),
-and the `filings.filings` index of Forms 4 and 4/A.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-19/insider_trades_proof.md` (2026-12-19): PASS. 60 filings
+(244 rows) against the SEC XML: 0 value and 0 row-count differences. The `filings.filings` index of Forms 4 and 4/A
+(2004 on) against the SEC submissions JSON: 10,798 against 10,798. The rerun from the cache gives the pilot counts. The
+one deviation (the owners in CIK order, not in the filing order) is closed in 21b5169.
 
-**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
-code and the offline tests are in P2 (no SEC call).
+**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 13:10 ET) and the rerun after the
+owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
+the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169).
 
 **5. Human check:**
 
