@@ -308,10 +308,11 @@ filings. SEC asks each automated client for a name and an email in its User-Agen
 export ARORA_SEC_USER_AGENT="Jane Doe jane@example.com"
 ```
 
-With no value (or no email), the function raises and sends no call. The package sends at most 10 calls per second,
-with at most 4 open at one time, tries again when SEC is busy (HTTP 429 or 503), and stops all calls in the process
-after an HTTP 403 (wait 10 minutes, then restart Python). Run one notebook or script at a time: 2 processes on one
-host can pass the SEC limit together.
+With no value (or no name, no email, or a character that is not ASCII), the function raises and sends no call. The
+package sends at most 10 calls per second, with at most 4 open at one time. It tries again when SEC is busy (HTTP 429
+or 503) or does not answer (a timeout or a network error). It stops all calls in the process after an HTTP 403 (wait
+10 minutes, then restart Python). Run one notebook or script at a time: 2 processes on one host can pass the SEC
+limit together.
 
 Each file is kept in a disk cache: `ARORA_SEC_CACHE`, else `$XDG_CACHE_HOME/arora_data/sec`, else
 `~/.cache/arora_data/sec`. A filing never changes, so its file is fetched once. The SEC filing list of a company is

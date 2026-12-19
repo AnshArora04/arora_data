@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import gzip
+import http.client
 import json
 import os
 import re
@@ -66,7 +67,7 @@ class SecNotFound(SecError):
 
 
 class SecUnavailable(SecError):
-    """T5: SEC was busy (HTTP 429 or 503) or slow on each of the 4 tries."""
+    """T5: SEC was busy (HTTP 429 or 503) on each of the 4 tries. T9: no answer (a timeout or a network error)."""
 
 
 class SecCacheInfo(_Row):
@@ -98,26 +99,24 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def _fetch(url: str, user_agent: str) -> tuple[int, dict[str, str], bytes]:
-    """One HTTP GET: (status, headers in lower case, the body as sent). A timeout raises TimeoutError."""
+    """One HTTP GET: (status, headers in lower case, the body as sent). A timeout or a network error raises."""
     request = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept-Encoding": "gzip"})  # noqa: S310 (T2)
     try:
         with _OPENER.open(request, timeout=_TIMEOUT) as response:  # noqa: S310 (get() permits only the https SEC roots, T2)
             return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
     except urllib.error.HTTPError as e:
         return e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, b""
-    except urllib.error.URLError as e:
-        if isinstance(e.reason, TimeoutError):
-            raise TimeoutError(str(e)) from e
-        raise
 
 
 def _open_call(url: str, user_agent: str) -> tuple[int, dict[str, str], bytes]:
     with _OPEN:  # T4: a threading semaphore, because sync.py runs each call in its own thread and event loop
+        _slot_sleep(_slot())  # in the permit: a call that waits for a permit must not use up its slot
         return _fetch(url, user_agent)
 
 
 _sleep = asyncio.sleep
 _clock = time.monotonic
+_slot_sleep = time.sleep
 _lock = threading.Lock()
 
 
@@ -139,9 +138,9 @@ def _slot() -> float:
 
 
 def _user_agent() -> str:
-    """T1: a name and an email, on one line."""
+    """T1: a name and an email, on one line, in ASCII (an HTTP header)."""
     value = os.environ.get(UA_ENV, "").strip()
-    if "@" not in value or " " not in value or any(c in value for c in "\r\n"):
+    if "@" not in value or " " not in value or any(c in value for c in "\r\n") or not value.isascii():
         raise SecConfigError(f"T1: set {UA_ENV} to your name and email, for example 'Jane Doe jane@example.com' "
                              "(SEC fair-access rule). No call was sent.")
     return value
@@ -168,15 +167,16 @@ def _refuse(status: int, url: str) -> None:
 async def _call(url: str) -> tuple[bytes, bytes]:
     """(the body, the gzip bytes to cache) of a 200. T3-T9."""
     user_agent = _user_agent()
+    error: Exception | None = None
     for attempt in range(_TRIES):
         if _gate.blocked is not None:
             raise SecBlocked(f"T6: SEC refused a call at {_gate.blocked} (HTTP 403): the User-Agent or the rate. "
                              f"No call for {url}: wait 10 minutes and restart Python.")
-        await _sleep(_slot())
         try:
             status, headers, raw = await asyncio.to_thread(_open_call, url, user_agent)
-        except TimeoutError:
-            status, headers, raw = HTTPStatus.SERVICE_UNAVAILABLE, {}, b""  # T9: a timeout is tried again
+            error = None
+        except (OSError, http.client.HTTPException) as e:  # T9: a timeout, a reset, DNS: tried again as a 503
+            status, headers, raw, error = HTTPStatus.SERVICE_UNAVAILABLE, {}, b"", e
         if status == HTTPStatus.OK:
             gzipped = headers.get("content-encoding") == "gzip"
             body = gzip.decompress(raw) if gzipped else raw
@@ -187,7 +187,9 @@ async def _call(url: str) -> tuple[bytes, bytes]:
             _refuse(status, url)
         if attempt + 1 < _TRIES:
             await _sleep(_retry_after(headers, attempt))
-    raise SecUnavailable(f"T5: SEC was busy or slow on {_TRIES} tries for {url}")
+    if error is not None:
+        raise SecUnavailable(f"T9: no answer from SEC on {_TRIES} tries for {url}: {error!r}") from error
+    raise SecUnavailable(f"T5: SEC was busy on {_TRIES} tries for {url}")
 
 
 # ---- cache ----

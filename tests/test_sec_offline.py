@@ -5,10 +5,13 @@ The submissions fixtures are real SEC files of Apple (CIK 0000320193, saved 2026
 import asyncio
 import datetime as dt
 import gzip
+import http.client
 import http.server
 import json
+import socket
 import threading
 import time
+import urllib.error
 from collections.abc import Callable
 from pathlib import Path
 
@@ -52,6 +55,7 @@ def sec(monkeypatch, tmp_path):
     monkeypatch.setenv(_sec.CACHE_ENV, str(tmp_path / "cache"))
     monkeypatch.setattr(_sec, "_fetch", fake)
     monkeypatch.setattr(_sec, "_sleep", sleep)
+    monkeypatch.setattr(_sec, "_slot_sleep", fake.waits.append)
     monkeypatch.setattr(_sec._gate, "next", 0.0)
     monkeypatch.setattr(_sec._gate, "blocked", None)
     return fake
@@ -63,7 +67,8 @@ def get(url: str, parse: Callable[[bytes], object] = bytes, version: str | None 
 
 # ---- T1 User-Agent ----
 
-@pytest.mark.parametrize("value", [None, "", "Test Person", "Test Person test@example.com\r\nX-Other: 1"])
+@pytest.mark.parametrize("value", [None, "", "Test Person", "test@example.com", "Test Person test@example.com\r\nX-Other: 1",
+                                   "\u0141ukasz Test test@example.com"])
 def test_t1_a_missing_or_bad_user_agent_sends_no_call(sec, monkeypatch, value):
     if value is None:
         monkeypatch.delenv(_sec.UA_ENV)
@@ -167,6 +172,26 @@ def test_t4_get_waits_for_its_slot(sec, monkeypatch):
     assert sec.waits == pytest.approx([0.0, 0.1, 0.2])
 
 
+def test_t4_calls_that_wait_for_an_open_call_do_not_start_together(sec, monkeypatch):
+    """Real clock: 4 slow calls hold the 4 open calls; the calls behind them must still start 1/10 s apart."""
+    monkeypatch.setattr(_sec, "_slot_sleep", time.sleep)
+    starts: list[float] = []
+
+    def fetch(url, user_agent):
+        starts.append(time.monotonic())
+        time.sleep(1.0 if len(starts) <= 4 else 0.02)
+        return 200, {}, b"x"
+
+    monkeypatch.setattr(_sec, "_fetch", fetch)
+
+    async def many():
+        await asyncio.gather(*(_sec.get(f"{DOC}{n}", bytes) for n in range(25)))
+
+    asyncio.run(many())
+    starts.sort()
+    assert min(b - a for a, b in zip(starts, starts[10:], strict=False)) >= 0.95  # never 11 starts in 1 s
+
+
 def test_t4_at_most_4_calls_are_open_at_one_time(sec, monkeypatch):
     lock, now, most = threading.Lock(), [0], [0]
 
@@ -209,6 +234,25 @@ def test_t9_a_timeout_is_tried_again(sec):
     sec.answers[DOC] = [TimeoutError("timed out"), (200, {}, b"ok")]
     assert get(DOC) == b"ok"
     assert len(sec.calls) == 2
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError(54, "reset"), http.client.RemoteDisconnected("closed"),
+                                   urllib.error.URLError(socket.gaierror(8, "no such host"))])
+def test_t9_a_network_error_is_tried_again_with_the_backoff_then_raises(sec, error):
+    sec.answers[DOC] = [error, (200, {}, b"ok")]
+    assert get(DOC) == b"ok"
+    sec.answers[FACTS] = [error] * 4
+    with pytest.raises(_sec.SecUnavailable, match="T9") as raised:
+        get(FACTS)
+    assert raised.value.__cause__ is error
+    assert len(sec.calls) == 6
+    assert [w for w in sec.waits if w >= 1] == [1, 1, 2, 4]
+
+
+def test_t5_the_last_try_gives_the_rule_id(sec):
+    sec.answers[DOC] = [ConnectionResetError(54, "reset"), (503, {}, b""), (503, {}, b""), (503, {}, b"")]
+    with pytest.raises(_sec.SecUnavailable, match="T5"):
+        get(DOC)
 
 
 # ---- T6 403, T7 404 ----
@@ -327,6 +371,12 @@ def test_index_of_the_recent_block_reads_1_file(submissions, tmp_path):
     assert (tmp_path / "cache" / "data.sec.gov/submissions/CIK0000320193.json/2026-12-18.gz").exists()
 
 
+def test_index_starts_at_start(submissions):
+    rows = index(dt.date(2026, 6, 1), dt.date(2026, 12, 31))
+    assert [r.filed_date.isoformat() for r in rows] == [
+        "2026-09-01", "2026-11-03", "2026-11-09", "2026-11-25", "2026-11-25", "2026-11-27", "2026-11-30", "2026-12-03"]
+
+
 def test_index_reads_an_older_page_only_when_its_dates_meet_the_range(submissions):
     rows = index(dt.date(2014, 1, 1), dt.date(2015, 12, 31))
     assert [c[0] for c in submissions.calls] == [TOP, PAGE]
@@ -371,6 +421,14 @@ def test_u3_another_cik_raises(sec, monkeypatch):
     _changed(monkeypatch, sec, lambda d: d.__setitem__("cik", "0000320187"))
     with pytest.raises(ValueError, match="U3"):
         index(dt.date(2026, 1, 1), dt.date(2026, 12, 31))
+
+
+@pytest.mark.parametrize("name", ["CIK0000320187-submissions-001.json", "CIK0000320193-submissions-001.json.gz"])
+def test_u3_a_page_of_another_cik_or_a_bad_page_name_raises_before_a_page_call(sec, monkeypatch, name):
+    _changed(monkeypatch, sec, lambda d: d["filings"]["files"][0].__setitem__("name", name))
+    with pytest.raises(ValueError, match="U3"):
+        index(dt.date(2014, 1, 1), dt.date(2015, 12, 31))
+    assert [c[0] for c in sec.calls] == [TOP]
 
 
 @pytest.mark.parametrize("cik", ["", "abc", "12345678901", "３２０１９３"])
