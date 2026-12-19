@@ -21,6 +21,8 @@ def _dtype(annotation: Any) -> Any:
         return pl.String
     if get_origin(annotation) is list:
         return pl.List(_dtype(get_args(annotation)[0]))
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):  # a nested row, such as one owner
+        return pl.Struct({name: _dtype(field.annotation) for name, field in annotation.model_fields.items()})
     args = [a for a in get_args(annotation) if a is not NoneType]
     return _dtype(args[0]) if args else _DTYPES[annotation]  # X | None is the type of X
 

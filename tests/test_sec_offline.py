@@ -18,47 +18,13 @@ from pathlib import Path
 import pytest
 
 from arora_data import _sec
+from conftest import UA
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sec"
-UA = "Test Person test@example.com"
 DOC = "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"
 FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json"
 TOP = "https://data.sec.gov/submissions/CIK0000320193.json"
 PAGE = "https://data.sec.gov/submissions/CIK0000320193-submissions-001.json"
-
-
-class Fake:
-    """The SEC transport: each URL gets the next answer of its list, or 200 with the URL as the body."""
-
-    def __init__(self):
-        self.calls = []
-        self.answers = {}
-        self.waits = []
-
-    def __call__(self, url, user_agent):
-        self.calls.append((url, user_agent))
-        queue = self.answers.get(url)
-        answer = queue.pop(0) if queue else (200, {}, url.encode())
-        if isinstance(answer, BaseException):
-            raise answer
-        return answer
-
-
-@pytest.fixture
-def sec(monkeypatch, tmp_path):
-    fake = Fake()
-
-    async def sleep(seconds):
-        fake.waits.append(seconds)
-
-    monkeypatch.setenv(_sec.UA_ENV, UA)
-    monkeypatch.setenv(_sec.CACHE_ENV, str(tmp_path / "cache"))
-    monkeypatch.setattr(_sec, "_fetch", fake)
-    monkeypatch.setattr(_sec, "_sleep", sleep)
-    monkeypatch.setattr(_sec, "_slot_sleep", fake.waits.append)
-    monkeypatch.setattr(_sec._gate, "next", 0.0)
-    monkeypatch.setattr(_sec._gate, "blocked", None)
-    return fake
 
 
 def get(url: str, parse: Callable[[bytes], object] = bytes, version: str | None = None):

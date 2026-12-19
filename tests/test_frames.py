@@ -103,3 +103,20 @@ def test_an_optional_list_is_a_list_column_with_nulls():
     df = to_df([Tagged(tags=["2.02", "9.01"]), Tagged(tags=None)], Tagged)
     assert df.schema["tags"] == pl.List(pl.String) and df["tags"].to_list() == [["2.02", "9.01"], None]
     assert to_df([], Tagged).schema["tags"] == pl.List(pl.String)
+
+
+class Holder(BaseModel):
+    cik: str
+    name: str | None
+    is_officer: bool
+
+
+class Held(BaseModel):
+    holders: list[Holder]
+
+
+def test_a_list_of_models_is_a_list_of_structs():
+    df = to_df([Held(holders=[Holder(cik="1", name=None, is_officer=True)]), Held(holders=[])], Held)
+    assert df.schema["holders"] == pl.List(pl.Struct({"cik": pl.String, "name": pl.String, "is_officer": pl.Boolean}))
+    assert df["holders"].to_list() == [[{"cik": "1", "name": None, "is_officer": True}], []]
+    assert to_df([], Held).schema["holders"] == df.schema["holders"]

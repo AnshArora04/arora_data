@@ -1,0 +1,190 @@
+"""The insider trades and holdings of each company: the lines of its SEC Forms 3, 4 and 5 (Table I, the shares, and
+Table II, the options and other derivatives), with the reporting owners and the footnotes. Source: SEC EDGAR, at
+call time (the main repo does not store the content of these forms).
+
+The information on the SEC web site is public information: a user can copy and distribute it without the permission of
+the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
+
+How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.1 and 3):
+- The filing list of Forms 4 and 4/A comes from filings.filings (as filings() gives it). filings.filings has no Forms
+  3, 3/A, 5 or 5/A: their list comes from the SEC filing list of the company (the submissions JSON, kept for the day
+  in the disk cache, _sec.filing_index). It is read for the CIK of the ticker (industry()) and for each other CIK of
+  its Form 4 rows (a ticker that changed its CIK, such as XOM).
+- The content of each filing is its XML at SEC: one call for each filing, at most 10 calls per second, then kept in
+  the disk cache (_sec.py). An SEC filing never changes, thus a second call for the same dates sends no call. A first
+  call for a long history takes minutes: the 1,376 Form 4s of AAPL (2003-2026) took about 2.3 minutes.
+- The parser is the main repo's parser (_form345.py) with its rules C1-C9 and C12. A rule that fails raises
+  ValueError for the whole call, with the rule id and the accession. No filing is dropped in silence.
+
+The functions give the rows as SEC sends them, with these rules:
+- One row for each line, in the order of the filing: Table I transactions, Table I holdings, Table II transactions,
+  Table II holdings (kind, and line_no from 1 in each kind). A filing with no lines (a Form 3 with no securities
+  owned) gives one row with kind None, so that the filing stays visible. The filing columns repeat on each row.
+- Each filing is a row as filed: a 4/A is a filing of its own, with date_of_orig_sub. Nothing is merged or dropped.
+- issuer_cik is the issuer of the XML. A "4" under a ticker can be a trade in the stock of another company, when the
+  company of the ticker is a reporting owner (GE's Form 4s for GEHC shares): then as_owner is True (rule I1).
+- The numbers are Decimal, exact as in the XML (the SEC data sets round them to 2 decimals; this function does not).
+- footnotes: the footnote texts of the line, by field ({"price": ["..."], "coding": ["..."]}). A footnote that no line
+  of the filing uses is under the key "filing" on each row of that filing.
+- filed_date is the SEC filing date of filings.filings or of the SEC filing list: the XML has no filing date.
+- About 12k filings of 2003 have no XML document at SEC (a .txt or .htm file). A call whose dates hold one raises
+  ValueError (rule I2) with the number of such filings and the first one. Use a later start.
+"""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+from decimal import Decimal
+
+from arora_data import _form345, _readers, _sec, filings, industry
+from arora_data.catalog import _Row
+from arora_data.dates import today_et
+
+_STORED = ("4", "4/A")                  # filings.filings holds these forms
+_LISTED = frozenset({"3", "3/A", "5", "5/A"})  # these come from the SEC filing list (Q1)
+
+
+class InsiderOwner(_Row):
+    """One reporting owner of a filing."""
+
+    cik: str
+    name: str | None
+    is_director: bool
+    is_officer: bool
+    is_ten_pct_owner: bool
+    is_other: bool
+    officer_title: str | None
+    other_text: str | None
+
+
+class InsiderTrade(_Row):
+    """One line of an SEC Form 3, 4 or 5."""
+
+    ticker: str
+    accession_number: str
+    form: str
+    filed_date: dt.date
+    period_of_report: dt.date | None
+    date_of_orig_sub: dt.date | None
+    issuer_cik: str
+    issuer_name: str | None
+    issuer_symbol: str | None
+    as_owner: bool
+    owners: list[InsiderOwner]
+    aff10b5one: bool | None
+    not_subject_sec16: bool | None
+    no_securities_owned: bool | None
+    kind: str | None
+    line_no: int | None
+    security_title: str | None
+    trans_date: dt.date | None
+    deemed_execution_date: dt.date | None
+    trans_form_type: str | None
+    trans_code: str | None
+    equity_swap: bool | None
+    timeliness: str | None
+    shares: Decimal | None
+    price: Decimal | None
+    total_value: Decimal | None
+    acquired_disposed: str | None
+    conv_exercise_price: Decimal | None
+    exercise_date: dt.date | None
+    expiration_date: dt.date | None
+    underlying_title: str | None
+    underlying_shares: Decimal | None
+    underlying_value: Decimal | None
+    shares_after: Decimal | None
+    value_after: Decimal | None
+    direct_indirect: str | None
+    nature_of_ownership: str | None
+    footnotes: dict
+    remarks: str | None
+
+
+async def _index(ticker: str, cik: str, start: dt.date, end: dt.date, forms: frozenset[str]) -> list[tuple[str, str, dt.date, str]]:
+    """(cik, accession_number, filed_date, filing URL) of each filing, oldest first."""
+    entries: list[tuple[str, str, dt.date, str]] = []
+    if stored := [f for f in _STORED if f in forms]:
+        entries += [(r["cik"], r["accession_number"], r["filed_date"], r["url"])
+                    for r in await filings._filings(ticker, start, end, stored)]
+    if listed := forms & _LISTED:
+        for each in sorted({cik} | {e[0] for e in entries}):
+            entries += [(r.cik, r.accession_number, r.filed_date, r.url)
+                        for r in await _sec.filing_index(each, start, end, listed)]
+    return sorted(entries, key=lambda e: (e[2], e[1]))
+
+
+def _rows(ticker: str, cik: str, filing: _form345.InsiderFiling) -> list[InsiderTrade]:
+    """I1, and one row for each line (one row with kind None for a filing with no lines)."""
+    owner_ciks = {o.owner_cik for o in filing.owners}
+    if filing.issuer_cik != cik and cik not in owner_ciks:
+        raise ValueError(f"I1 {filing.accession_number}: CIK {cik} of {ticker} is neither the issuer "
+                         f"({filing.issuer_cik}) nor a reporting owner")
+    texts = {n.footnote_id: n.text for n in filing.footnotes}
+    used = {i for line in filing.lines for ids in line.footnote_refs.values() for i in ids}
+    unused = [texts[i] for i in texts if i not in used]
+    base = {
+        "ticker": ticker, "accession_number": filing.accession_number, "form": filing.form_type,
+        "filed_date": filing.filed_date, "period_of_report": filing.period_of_report,
+        "date_of_orig_sub": filing.date_of_orig_sub, "issuer_cik": filing.issuer_cik,
+        "issuer_name": filing.issuer_name, "issuer_symbol": filing.issuer_symbol,
+        "as_owner": filing.issuer_cik != cik,
+        "owners": [InsiderOwner(cik=o.owner_cik, name=o.owner_name, is_director=o.is_director,
+                                is_officer=o.is_officer, is_ten_pct_owner=o.is_ten_pct_owner, is_other=o.is_other,
+                                officer_title=o.officer_title, other_text=o.other_text) for o in filing.owners],
+        "aff10b5one": filing.aff10b5one, "not_subject_sec16": filing.not_subject_sec16,
+        "no_securities_owned": filing.no_securities_owned, "remarks": filing.remarks}
+    empty = dict.fromkeys(set(InsiderTrade.model_fields) - set(base) - {"footnotes"})
+    rows = []
+    for line in filing.lines or [None]:
+        values = line.model_dump(exclude={"footnote_refs"}) if line else {}
+        notes = {k: [texts[i] for i in ids] for k, ids in line.footnote_refs.items()} if line else {}
+        if unused:
+            notes["filing"] = unused
+        rows.append(InsiderTrade(**{**empty, **values, **base, "footnotes": notes}))
+    return rows
+
+
+async def insider_trades(ticker: str, start: dt.date, end: dt.date | None = None,
+                         form: str | None = None) -> list[InsiderTrade]:
+    """The lines of the SEC Forms 3, 4 and 5 of one company, filed from start to end (default: today in US/Eastern),
+    oldest filing first. Source: SEC EDGAR, at call time.
+
+    ticker is a ticker of a company at SEC, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B").
+    form (for example "4" or "4/A"; any case) keeps only the filings of that form: "3", "3/A", "4", "4/A", "5" or
+    "5/A". An unknown ticker or form raises ValueError.
+
+    The content comes from SEC: set ARORA_SEC_USER_AGENT first (README). The first call for a long history takes
+    minutes (about 0.1 s for each filing), the next call for the same dates takes about 1 s (the disk cache). A filing
+    that a cleaning rule refuses, a filing with no XML at SEC (2003) and a filing whose CIK is neither the issuer nor
+    a reporting owner raise ValueError with the rule id and the accession.
+    """
+    end = end or today_et()
+    _readers._check_range(start, end)
+    picked = form.strip().upper() if isinstance(form, str) else None
+    if form is not None and picked not in _form345.FORMS:
+        raise ValueError(f"form {form!r}: use one of {', '.join(sorted(_form345.FORMS))}")
+    company = await industry.industry(ticker)
+    index = await _index(company.ticker, company.cik, start, end, frozenset({picked}) if picked else _form345.FORMS)
+    urls = [_form345.raw_xml_url(url) for _, _, _, url in index]
+    if missing := [acc for (_, acc, _, _), url in zip(index, urls, strict=True) if url is None]:
+        raise ValueError(f"I2: {len(missing)} filings of {company.ticker} from {start} to {end} have no XML document "
+                         f"at SEC (the first: {missing[0]}). Use a start after its filing date.")
+    for (_, acc, _, _), url in zip(index, urls, strict=True):
+        if url is not None and url.split("/")[-2] != acc.replace("-", ""):
+            raise ValueError(f"I3 {acc}: the filing URL is of another accession: {url}")
+
+    async def one(cik: str, acc: str, filed: dt.date, url: str) -> list[InsiderTrade]:
+        filing = await _sec.get(url, lambda body: _form345.parse_form345_xml(
+            body, accession_number=acc, filed_date=filed))
+        return _rows(company.ticker, cik.zfill(10), filing)
+
+    tasks = [asyncio.ensure_future(one(cik, acc, filed, url))
+             for (cik, acc, filed, _), url in zip(index, urls, strict=True) if url is not None]
+    try:
+        done = await asyncio.gather(*tasks)
+    except BaseException:
+        for t in tasks:  # Q5: the first refusal stops the call; no more SEC calls for it
+            t.cancel()
+        raise
+    return [row for rows in done for row in rows]

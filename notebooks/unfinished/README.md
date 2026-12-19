@@ -4,7 +4,8 @@ This folder holds the notebooks of functions that are not finished. The function
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici),
 `panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
-`ownership/` (institutional_holdings) and `industry/` (industry).
+`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades, the
+functions that read the content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -585,6 +586,27 @@ SEC rows. SEC data is public, thus the notebook shows real values.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06). [ ] A rerun after
 `filings.sec_companies` has rows. The rerun of 2026-12-11 shows PFBC, VRSA and TLWR.
+
+**5. Human check:**
+
+## insider_trades(): sec_content/function_insider_trades.ipynb
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P2). No table: the function reads the
+content of each Form 3, 4 and 5 from SEC at call time (operator decision of 2026-12-18), with the main repo's parser
+(`form345.py`, 07f1754). The filing list comes from `filings.filings` (Forms 4 and 4/A) and from the SEC submissions
+JSON (Forms 3 and 5). SEC data is public, thus the notebook shows real values.
+
+**1. Desired coverage:** [ ] the P2 pilot: the full Form 3/4/5 history of AAPL, ERIE, CLH, COMP and GE (about
+9,000-12,000 SEC calls, one go of the operator). Gate: 0 refusals, or each refusal is explained.
+
+**2. Backend clean:** [x] nothing to load. Mig 153 (main repo PR #362) dropped the 4 `filings.insider_*` tables and
+`form345.py`.
+
+**3. Coverage proof:** [ ] the function output for a sample of filings against the SEC files (values and row counts),
+and the `filings.filings` index of Forms 4 and 4/A.
+
+**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
+code and the offline tests are in P2 (no SEC call).
 
 **5. Human check:**
 

@@ -8,7 +8,8 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, industry, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data._form345 import raw_xml_url
 from arora_data.dates import EASTERN, today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -1416,3 +1417,14 @@ def test_industry_gives_the_highest_cik_for_a_ticker_in_2_sec_companies_rows():
     assert [(r["cik"], r["sic_code"], r["industry_title"]) for r in query(sql, "DUP")] == [
         ("0000000002", "6029", "COMMERCIAL BANKS, NEC")]
     assert [r["cik"] for r in query(sql, "X")] == ["0000000001"]
+
+
+# insider_trades: the Form 4 index comes from filings.filings. No SEC call here: only the stored URLs are read.
+def test_insider_index_of_stored_form_4s_gives_raw_xml_urls_of_the_same_accession():
+    index = sync._sync(insider._index)("AAPL", "0000320193", date(2026, 1, 1), date(2026, 12, 1), frozenset({"4", "4/A"}))
+    assert len(index) > 10
+    assert {cik for cik, _, _, _ in index} == {"0000320193"}
+    for _, acc, _, url in index:
+        raw = raw_xml_url(url)
+        assert raw is not None, url  # I2: each 2026 Form 4 has an XML document
+        assert raw.split("/")[-2] == acc.replace("-", ""), url  # I3
