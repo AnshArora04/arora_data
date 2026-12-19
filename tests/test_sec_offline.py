@@ -232,6 +232,25 @@ def test_t6_after_a_403_no_more_calls_in_the_process(sec):
     assert len(sec.calls) == 1
 
 
+def test_t6_no_call_starts_after_a_403_also_for_calls_that_wait(sec, monkeypatch):
+    """20 calls at once: the first gets a 403 after 0.1 s, while 3 others are open. No call starts after the 403."""
+    blocked_at_start: list[bool] = []
+
+    def fetch(url, user_agent):
+        blocked_at_start.append(_sec._gate.blocked is not None)
+        time.sleep(0.1 if url == f"{DOC}0" else 0.3)
+        return (403, {}, b"") if url == f"{DOC}0" else (200, {}, b"x")
+
+    monkeypatch.setattr(_sec, "_fetch", fetch)
+
+    async def many():
+        return await asyncio.gather(*(_sec.get(f"{DOC}{n}", bytes) for n in range(20)), return_exceptions=True)
+
+    results = asyncio.run(many())
+    assert blocked_at_start == [False] * 4  # the 403 call and the 3 open calls; none of the 16 that waited
+    assert sum(isinstance(r, _sec.SecBlocked) for r in results) == 17
+
+
 def test_t7_a_404_raises_not_found(sec):
     sec.answers[FACTS] = [(404, {}, b"")]
     with pytest.raises(_sec.SecNotFound, match="T7"):

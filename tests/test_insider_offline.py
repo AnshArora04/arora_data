@@ -8,7 +8,7 @@ list of AMD holds only these 2 rows and one Form 4 row."""
 import asyncio
 import datetime as dt
 import json
-import threading
+import time
 from decimal import Decimal
 from pathlib import Path
 
@@ -174,16 +174,18 @@ def test_a_refused_filing_raises_for_the_whole_call_and_is_not_cached(db, sec):
     assert [c[0] for c in sec.calls] == [RAW, RAW]
 
 
-def test_a_refusal_stops_the_calls_that_wait(db, sec, monkeypatch):
-    others = [f"0000002488-26-00016{n}" for n in range(3)]
+def test_a_refusal_starts_no_more_sec_calls(db, sec, monkeypatch):
+    """12 filings: the first is refused after 0.1 s, while 3 others are open. No call starts after the refusal."""
+    others = [f"0000002488-26-0001{n:02d}" for n in range(60, 71)]
     db[1][:] = [_row(), *(_row(accession_number=a, filed_date=dt.date(2026, 8, 19),
                                url=STORED.replace("000000248826000145", a.replace("-", ""))) for a in others)]
-    release = threading.Event()
+    starts: list[float] = []
 
     def fetch(url, user_agent):
+        starts.append(time.monotonic())
+        time.sleep(0.1 if url == RAW else 0.3)
         if url == RAW:
             return 200, {}, TEXT.replace("<transactionCode>M<", "<transactionCode>Q<", 1).encode()
-        release.wait(5)
         return 200, {}, TEXT.encode()
 
     monkeypatch.setattr("arora_data._sec._fetch", fetch)
@@ -191,16 +193,18 @@ def test_a_refusal_stops_the_calls_that_wait(db, sec, monkeypatch):
     async def run():
         with pytest.raises(ValueError, match="C8"):
             await insider.insider_trades("AMD", START, END, "4")
-        await asyncio.sleep(0.05)
-        pending = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
-        release.set()
-        return pending
+        refused = time.monotonic()
+        await asyncio.sleep(0.5)  # the open calls end; a call that waits would start now
+        return refused
 
-    assert asyncio.run(run()) == []
+    refused = asyncio.run(run())
+    assert len(starts) == 4  # the refused filing and the 3 open calls
+    assert [t for t in starts if t > refused] == []
 
 
 def test_the_dates_default_to_today_and_must_be_in_order(db):
     assert asyncio.run(insider.insider_trades("AMD", START, form="4"))[0].filed_date == dt.date(2026, 8, 18)
+    assert db[0][-1] == ("filings", "AMD", START, dt.date(2026, 12, 18), ["4"])  # end: today in US/Eastern
     with pytest.raises(ValueError):
         trades(start=END, end=START)
 

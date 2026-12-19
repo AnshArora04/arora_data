@@ -94,6 +94,7 @@ def test_c5_ciks_are_zero_padded_and_a_bad_cik_refuses():
     lambda t: t.replace("ownershipDocument>", "edgarSubmission>"),
     lambda t: t.replace("<documentType>4</documentType>", "<documentType>10-K</documentType>"),
     lambda t: t[:200],
+    lambda t: t.replace("<ownershipDocument>", '<!DOCTYPE ownershipDocument [<!ENTITY e "x">]><ownershipDocument>', 1),
 ])
 def test_c6_only_an_ownership_document_of_forms_3_4_5(edit):
     assert _refused(edit) == "C6"
@@ -123,7 +124,10 @@ def test_c8_an_unknown_transaction_code_refuses():
      "<transactionAcquiredDisposedCode>\n                    <value>AD</value>"),
     ("<directOrIndirectOwnership>\n                    <value>D</value>",
      "<directOrIndirectOwnership>\n                    <value>X</value>"),
+    ("<transactionAcquiredDisposedCode>\n                    <value>A</value>",
+     "<transactionAcquiredDisposedCode>\n                    <value>X</value>"),
     ("<equitySwapInvolved>0</equitySwapInvolved>", "<equitySwapInvolved>2</equitySwapInvolved>"),
+    ("<transactionCoding>", "<transactionTimeliness><value>X</value></transactionTimeliness><transactionCoding>"),
 ])
 def test_c9_a_code_outside_its_set_refuses(old, new):
     assert old in (FX / f"{AMD}.xml").read_text()

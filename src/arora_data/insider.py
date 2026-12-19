@@ -136,7 +136,8 @@ def _rows(ticker: str, cik: str, filing: _form345.InsiderFiling) -> list[Insider
         "no_securities_owned": filing.no_securities_owned, "remarks": filing.remarks}
     empty = dict.fromkeys(set(InsiderTrade.model_fields) - set(base) - {"footnotes"})
     rows = []
-    for line in filing.lines or [None]:
+    lines: list[_form345.InsiderLine | None] = [*filing.lines] or [None]
+    for line in lines:
         values = line.model_dump(exclude={"footnote_refs"}) if line else {}
         notes = {k: [texts[i] for i in ids] for k, ids in line.footnote_refs.items()} if line else {}
         if unused:
@@ -174,17 +175,22 @@ async def insider_trades(ticker: str, start: dt.date, end: dt.date | None = None
         if url is not None and url.split("/")[-2] != acc.replace("-", ""):
             raise ValueError(f"I3 {acc}: the filing URL is of another accession: {url}")
 
-    async def one(cik: str, acc: str, filed: dt.date, url: str) -> list[InsiderTrade]:
-        filing = await _sec.get(url, lambda body: _form345.parse_form345_xml(
-            body, accession_number=acc, filed_date=filed))
-        return _rows(company.ticker, cik.zfill(10), filing)
+    # 4 = the open calls of _sec: no filing waits in a thread, thus after a refusal no more call starts (Q5).
+    gate = asyncio.Semaphore(4)
+    refused: list[str] = []  # the accession of the first refusal
 
-    tasks = [asyncio.ensure_future(one(cik, acc, filed, url))
-             for (cik, acc, filed, _), url in zip(index, urls, strict=True) if url is not None]
-    try:
-        done = await asyncio.gather(*tasks)
-    except BaseException:
-        for t in tasks:  # Q5: the first refusal stops the call; no more SEC calls for it
-            t.cancel()
-        raise
+    async def one(cik: str, acc: str, filed: dt.date, url: str) -> list[InsiderTrade]:
+        async with gate:
+            if refused:
+                return []
+            try:
+                filing = await _sec.get(url, lambda body: _form345.parse_form345_xml(
+                    body, accession_number=acc, filed_date=filed))
+                return _rows(company.ticker, cik.zfill(10), filing)
+            except Exception:
+                refused.append(acc)
+                raise
+
+    done = await asyncio.gather(*(one(cik, acc, filed, url) for (cik, acc, filed, _), url
+                                  in zip(index, urls, strict=True) if url is not None))
     return [row for rows in done for row in rows]

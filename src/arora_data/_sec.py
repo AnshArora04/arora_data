@@ -111,7 +111,12 @@ def _fetch(url: str, user_agent: str) -> tuple[int, dict[str, str], bytes]:
 def _open_call(url: str, user_agent: str) -> tuple[int, dict[str, str], bytes]:
     with _OPEN:  # T4: a threading semaphore, because sync.py runs each call in its own thread and event loop
         _slot_sleep(_slot())  # in the permit: a call that waits for a permit must not use up its slot
-        return _fetch(url, user_agent)
+        if _gate.blocked is not None:  # T6: a call that waited for a permit while SEC answered 403
+            raise SecBlocked(f"T6: SEC refused a call at {_gate.blocked} (HTTP 403). No call for {url}.")
+        status, headers, raw = _fetch(url, user_agent)
+        if status == HTTPStatus.FORBIDDEN:  # T6: set before the permit is free, thus no waiting call starts
+            _gate.blocked = dt.datetime.now(EASTERN).strftime("%H:%M:%S ET")
+        return status, headers, raw
 
 
 _sleep = asyncio.sleep
@@ -154,7 +159,6 @@ def _retry_after(headers: dict[str, str], attempt: int) -> float:
 def _refuse(status: int, url: str) -> None:
     """T3, T6, T7: raise for a status that a new try does not change."""
     if status == HTTPStatus.FORBIDDEN:
-        _gate.blocked = dt.datetime.now(EASTERN).strftime("%H:%M:%S ET")
         raise SecBlocked(f"T6: SEC refused {url} (HTTP 403): the User-Agent or the rate. "
                          "No more calls in this process: wait 10 minutes and restart Python.")
     if status == HTTPStatus.NOT_FOUND:

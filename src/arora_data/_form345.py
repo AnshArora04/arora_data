@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import Any, Literal, NamedTuple, cast
 
 import defusedxml.ElementTree as DET
+from defusedxml import DefusedXmlException
 from pydantic import BaseModel, Field
 
 FORMS = frozenset({"3", "3/A", "4", "4/A", "5", "5/A"})
@@ -334,8 +335,8 @@ def _parse(data: bytes, accession_number: str, filed_date: date) -> InsiderFilin
         raise Form345Refused("C7", f"accession {accession_number!r}")
     try:
         root = DET.fromstring(data)
-    except DET.ParseError as e:
-        raise Form345Refused("C6", f"not XML: {e}") from e
+    except (DET.ParseError, DefusedXmlException) as e:  # DefusedXmlException: an entity or a DTD (refused)
+        raise Form345Refused("C6", f"not XML: {e!r}") from e
     if _local(root.tag) != "ownershipDocument":
         raise Form345Refused("C6", f"root element {_local(root.tag)!r}")
     owners = [_xml_owner(o) for o in _all(root, "reportingOwner")]
