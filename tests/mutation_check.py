@@ -941,6 +941,9 @@ MUTATIONS = [
     ("current.py", "                refused.append(row[\"accession_number\"])", "                pass"),
     ("current.py", "    end = end or today_et()", "    end = end or dt.date(2026, 12, 31)"),
     ("current.py", "    _readers._check_range(start, end)\n    asked", "    asked"),
+    ("current.py", "        if parser.skip:", "        if False:"),
+    ("current.py", "    for row in rows:  # E5 for each filing before any SEC call\n        _document(row)\n", ""),
+    ("current.py", 'if kind.startswith("EX-99")]', 'if kind.startswith("EX-9")]'),
     ("frames.py", "    if isinstance(annotation, type) and issubclass(annotation, BaseModel):", "    if False:"),
 ]
 

@@ -39,6 +39,7 @@ HEADER = ("<HTML><HEAD><TITLE>SEC EDGAR Submission 0000320193-26-000024</TITLE>\
           + _doc("EX-99.1", 2, "a8-kex991q4202609262026.htm", "EX-99.1")
           + _doc("GRAPHIC", 3, "aapl-20261102_g1.jpg", "GRAPHIC")
           + _doc("EX-101.SCH", 4, "aapl-20261102.xsd", "XBRL TAXONOMY EXTENSION SCHEMA DOCUMENT")
+          + _doc("EX-95", 5, "ex95.htm", "MINE SAFETY DISCLOSURE")  # EX-9x, not EX-99: no row
           + "&lt;/SEC-DOCUMENT&gt;</PRE></BODY></HTML>\n").encode()
 TEXT = (FX / "aapl-20261102.htm").read_bytes()
 
@@ -150,6 +151,15 @@ def test_e1_a_text_document_is_not_html_and_windows_text_is_read():
     assert current._text(b"Item 1.01 <b>x</b>\r\n\r\n  a  \x92b", "x.txt", ACC) == "Item 1.01 <b>x</b>\na ’b"
 
 
+def test_e1_an_open_tag_that_hides_the_rest_raises_and_is_not_cached(db, sec):
+    sec.answers[MAIN] = [(200, {}, b"<title>Form 8-K<body><p>Item 2.02 Results</p>"), (200, {}, TEXT)]
+    with pytest.raises(ValueError, match=f"E1 {ACC}: aapl-20261102.htm has an open title, style, script or ix:header"):
+        reports(exhibits=False)
+    assert _sec.sec_cache_info().files == 0
+    assert [r.code for r in reports(exhibits=False)] == ["2.02", "9.01"]  # fetched again
+    assert [c[0] for c in sec.calls] == [MAIN, MAIN]
+
+
 def test_e1_a_document_that_is_not_text_raises_and_is_not_cached(db, sec):
     sec.answers[MAIN] = [(200, {}, b"\x81")]
     with pytest.raises(ValueError, match=f"E1 {ACC}: aapl-20261102.htm is not UTF-8 or Windows text"):
@@ -242,6 +252,19 @@ def test_e5_a_row_that_links_to_the_folder_reads_the_full_submission_text(db, se
 def test_e5_a_url_that_is_not_a_document_of_the_accession_raises_before_any_call(db, sec, url):
     db[1][0] = _row(url=url)
     with pytest.raises(ValueError, match=f"E5 {ACC}"):
+        reports()
+    assert sec.calls == []
+
+
+def test_e5_a_bad_link_of_a_later_filing_raises_before_any_call(db, sec):
+    """4 good filings, then a bad link: the 5th filing waits for one of the 4 open ones, thus a late check is seen."""
+    for n in range(31, 34):
+        acc = f"0000320193-26-0000{n}"
+        db[1].append(_row(accession_number=acc, filed_date=dt.date(2026, 11, 3),
+                          url=STORED.replace("000032019326000024", acc.replace("-", ""))))
+    later = "0000320193-26-000040"
+    db[1].append(_row(accession_number=later, filed_date=dt.date(2026, 11, 20), url=STORED))  # another link
+    with pytest.raises(ValueError, match=f"E5 {later}"):
         reports()
     assert sec.calls == []
 

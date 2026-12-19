@@ -8,7 +8,7 @@ How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.3 an
 - The filing list comes from filings.filings (as filings() gives it), with its item codes. Thus the items filter
   sends no SEC call.
 - For each filing: one call for the main document (its link is in filings.filings; for a row that links to the
-  filing folder, about 1994-1996, the full submission text {accession}.txt). With exhibits=True, also one
+  filing folder, up to 2000, the full submission text {accession}.txt). With exhibits=True, also one
   call for the filing header (the index-headers page, for the type of each document) and one for each EX-99 exhibit.
   Each file stays in the disk cache (_sec.py): an SEC filing never changes, thus a second call sends no SEC call.
 
@@ -44,7 +44,7 @@ _FORMS = ["8-K", "8-K/A"]
 _CODE = re.compile(r"\d{1,2}(?:\.\d{2})?", re.ASCII)  # "2.02", and an old code "5" (E4)
 _HEADING = re.compile(r"^item\s+(\d{1,2}(?:\.\d{2})?)\b[\s.:-]*(.*)$", re.IGNORECASE | re.MULTILINE)
 _SIGNATURE = re.compile(r"^signatures?\b", re.IGNORECASE | re.MULTILINE)
-# E5: a document in the folder of its accession, or the folder (1994-1996 rows: then the full submission text).
+# E5: a document in the folder of its accession, or the folder (630 rows up to 2000: then the full submission text).
 _DOCUMENT = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/(\d{1,10})/(\d{18})/([\w.-]+\.(?:html?|txt))?",
                        re.ASCII | re.IGNORECASE)
 _ENTRY = re.compile(r"^<DOCUMENT>\n<TYPE>([^\n]*)\n<SEQUENCE>\d+\n<FILENAME>([^\n]*)\n(?:<DESCRIPTION>([^\n]*)\n)?",
@@ -106,6 +106,8 @@ def _text(body: bytes, name: str, where: str) -> str:
         parser = _Text()
         parser.feed(text)
         parser.close()
+        if parser.skip:  # an open tag would hide all later text: refuse, not cached (T8)
+            raise ValueError(f"E1 {where}: {name} has an open title, style, script or ix:header tag")
         text = "".join(parser.parts)
     lines = (" ".join(line.split()) for line in text.splitlines())
     return "\n".join(line for line in lines if line)
@@ -139,12 +141,17 @@ def _items(text: str, codes: list[str] | None, where: str) -> list[tuple[str | N
     return [(m[1], m[2] or None, text[m.end():end].strip()) for m, end in zip(found, ends, strict=True)]
 
 
-async def _filing(ticker: str, row: dict, exhibits: bool) -> list[ReportPart]:
+def _document(row: dict) -> str:
+    """E5: the file name of the main document (the full submission text for a link to the folder)."""
     acc = row["accession_number"]
     url = _DOCUMENT.fullmatch(row["url"])
     if url is None or url[2] != acc.replace("-", "") or int(url[1]) != int(row["cik"]):
         raise ValueError(f"E5 {acc}: the filing URL is not a document of this accession: {row['url']}")
-    cik, name = row["cik"], url[3] or f"{acc}.txt"
+    return url[3] or f"{acc}.txt"
+
+
+async def _filing(ticker: str, row: dict, exhibits: bool) -> list[ReportPart]:
+    acc, cik, name = row["accession_number"], row["cik"], _document(row)
     base = {"ticker": ticker, "accession_number": acc, "form": row["form"], "filed_date": row["filed_date"]}
     main = await _sec.get(_sec.archives_url(cik, acc, name), lambda body: _text(body, name, acc))
     parts = [ReportPart(**base, part="item", code=code, title=title, text=text, chars=len(text))
@@ -193,6 +200,9 @@ async def current_reports(ticker: str, start: dt.date, end: dt.date | None = Non
     # 4 = the open calls of _sec: no filing waits in a thread, thus after a refusal no more call starts (Q5).
     gate = asyncio.Semaphore(4)
     refused: list[str] = []  # the accession of the first refusal
+
+    for row in rows:  # E5 for each filing before any SEC call
+        _document(row)
 
     async def one(row: dict) -> list[ReportPart]:
         async with gate:
