@@ -7,7 +7,9 @@ the SEC. arora_data has no affiliation with the SEC, and the SEC does not endors
 How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.2, 2.1 and 3):
 - One SEC call for each company: data.sec.gov/api/xbrl/companyfacts/CIK##########.json, for the CIK of the ticker
   (industry()). It is kept in the disk cache (_sec.py) until filings.filings has a newer filing with XBRL for that CIK
-  (one indexed read), and else for the day. Thus a second call sends no SEC call, and new facts are never missed.
+  (one indexed read); a CIK with no such filing gets a new file each day. Thus a second call sends no SEC call.
+  Limit: a fact from a form that does not change the key (a DEF 14A or a 424B2), or an SEC update of the file after
+  the key changed, comes only with the next filing with XBRL of that CIK, or with the next call after clear_sec_cache().
 - The file holds the facts of the standard taxonomies (us-gaap, ifrs-full, dei, srt, the ecd totals and others) for
   the whole company. It does not hold segments (dimensions), custom tags or text blocks.
 
@@ -19,7 +21,7 @@ The function gives the rows as SEC sends them, with these rules:
 - value is Decimal, exact as in the file (rule X1). start is None for an instant (a balance, a share count).
 - fiscal_year and fiscal_period are SEC's fy and fp: the fiscal year and period of the filing, not of the value.
   frame is SEC's calendar frame (for example CY2020Q2 or CY2021Q1I), None when the value fits no calendar period.
-- A file that a rule refuses raises ValueError with the rule id and the CIK (X1-X4), and it is not cached.
+- A file that a rule refuses raises ValueError with the rule id and the CIK (X1-X4, X7), and it is not cached.
 """
 from __future__ import annotations
 
@@ -82,6 +84,13 @@ def _date(value: Any, rule: str, where: str) -> dt.date:
     raise ValueError(f"{rule} {where}: date {value!r}")
 
 
+def _text(value: Any, name: str, where: str) -> str | None:
+    """X7: a text or None."""
+    if value is not None and not isinstance(value, str):
+        raise ValueError(f"X7 {where}: {name} {value!r}")
+    return value
+
+
 def _fact(f: dict[str, Any], where: str) -> dict[str, Any]:
     value = f.get("val")
     if isinstance(value, bool) or not isinstance(value, int | Decimal):  # X1: NaN comes as the text "NaN"
@@ -91,28 +100,39 @@ def _fact(f: dict[str, Any], where: str) -> dict[str, Any]:
         raise ValueError(f"X4 {where}: accession {accession!r}")
     if not isinstance(form, str) or not form:
         raise ValueError(f"X4 {where}: form {form!r}")
+    year = f.get("fy")
+    if year is not None and (isinstance(year, bool) or not isinstance(year, int)):  # X7: 2021.0 comes as a Decimal
+        raise ValueError(f"X7 {where}: fy {year!r}")
     start = f.get("start")
     return {"start": None if start is None else _date(start, "X2", where), "end": _date(f.get("end"), "X2", where),
-            "value": Decimal(value), "accession_number": accession, "fiscal_year": f.get("fy"),
-            "fiscal_period": f.get("fp"), "form": form, "filed_date": _date(f.get("filed"), "X2", where),
-            "frame": f.get("frame")}
+            "value": Decimal(value), "accession_number": accession, "fiscal_year": year,
+            "fiscal_period": _text(f.get("fp"), "fp", where), "form": form,
+            "filed_date": _date(f.get("filed"), "X2", where), "frame": _text(f.get("frame"), "frame", where)}
 
 
 def _parse(body: bytes, cik: str) -> list[dict[str, Any]]:
-    """The whole file, X1-X5, before any filter: a refused file is not cached (T8)."""
+    """The whole file, X1-X7, before any filter: a refused file is not cached (T8)."""
     try:
         data = json.loads(body, parse_float=Decimal, parse_constant=str)  # X1: exact decimals
     except ValueError as e:
         raise ValueError(f"CIK {cik}: the companyfacts answer is not JSON: {e}") from None
+    if not isinstance(data, dict):
+        raise ValueError(f"X3 CIK {cik}: the file has no facts (a JSON {type(data).__name__})")
     if str(data.get("cik", "")).zfill(10) != cik:
         raise ValueError(f"X3 CIK {cik}: the file is for CIK {data.get('cik')!r}")
     rows = []
-    for taxonomy, tags in data["facts"].items():
-        for tag, about in tags.items():
-            for unit, values in about["units"].items():
-                for f in values:  # X5: each value is a row, also a repeat
-                    fact = _fact(f, f"CIK {cik}: {taxonomy} {tag} {unit}")
-                    rows.append({"taxonomy": taxonomy, "tag": tag, "label": about.get("label"), "unit": unit, **fact})
+    try:
+        for taxonomy, tags in data["facts"].items():
+            for tag, about in tags.items():
+                label = _text(about.get("label"), "label", f"CIK {cik}: {taxonomy} {tag}")
+                for unit, values in about["units"].items():
+                    for f in values:  # X5: each value is a row, also a repeat
+                        fact = _fact(f, f"CIK {cik}: {taxonomy} {tag} {unit}")
+                        rows.append({"taxonomy": taxonomy, "tag": tag, "label": label, "unit": unit, **fact})
+    except (KeyError, AttributeError, TypeError) as e:  # another shape: no "facts" or "units", a list for a dict
+        raise ValueError(f"X3 CIK {cik}: the file has no facts ({e!r})") from None
+    if not rows:
+        raise ValueError(f"X3 CIK {cik}: the file has no facts")
     return rows
 
 

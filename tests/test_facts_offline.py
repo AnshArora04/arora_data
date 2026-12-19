@@ -121,11 +121,34 @@ def test_x3_the_cik_of_the_file_is_the_cik_of_the_ticker(db, sec):
 
 
 def test_x4_the_accession_format_and_a_form(db, sec):
-    for field, bad in (("accn", "0001193125-21-16069"), ("accn", "000119312521160693"), ("form", ""),
+    for field, bad in (("accn", "0001193125-21-16069"), ("accn", "0001193125-21-1606930"),
+                       ("accn", "000119312521160693"), ("form", ""),
                        ("form", None)):
         def edit(d, field=field, bad=bad):
             _first(d)[field] = bad
         assert _refused(sec, edit).startswith("X4 CIK 0001563190: dei EntityCommonStockSharesOutstanding")
+
+
+@pytest.mark.parametrize(("field", "bad"), [("fy", 2021.5), ("fy", 2021.0), ("fy", True),
+                                          ("fy", "2021"), ("fp", 1), ("frame", 5), ("label", ["x"])])
+def test_x7_fiscal_year_period_frame_and_label_types_refuse_and_are_not_cached(db, sec, field, bad):
+    def edit(d):
+        if field == "label":
+            d["facts"]["dei"]["EntityCommonStockSharesOutstanding"]["label"] = bad
+        else:
+            _first(d)[field] = bad
+    assert _refused(sec, edit).startswith("X7 CIK 0001563190: dei EntityCommonStockSharesOutstanding")
+    sec.answers[URL] = [(200, {}, json.dumps(DATA).encode())]
+    assert len(company_facts()) == 7547
+    assert len(sec.calls) == 2  # the refused file was not cached
+
+
+@pytest.mark.parametrize("body", [[], {"cik": 1563190}, {"cik": 1563190, "facts": []}, {"cik": 1563190, "facts": {}},
+                                  {"cik": 1563190, "facts": {"dei": {"EntityPublicFloat": {"label": "x"}}}}])
+def test_x3_a_file_with_no_facts_refuses(db, sec, body):
+    sec.answers[URL] = [(200, {}, json.dumps(body).encode())]
+    with pytest.raises(ValueError, match="X3 CIK 0001563190: the file has no facts"):
+        company_facts()
 
 
 def test_x5_every_value_stays_also_2_in_one_accession(db, sec):
