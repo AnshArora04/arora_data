@@ -4,7 +4,7 @@ This folder holds the notebooks of functions that are not finished. The function
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici),
 `panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
-`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades, the
+`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades and company_facts, the
 functions that read the content of SEC filings at call time).
 
 ## The graduation rule
@@ -612,6 +612,27 @@ one deviation (the owners in CIK order, not in the filing order) is closed in 21
 **4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 13:10 ET) and the rerun after the
 owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
 the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169).
+
+**5. Human check:**
+
+## company_facts(): sec_content/function_company_facts.ipynb
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P3, rules X1-X6). No table: the function
+reads the SEC companyfacts JSON of one company at call time (operator decision of 2026-12-18), one call for each
+company, and keeps it in the disk cache until `filings.filings` has a newer filing with XBRL for that CIK. SEC data is
+public, thus the notebook shows real values.
+
+**1. Desired coverage:** [ ] the P3 pilot: the 6 CIKs of the Coverage sample (JPM, AAPL, CLH, ERIE, ASML, COMP; 6 SEC
+calls, a go of the operator). Gate: the fact counts equal `reports/coverage_2026-12-18/_src/samples.txt` (for example
+COMP 7,547), or each difference is explained (SEC adds facts with each new filing).
+
+**2. Backend clean:** [x] nothing to load. The main repo stores no XBRL facts.
+
+**3. Coverage proof:** [ ] the function output for the sample against the SEC files (values, units, periods,
+accessions and row counts).
+
+**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
+code and the offline tests are in P3 (no SEC call). Test fixture: the real COMP companyfacts file of 2026-12-18.
 
 **5. Human check:**
 

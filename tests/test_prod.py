@@ -8,7 +8,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, facts, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data._form345 import raw_xml_url
 from arora_data.dates import EASTERN, today_et
 
@@ -1428,3 +1428,15 @@ def test_insider_index_of_stored_form_4s_gives_raw_xml_urls_of_the_same_accessio
         raw = raw_xml_url(url)
         assert raw is not None, url  # I2: each 2026 Form 4 has an XML document
         assert raw.split("/")[-2] == acc.replace("-", ""), url  # I3
+
+
+# company_facts: the cache version is the newest filing with XBRL of the CIK (an index read). No SEC call here.
+def test_company_facts_version_is_the_newest_xbrl_filing_of_the_cik_from_the_ticker_index():
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {facts._NEWEST_XBRL_SQL}", "AAPL", "0000320193"))
+    assert "idx_filings_ticker" in plan and "idx_filings_filed" not in plan and "Seq Scan on filings " not in plan, plan
+    newest = sync._sync(facts._newest_xbrl)("AAPL", "0000320193")
+    assert newest is not None and re.fullmatch(r"0\d{9}-\d{2}-\d{6}", newest)
+    row = query("SELECT form_type, is_xbrl, filed_date FROM filings.filings WHERE ticker = $1 AND accession_number = $2",
+                "AAPL", newest)[0]
+    assert row["is_xbrl"] and row["filed_date"] >= date(2026, 11, 1)  # AAPL files a 10-K, 10-Q or 8-K each quarter
+    assert sync._sync(facts._newest_xbrl)("AAPL", "0000000001") is None
