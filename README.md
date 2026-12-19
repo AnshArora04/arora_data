@@ -299,6 +299,25 @@ cp .env.example .env   # then set ARORA_READONLY_DSN
 pytest
 ```
 
+### SEC filing content at call time
+
+Some functions get the content of a filing from SEC EDGAR when you call them; the database holds only the list of
+filings. SEC asks each automated client for a name and an email in its User-Agent, so set it before the first call:
+
+```bash
+export ARORA_SEC_USER_AGENT="Jane Doe jane@example.com"
+```
+
+With no value (or no email), the function raises and sends no call. The package sends at most 10 calls per second,
+with at most 4 open at one time, tries again when SEC is busy (HTTP 429 or 503), and stops all calls in the process
+after an HTTP 403 (wait 10 minutes, then restart Python). Run one notebook or script at a time: 2 processes on one
+host can pass the SEC limit together.
+
+Each file is kept in a disk cache: `ARORA_SEC_CACHE`, else `$XDG_CACHE_HOME/arora_data/sec`, else
+`~/.cache/arora_data/sec`. A filing never changes, so its file is fetched once. The SEC filing list of a company is
+fetched again each day. `sec_cache_info()` gives the folder, the number of files and their size;
+`clear_sec_cache()` removes the folder. The cache has no size limit.
+
 ## Contributing: quality gate
 
 Each push to `main` must pass the AroraFund quality gate first. The gate needs a QA-PASS on the exact commit sha,
