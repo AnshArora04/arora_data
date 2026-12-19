@@ -179,7 +179,7 @@ def test_t4_at_most_4_calls_are_open_at_one_time(sec, monkeypatch):
     assert most[0] == 4
 
 
-# ---- T5 429 and 503, T9 timeout ----
+# ---- T5 429, 500, 502, 503 and 504, T9 timeout ----
 
 def test_t5_429_and_503_are_tried_again_with_retry_after_else_the_backoff(sec):
     sec.answers[DOC] = [(429, {"retry-after": "7"}, b""), (503, {}, b""), (200, {}, b"ok")]
@@ -194,6 +194,18 @@ def test_t5_after_4_tries_raises(sec):
         get(DOC)
     assert len(sec.calls) == 4
     assert [w for w in sec.waits if w >= 1] == [1, 2, 4]
+
+
+@pytest.mark.parametrize("status", [500, 502, 504])
+def test_t5_a_server_error_is_tried_again_then_raises(sec, status):
+    """The 2026-12-19 pilot: one HTTP 502 among 2,642 calls stopped the call."""
+    sec.answers[DOC] = [(status, {}, b""), (200, {}, b"ok")]
+    assert get(DOC) == b"ok"
+    sec.answers[FACTS] = [(status, {}, b"")] * 4
+    with pytest.raises(_sec.SecUnavailable, match="T5"):
+        get(FACTS)
+    assert len(sec.calls) == 6
+    assert [w for w in sec.waits if w >= 1] == [1, 1, 2, 4]
 
 
 def test_t9_a_timeout_is_tried_again(sec):
@@ -258,8 +270,8 @@ def test_t7_a_404_raises_not_found(sec):
 
 
 def test_another_status_raises_with_the_status(sec):
-    sec.answers[DOC] = [(500, {}, b"")]
-    with pytest.raises(_sec.SecError, match="HTTP 500"):
+    sec.answers[DOC] = [(501, {}, b"")]
+    with pytest.raises(_sec.SecError, match="HTTP 501"):
         get(DOC)
     assert len(sec.calls) == 1
 

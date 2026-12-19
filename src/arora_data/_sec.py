@@ -40,7 +40,8 @@ _OPEN = threading.BoundedSemaphore(4)   # open calls at one time: one call takes
 _TIMEOUT = 30               # seconds for each call
 _BACKOFF = (1, 2, 4)        # seconds before try 2, 3 and 4 when SEC gives no Retry-After
 _TRIES = 4
-_RETRY = frozenset({HTTPStatus.TOO_MANY_REQUESTS, HTTPStatus.SERVICE_UNAVAILABLE})
+_RETRY = frozenset({HTTPStatus.TOO_MANY_REQUESTS, HTTPStatus.INTERNAL_SERVER_ERROR, HTTPStatus.BAD_GATEWAY,
+                    HTTPStatus.SERVICE_UNAVAILABLE, HTTPStatus.GATEWAY_TIMEOUT})  # T5: SEC is busy
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 # The 3 roots of the on-call functions. No query, no "..": the path is also the cache key.
 _URL = re.compile(r"https://(www\.sec\.gov/Archives/edgar/data|data\.sec\.gov/api/xbrl|data\.sec\.gov/submissions)"
@@ -67,7 +68,8 @@ class SecNotFound(SecError):
 
 
 class SecUnavailable(SecError):
-    """T5: SEC was busy (HTTP 429 or 503) on each of the 4 tries. T9: no answer (a timeout or a network error)."""
+    """T5: SEC was busy (HTTP 429, 500, 502, 503 or 504) on each of the 4 tries.
+    T9: no answer (a timeout or a network error)."""
 
 
 class SecCacheInfo(_Row):
