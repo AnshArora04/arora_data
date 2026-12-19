@@ -622,17 +622,22 @@ reads the SEC companyfacts JSON of one company at call time (operator decision o
 company, and keeps it in the disk cache until `filings.filings` has a newer filing with XBRL for that CIK. SEC data is
 public, thus the notebook shows real values.
 
-**1. Desired coverage:** [ ] the P3 pilot: the 6 CIKs of the Coverage sample (JPM, AAPL, CLH, ERIE, ASML, COMP; 6 SEC
-calls, a go of the operator). Gate: the fact counts equal `reports/coverage_2026-12-18/_src/samples.txt` (for example
-COMP 7,547), or each difference is explained (SEC adds facts with each new filing).
+**1. Desired coverage:** [x] the P3 pilot (2026-12-19 16:39 ET, 1edca9d): the 6 CIKs of the Coverage sample (JPM,
+AAPL, CLH, ERIE, ASML, COMP). `reports/functions_onDemand_2026-12-18/pilot_p3/RESULT.md`: 6 SEC calls, all HTTP 200,
+0 refusals. 5 fact counts equal `reports/coverage_2026-12-18/_src/samples.txt` (for example COMP 7,547). JPM has
+55,879 against 55,850: 29 new 424B2 facts of 2026-12-18, filed after the Coverage fetch, and 1 frame that moved to a
+newer fact. 0 facts lost.
 
 **2. Backend clean:** [x] nothing to load. The main repo stores no XBRL facts.
 
-**3. Coverage proof:** [ ] the function output for the sample against the SEC files (values, units, periods,
-accessions and row counts).
+**3. Coverage proof:** [x] `reports/coverage_2026-12-19/company_facts_proof.md` (2026-12-19): PASS. 143,990 rows of
+the 6 companies against an own parse of the cached SEC files: 0 differences in 14 fields. The values, row counts,
+cache key and rerun pass. The one deviation (the docstring text on frame: SEC gives each frame to one fact only) is
+closed in this change.
 
-**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
-code and the offline tests are in P3 (no SEC call). Test fixture: the real COMP companyfacts file of 2026-12-18.
+**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 16:39 ET, outputs in 21226d1) from the
+cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
+are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18.
 
 **5. Human check:**
 

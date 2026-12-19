@@ -20,7 +20,9 @@ The function gives the rows as SEC sends them, with these rules:
   2 times (rule X5).
 - value is Decimal, exact as in the file (rule X1). start is None for an instant (a balance, a share count).
 - fiscal_year and fiscal_period are SEC's fy and fp: the fiscal year and period of the filing, not of the value.
-  frame is SEC's calendar frame (for example CY2020Q2 or CY2021Q1I), None when the value fits no calendar period.
+  frame is SEC's calendar frame (for example CY2020Q2 or CY2021Q1I). SEC gives each frame to one fact only (the
+  latest filed fact for that period); the other facts of the period have frame None. A frame can move to a newer
+  fact when the company files again.
 - A file that a rule refuses raises ValueError with the rule id and the CIK (X1-X4, X7), and it is not cached.
 """
 from __future__ import annotations
