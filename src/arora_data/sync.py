@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
-from arora_data import _db, _sec, bea as _bea, bls as _bls, catalog, commodities as _commodities, country_risk_premium as _country_risk_premium, crypto as _crypto, damodaran_editions as _damodaran_editions, eia as _eia, equity_risk_premium as _equity_risk_premium, forex as _forex, fred as _fred, index as _index, nyfed as _nyfed, ofr as _ofr, series, sovereign_rating as _sovereign_rating, sovereign_spread as _sovereign_spread, treasury as _treasury, treasury_curve as _treasury_curve, treasury_fiscal as _treasury_fiscal, usda as _usda, dbnomics as _dbnomics, census as _census, ici as _ici, cftc_cot as _cftc_cot, filings as _filings, events as _events, holdings as _holdings, ownership as _ownership, industry as _industry, insider as _insider, facts as _facts
+from arora_data import _db, _sec, bea as _bea, bls as _bls, catalog, commodities as _commodities, country_risk_premium as _country_risk_premium, crypto as _crypto, damodaran_editions as _damodaran_editions, eia as _eia, equity_risk_premium as _equity_risk_premium, forex as _forex, fred as _fred, index as _index, nyfed as _nyfed, ofr as _ofr, series, sovereign_rating as _sovereign_rating, sovereign_spread as _sovereign_spread, treasury as _treasury, treasury_curve as _treasury_curve, treasury_fiscal as _treasury_fiscal, usda as _usda, dbnomics as _dbnomics, census as _census, ici as _ici, cftc_cot as _cftc_cot, filings as _filings, events as _events, holdings as _holdings, ownership as _ownership, industry as _industry, insider as _insider, facts as _facts, current as _current
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -83,6 +83,7 @@ industry = _sync(_industry.industry)
 industries = _sync(_industry.industries)
 insider_trades = _sync(_insider.insider_trades)
 company_facts = _sync(_facts.company_facts)
+current_reports = _sync(_current.current_reports)
 # Not async: they only read or remove the local SEC cache folder.
 clear_sec_cache = _sec.clear_sec_cache
 sec_cache_info = _sec.sec_cache_info

@@ -1,0 +1,279 @@
+"""current_reports(): the index (filings.filings, forms 8-K and 8-K/A), one row for each item and each EX-99 exhibit,
+and the rules E1-E5 of reports/functions_onDemand_2026-12-18/PLAN.md, section 3. The database and the SEC transport
+are faked (conftest.py): no test sends a call to SEC or reads prod.
+
+REAL SEC files (tests/fixtures/sec/8k): the main document and the EX-99.1 of the AAPL 8-K 0000320193-26-000024
+(Coverage, 2026-12-18 04:31 ET, byte-identical), and the filing header of the BRC 8-K 0001213900-26-125525
+(FIL-ADD P0, 2026-12-06). HAND-MADE, not an SEC file: the AAPL filing header (HEADER below). It has the shape of the
+BRC header and the document names of the AAPL filing index (Coverage 8k_index.json)."""
+import asyncio
+import datetime as dt
+import re
+import time
+import warnings
+from pathlib import Path
+
+import pytest
+
+from arora_data import _sec, current, filings, industry, sync
+from arora_data.frames import to_df
+
+FX = Path(__file__).parent / "fixtures" / "sec" / "8k"
+ACC = "0000320193-26-000024"
+FOLDER = "https://www.sec.gov/Archives/edgar/data/320193/000032019326000024"
+MAIN, EX99, HDR = (f"{FOLDER}/aapl-20261102.htm", f"{FOLDER}/a8-kex991q4202609262026.htm",
+                   f"{FOLDER}/{ACC}-index-headers.html")
+STORED = "https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/aapl-20261102.htm"
+START, END = dt.date(2026, 11, 1), dt.date(2026, 11, 30)
+
+
+def _doc(kind: str, seq: int, name: str, about: str) -> str:
+    return (f"&lt;DOCUMENT&gt;\n&lt;TYPE&gt;{kind}\n&lt;SEQUENCE&gt;{seq}\n&lt;FILENAME&gt;{name}\n"
+            f"&lt;DESCRIPTION&gt;{about}\n&lt;TEXT&gt;\n<a href=\"{name}\">Document {seq} - file: {name}</a><br>\n"
+            "&lt;/DOCUMENT&gt;\n")
+
+
+HEADER = ("<HTML><HEAD><TITLE>SEC EDGAR Submission 0000320193-26-000024</TITLE>\n</HEAD><BODY>\n<PRE>"
+          f"&lt;SEC-DOCUMENT&gt;{ACC}-index.html : 20261102\n"
+          + _doc("8-K", 1, "aapl-20261102.htm", "8-K")
+          + _doc("EX-99.1", 2, "a8-kex991q4202609262026.htm", "EX-99.1")
+          + _doc("GRAPHIC", 3, "aapl-20261102_g1.jpg", "GRAPHIC")
+          + _doc("EX-101.SCH", 4, "aapl-20261102.xsd", "XBRL TAXONOMY EXTENSION SCHEMA DOCUMENT")
+          + "&lt;/SEC-DOCUMENT&gt;</PRE></BODY></HTML>\n").encode()
+TEXT = (FX / "aapl-20261102.htm").read_bytes()
+
+
+def _row(**change: object) -> dict:
+    return {"ticker": "AAPL", "cik": "0000320193", "form": "8-K", "filed_date": dt.date(2026, 11, 2),
+            "period_of_report": dt.date(2026, 11, 2), "accession_number": ACC, "url": STORED,
+            "items": ["2.02", "9.01"], "acceptance_datetime": None, "is_xbrl": True, "size_bytes": 420455, **change}
+
+
+@pytest.fixture
+def db(monkeypatch, sec):
+    """AAPL: one stored 8-K, the Q4 results of 2026-11-02."""
+    reads: list[tuple] = []
+    stored = [_row()]
+
+    async def company(ticker):
+        reads.append(("industry", ticker))
+        if ticker.strip().upper() != "AAPL":
+            raise ValueError(f"no company in filings.sec_companies or filings.filings has the ticker {ticker!r}")
+        return industry.CompanyIndustry(ticker="AAPL", cik="0000320193", name="Apple Inc.", sic_code="3571",
+                                        industry_title=None, office=None, note=None)
+
+    async def rows(ticker, start, end, forms):
+        reads.append(("filings", ticker, start, end, forms))
+        return [dict(r) for r in stored if r["ticker"] == ticker and start <= r["filed_date"] <= end
+                and r["form"] in forms]
+
+    monkeypatch.setattr(industry, "industry", company)
+    monkeypatch.setattr(filings, "_filings", rows)
+    sec.answers[MAIN] = [(200, {}, TEXT)]
+    sec.answers[HDR] = [(200, {}, HEADER)]
+    sec.answers[EX99] = [(200, {}, (FX / "a8-kex991q4202609262026.htm").read_bytes())]
+    monkeypatch.setattr(current, "today_et", lambda: dt.date(2026, 12, 18))
+    return reads, stored
+
+
+def reports(ticker="AAPL", start=START, end=END, **kw):
+    return asyncio.run(current.current_reports(ticker, start, end, **kw))
+
+
+def test_an_8k_gives_one_row_for_each_item_then_each_ex_99(db, sec):
+    rows = reports()
+    assert [c[0] for c in sec.calls] == [MAIN, HDR, EX99]  # no zero-padded CIK: that is a 301 at SEC (T3)
+    assert [(r.part, r.code, r.title) for r in rows] == [
+        ("item", "2.02", "Results of Operations and Financial Condition."),
+        ("item", "9.01", "Financial Statements and Exhibits."),
+        ("exhibit", "EX-99.1", "EX-99.1")]
+    assert {(r.ticker, r.accession_number, r.form, r.filed_date) for r in rows} == {
+        ("AAPL", ACC, "8-K", dt.date(2026, 11, 2))}
+    assert rows[0].text.startswith("On November 2, 2026, Apple Inc. (“Apple”) issued a press release")
+    assert rows[0].text.endswith("except as shall be expressly set forth by specific reference in such a filing.")
+    assert rows[1].text.startswith("(d)Exhibits.\nExhibit\nNumber\nExhibit Description\n99.1\n")
+    assert rows[1].text.endswith("Inline XBRL for the cover page of this Current Report on Form 8-K.")  # no signature
+    assert rows[2].text.startswith("Exhibit 99.1\nApple reports fourth quarter results\n")
+    assert [r.chars for r in rows] == [len(r.text) for r in rows] == [590, 179, 11_005]
+    assert db[0] == [("industry", "AAPL"), ("filings", "AAPL", START, END, ["8-K", "8-K/A"])]
+
+
+def test_a_second_call_sends_no_sec_call(db, sec):
+    assert reports() == reports()
+    assert len(sec.calls) == 3
+
+
+def test_exhibits_false_gives_the_items_with_one_call(db, sec):
+    assert [r.code for r in reports(exhibits=False)] == ["2.02", "9.01"]
+    assert [c[0] for c in sec.calls] == [MAIN]
+
+
+def test_the_items_filter_reads_filings_filings_only(db, sec):
+    assert len(reports(items=[" 2.02"])) == 3
+    assert reports(items=["5.02", "7.01"]) == []
+    assert [c[0] for c in sec.calls] == [MAIN, HDR, EX99]  # the second call sent none
+
+
+@pytest.mark.parametrize("bad", ["2.02", [], ["2.2"], ["Item 2.02"], [2.02]])
+def test_a_bad_items_value_raises(db, bad):
+    with pytest.raises(ValueError, match="items"):
+        reports(items=bad)
+
+
+def test_an_unknown_ticker_and_bad_dates_raise(db):
+    with pytest.raises(ValueError, match="ZZZZ9"):
+        reports("ZZZZ9")
+    with pytest.raises(ValueError):
+        reports(start=END, end=START)
+
+
+def test_the_end_defaults_to_today(db):
+    asyncio.run(current.current_reports("AAPL", START, exhibits=False))
+    assert db[0][-1] == ("filings", "AAPL", START, dt.date(2026, 12, 18), ["8-K", "8-K/A"])
+
+
+def test_e1_html_to_text():
+    page = (b"<html><head><style>p {color: red}</style><script>var x = 1;</script></head><body>"
+            b"<ix:header><ix:hidden>0000320193</ix:hidden></ix:header>"
+            b"<p>One&#160;&#160;  two<br>three</p><table><tr><td>a</td><td>b</td></tr></table>"
+            b"<ul><li>c</li><li>d</li></ul></body></html>")
+    assert current._text(page, "x.htm", ACC) == "One two\nthree\na\nb\nc\nd"
+
+
+def test_e1_the_real_documents_have_no_hidden_xbrl_and_keep_their_text():
+    main = current._text(TEXT, "aapl-20261102.htm", ACC)
+    assert len(main) == 3_482 and "0000320193" not in main  # the ix:header block holds the CIK 9 times
+    assert main.count("\n") == 85
+
+
+def test_e1_a_text_document_is_not_html_and_windows_text_is_read():
+    assert current._text(b"Item 1.01 <b>x</b>\r\n\r\n  a  \x92b", "x.txt", ACC) == "Item 1.01 <b>x</b>\na ’b"
+
+
+def test_e1_a_document_that_is_not_text_raises_and_is_not_cached(db, sec):
+    sec.answers[MAIN] = [(200, {}, b"\x81")]
+    with pytest.raises(ValueError, match=f"E1 {ACC}: aapl-20261102.htm is not UTF-8 or Windows text"):
+        reports()
+    assert _sec.sec_cache_info().files == 0
+
+
+def test_e1_an_exhibit_that_is_not_html_or_text_raises_before_its_call(db, sec):
+    sec.answers[HDR] = [(200, {}, HEADER.replace(b"a8-kex991q4202609262026.htm", b"press.pdf"))]
+    with pytest.raises(ValueError, match=f"E1 {ACC}: press.pdf is not HTML or text"):
+        reports()
+    assert [c[0] for c in sec.calls] == [MAIN, HDR]
+
+
+@pytest.mark.parametrize("items,headings", [(["2.02", "9.01", "7.01"], ["2.02", "9.01"]),
+                                            (["2.02"], ["2.02", "9.01"]),
+                                            (None, ["2.02", "9.01"]),
+                                            (["2.02", "9.01"], ["2.02", "9.01", "2.02"])])
+def test_e2_headings_that_are_not_the_items_give_one_row_with_the_full_text_and_a_warning(db, sec, items, headings):
+    db[1][0] = _row(items=items)
+    if headings.count("2.02") == 2:  # a repeated heading: the same codes, but the split is not sure
+        sec.answers[MAIN] = [(200, {}, TEXT.replace(b"</body>", b"<p>Item 2.02 again</p></body>"))]
+    warning = f"E2 {ACC}: the item headings {headings} are not the items {items}"
+    with pytest.warns(UserWarning, match=re.escape(warning)):
+        rows = reports(exhibits=False)
+    assert [(r.code, r.title) for r in rows] == [(None, None)]
+    assert "Kevan Parekh\nSenior Vice President,\nChief Financial Officer" in rows[0].text  # the signature too
+    assert rows[0].text.startswith("UNITED STATES\nSECURITIES AND EXCHANGE COMMISSION\n")  # also the cover page
+
+
+def test_e2_no_heading_and_no_item_gives_one_row_with_no_warning(db, sec):
+    db[1][0] = _row(items=None)
+    sec.answers[MAIN] = [(200, {}, b"<p>No items here.</p>")]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert [(r.code, r.text) for r in reports(exhibits=False)] == [(None, "No items here.")]
+
+
+def test_e3_the_exhibit_type_comes_from_the_header_of_a_real_filing():
+    real = (FX / "0001213900-26-125525-index-headers.html").read_bytes()
+    assert current._exhibits(real, "0001213900-26-125525") == [
+        ("EX-99.1", "ea031382401ex99-1.htm", "SANGOMA SEDAR+ FILING SUBMITTED DECEMBER 1, 2026, CONTAINING UNAUDITED "
+         "PRO FORMA CONDENSED COMBINED FINANCIAL INFORMATION FOR THE NINE MONTHS ENDED SEPTEMBER 30, 2026 AND FOR THE "
+         "YEAR ENDED DECEMBER 31, 2025, AND RELATED NOTES"),
+        ("EX-99.2", "ea031382401ex99-2.htm", "PRESS RELEASE, DATED DECEMBER 1, 2026, ISSUED BY BRC")]
+
+
+def test_e3_an_exhibit_named_like_another_type_keeps_its_header_type(db, sec):
+    sec.answers[HDR] = [(200, {}, HEADER.replace(b"a8-kex991q4202609262026.htm", b"press.htm")
+                         .replace(b"aapl-20261102.xsd", b"ex99-2.xsd"))]
+    sec.answers[f"{FOLDER}/press.htm"] = [(200, {}, b"<p>Press release</p>")]
+    assert [(r.code, r.text) for r in reports() if r.part == "exhibit"] == [("EX-99.1", "Press release")]
+
+
+def test_e3_no_header_at_sec_raises_with_the_accession(db, sec):
+    sec.answers[HDR] = [(404, {}, b"")]
+    with pytest.raises(ValueError, match=f"E3 {ACC}: SEC has no filing header .* exhibits=False"):
+        reports()
+
+
+def test_e3_a_header_with_no_document_raises_and_is_not_cached(db, sec):
+    sec.answers[HDR] = [(200, {}, b"<HTML><BODY>Access denied</BODY></HTML>")]
+    with pytest.raises(ValueError, match=f"E3 {ACC}: the filing header lists no document"):
+        reports()
+    assert not _sec._cache_path(HDR, None).exists()
+
+
+def test_e4_old_codes_stay_as_filed(db, sec):
+    db[1][0] = _row(items=["12", "7"], filed_date=dt.date(2004, 7, 1), url=STORED)
+    sec.answers[MAIN] = [(200, {}, TEXT.replace(b"Item 2.02", b"Item 12.").replace(b"Item 9.01", b"Item 7."))]
+    rows = asyncio.run(current.current_reports("AAPL", dt.date(2004, 1, 1), END, exhibits=False))
+    assert [(r.code, r.title) for r in rows] == [("12", "Results of Operations and Financial Condition."),
+                                                 ("7", "Financial Statements and Exhibits.")]
+
+
+def test_e5_a_row_that_links_to_the_folder_reads_the_full_submission_text(db, sec):
+    db[1][0] = _row(url="https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/")
+    sec.answers[f"{FOLDER}/{ACC}.txt"] = [(200, {}, b"<SEC-DOCUMENT>\nITEM 2.02. RESULTS\n<b>a</b>\nItem 9.01 x\nb\n"
+                                                    b"SIGNATURES\nc\n")]
+    assert [(r.code, r.title, r.text) for r in reports(exhibits=False)] == [("2.02", "RESULTS", "<b>a</b>"),
+                                                                           ("9.01", "x", "b")]
+
+
+@pytest.mark.parametrize("url", [
+    STORED.replace("000032019326000024", "000032019326000025"),                      # another accession
+    STORED.replace("0000320193/", "0001104659/"),                                     # another CIK
+    "https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/0000320193-26-000024-index.htm".replace(
+        "-index.htm", "-index.json"),                                                 # not a document
+    "https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/a.htm?x=1"])
+def test_e5_a_url_that_is_not_a_document_of_the_accession_raises_before_any_call(db, sec, url):
+    db[1][0] = _row(url=url)
+    with pytest.raises(ValueError, match=f"E5 {ACC}"):
+        reports()
+    assert sec.calls == []
+
+
+def test_a_refusal_starts_no_more_sec_calls(db, sec, monkeypatch):
+    """12 filings: the first is refused after 0.1 s, while 3 others are open. No call starts after the refusal."""
+    others = [f"0000320193-26-0001{n:02d}" for n in range(60, 71)]
+    db[1][:] = [_row(), *(_row(accession_number=a, filed_date=dt.date(2026, 11, 3),
+                               url=STORED.replace("000032019326000024", a.replace("-", ""))) for a in others)]
+    starts: list[float] = []
+
+    def fetch(url, user_agent):
+        starts.append(time.monotonic())
+        time.sleep(0.1 if url == MAIN else 0.3)
+        return 200, {}, b"\x81" if url == MAIN else TEXT
+
+    monkeypatch.setattr("arora_data._sec._fetch", fetch)
+
+    async def run():
+        with pytest.raises(ValueError, match="E1"):
+            await current.current_reports("AAPL", START, END, exhibits=False)
+        refused = time.monotonic()
+        await asyncio.sleep(0.5)  # the open calls end; a call that waits would start now
+        return refused
+
+    refused = asyncio.run(run())
+    assert len(starts) == 4  # the refused filing and the 3 open calls
+    assert [t for t in starts if t > refused] == []
+
+
+def test_to_df_and_the_blocking_copy(db):
+    df = to_df(reports(), current.ReportPart)
+    assert df.columns == ["ticker", "accession_number", "form", "filed_date", "part", "code", "title", "text", "chars"]
+    assert df["code"].to_list() == ["2.02", "9.01", "EX-99.1"]
+    assert sync.current_reports("AAPL", START, END, exhibits=False)[0].code == "2.02"

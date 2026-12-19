@@ -1,0 +1,208 @@
+"""The current reports of each company: the text of each item of its SEC Forms 8-K and 8-K/A, and of each EX-99
+exhibit (the press release). Source: SEC EDGAR, at call time (the main repo stores only the item codes).
+
+The information on the SEC web site is public information: a user can copy and distribute it without the permission of
+the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
+
+How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.3 and 3):
+- The filing list comes from filings.filings (as filings() gives it), with its item codes. Thus the items filter
+  sends no SEC call.
+- For each filing: one call for the main document (its link is in filings.filings; for a row that links to the
+  filing folder, about 1994-1996, the full submission text {accession}.txt). With exhibits=True, also one
+  call for the filing header (the index-headers page, for the type of each document) and one for each EX-99 exhibit.
+  Each file stays in the disk cache (_sec.py): an SEC filing never changes, thus a second call sends no SEC call.
+
+The functions give the rows as SEC sends them, with these rules:
+- One row for each item of the main document (part "item", code "2.02", the heading as title), then one row for
+  each EX-99 exhibit (part "exhibit", code "EX-99.1", the SEC description as title), in the order of the filing.
+  The cover page before the first item and the signature block after the last item are in no row.
+- text is the text of the HTML (rule E1): no title, script, style, hidden inline XBRL block (ix:header) or SEC
+  wrapper lines (<DOCUMENT>, <TYPE> ... <TEXT>), one line for each
+  block (paragraph, table cell), and one space for each run of spaces. A .txt document is read as text.
+- The items come from the "Item n.nn" headings. When the headings do not give the item codes of filings.filings
+  (rule E2), the filing gives one row with code None and the full text, and a warning with the accession: no text is
+  lost.
+- The type of an exhibit comes from the filing header, not from its file name (rule E3).
+- Codes before 2004-08-23 are the old codes "1" to "13", as filed. The function does not change them (rule E4).
+- A filing that a rule refuses raises ValueError with the rule id and the accession, for the whole call.
+"""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import html
+import re
+import warnings
+from functools import partial
+from html.parser import HTMLParser
+
+from arora_data import _readers, _sec, filings, industry
+from arora_data.catalog import _Row
+from arora_data.dates import today_et
+
+_FORMS = ["8-K", "8-K/A"]
+_CODE = re.compile(r"\d{1,2}(?:\.\d{2})?", re.ASCII)  # "2.02", and an old code "5" (E4)
+_HEADING = re.compile(r"^item\s+(\d{1,2}(?:\.\d{2})?)\b[\s.:-]*(.*)$", re.IGNORECASE | re.MULTILINE)
+_SIGNATURE = re.compile(r"^signatures?\b", re.IGNORECASE | re.MULTILINE)
+# E5: a document in the folder of its accession, or the folder (1994-1996 rows: then the full submission text).
+_DOCUMENT = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/(\d{1,10})/(\d{18})/([\w.-]+\.(?:html?|txt))?",
+                       re.ASCII | re.IGNORECASE)
+_ENTRY = re.compile(r"^<DOCUMENT>\n<TYPE>([^\n]*)\n<SEQUENCE>\d+\n<FILENAME>([^\n]*)\n(?:<DESCRIPTION>([^\n]*)\n)?",
+                    re.MULTILINE)
+_SKIP = frozenset({"title", "script", "style", "ix:header"})
+# The SGML lines before the text of a document that is not the first one: <DOCUMENT>, <TYPE>EX-99.1 ... <TEXT>.
+_WRAPPER = re.compile(r"\A\s*<DOCUMENT>.*?<TEXT>", re.DOTALL)
+_BLOCK = frozenset({"br", "p", "div", "table", "tr", "td", "th", "li", "h1", "h2", "h3", "h4", "h5", "h6", "hr"})
+
+
+class ReportPart(_Row):
+    """One item or one EX-99 exhibit of an SEC Form 8-K or 8-K/A."""
+
+    ticker: str
+    accession_number: str
+    form: str
+    filed_date: dt.date
+    part: str
+    code: str | None
+    title: str | None
+    text: str
+    chars: int
+
+
+class _Text(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.skip = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in _SKIP:
+            self.skip += 1
+        elif tag in _BLOCK:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _SKIP:
+            self.skip = max(self.skip - 1, 0)
+        elif tag in _BLOCK:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self.skip:
+            self.parts.append(data)
+
+
+def _text(body: bytes, name: str, where: str) -> str:
+    """E1: the text of one document (.txt as text, else HTML)."""
+    try:
+        text = body.decode()
+    except UnicodeDecodeError:
+        try:
+            text = body.decode("cp1252")  # older filings: Windows text
+        except UnicodeDecodeError as e:
+            raise ValueError(f"E1 {where}: {name} is not UTF-8 or Windows text: {e}") from None
+    text = _WRAPPER.sub("", text, count=1)
+    if not name.lower().endswith(".txt"):
+        parser = _Text()
+        parser.feed(text)
+        parser.close()
+        text = "".join(parser.parts)
+    lines = (" ".join(line.split()) for line in text.splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def _exhibits(body: bytes, where: str) -> list[tuple[str, str, str | None]]:
+    """E3: (type, file name, description) of each EX-99 document of the filing header."""
+    entries = _ENTRY.findall(html.unescape(body.decode("latin-1")))
+    if not entries:
+        raise ValueError(f"E3 {where}: the filing header lists no document")
+    kept = [(kind, name, about or None) for kind, name, about in entries if kind.startswith("EX-99")]
+    for _, name, _ in kept:
+        if not name.lower().endswith((".htm", ".html", ".txt")):  # E1: no call for a PDF or an image
+            raise ValueError(f"E1 {where}: {name} is not HTML or text")
+    return kept
+
+
+def _items(text: str, codes: list[str] | None, where: str) -> list[tuple[str | None, str | None, str]]:
+    """E2: (code, title, text) of each item, or one (None, None, the full text) when the headings are not the codes."""
+    found = list(_HEADING.finditer(text))
+    got = [m[1] for m in found]
+    same = len(got) == len(set(got)) and set(got) == set(codes or [])
+    if not same:
+        warnings.warn(f"E2 {where}: the item headings {got} are not the items {codes} of filings.filings; "
+                      "one row with the full text", stacklevel=2)
+    if not same or not found:
+        return [(None, None, text)]
+    ends = [m.start() for m in found[1:]]
+    last = _SIGNATURE.search(text, found[-1].end())
+    ends.append(last.start() if last else len(text))
+    return [(m[1], m[2] or None, text[m.end():end].strip()) for m, end in zip(found, ends, strict=True)]
+
+
+async def _filing(ticker: str, row: dict, exhibits: bool) -> list[ReportPart]:
+    acc = row["accession_number"]
+    url = _DOCUMENT.fullmatch(row["url"])
+    if url is None or url[2] != acc.replace("-", "") or int(url[1]) != int(row["cik"]):
+        raise ValueError(f"E5 {acc}: the filing URL is not a document of this accession: {row['url']}")
+    cik, name = row["cik"], url[3] or f"{acc}.txt"
+    base = {"ticker": ticker, "accession_number": acc, "form": row["form"], "filed_date": row["filed_date"]}
+    main = await _sec.get(_sec.archives_url(cik, acc, name), lambda body: _text(body, name, acc))
+    parts = [ReportPart(**base, part="item", code=code, title=title, text=text, chars=len(text))
+             for code, title, text in _items(main, row["items"], acc)]
+    if not exhibits:
+        return parts
+    try:
+        listed = await _sec.get(_sec.archives_url(cik, acc, f"{acc}-index-headers.html"),
+                                lambda body: _exhibits(body, acc))
+    except _sec.SecNotFound:
+        raise ValueError(f"E3 {acc}: SEC has no filing header for the exhibit types (older filings); "
+                         "use exhibits=False for these dates") from None
+    for kind, file, about in listed:
+        text = await _sec.get(_sec.archives_url(cik, acc, file), partial(_text, name=file, where=acc))
+        parts.append(ReportPart(**base, part="exhibit", code=kind, title=about, text=text, chars=len(text)))
+    return parts
+
+
+async def current_reports(ticker: str, start: dt.date, end: dt.date | None = None, items: list[str] | None = None,
+                          exhibits: bool = True) -> list[ReportPart]:
+    """The items and EX-99 exhibits of the SEC Forms 8-K and 8-K/A of one company, filed from start to end (default:
+    today in US/Eastern), oldest filing first. Source: SEC EDGAR, at call time.
+
+    ticker is a ticker of a company at SEC, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B").
+    items (for example ["2.02"]) keeps the filings that have one of these item codes; the codes come from
+    filings.filings, thus this filter sends no SEC call. exhibits=False gives the items only (1 SEC call for each
+    filing, not 3 or more). An unknown ticker or a bad item code raises ValueError.
+
+    The content comes from SEC: set ARORA_SEC_USER_AGENT first (README). The first call takes about 0.1-0.3 s for each
+    filing, the next call for the same dates takes no SEC call (the disk cache). A filing that a cleaning rule refuses
+    raises ValueError with the rule id and the accession. A filing whose headings are not its item codes gives one
+    row with code None and a warning (rule E2).
+    """
+    end = end or today_et()
+    _readers._check_range(start, end)
+    asked = None
+    if items is not None:
+        good = all(isinstance(c, str) and _CODE.fullmatch(c.strip()) for c in items)
+        if isinstance(items, str) or not items or not good:
+            raise ValueError(f"items {items!r}: give a list of item codes, for example ['2.02', '9.01']")
+        asked = {c.strip() for c in items}
+    company = await industry.industry(ticker)
+    rows = [r for r in await filings._filings(company.ticker, start, end, _FORMS)
+            if asked is None or asked & set(r["items"] or [])]
+
+    # 4 = the open calls of _sec: no filing waits in a thread, thus after a refusal no more call starts (Q5).
+    gate = asyncio.Semaphore(4)
+    refused: list[str] = []  # the accession of the first refusal
+
+    async def one(row: dict) -> list[ReportPart]:
+        async with gate:
+            if refused:
+                return []
+            try:
+                return await _filing(company.ticker, row, exhibits)
+            except Exception:
+                refused.append(row["accession_number"])
+                raise
+
+    done = await asyncio.gather(*(one(r) for r in rows))
+    return [part for parts in done for part in parts]

@@ -4,8 +4,8 @@ This folder holds the notebooks of functions that are not finished. The function
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici),
 `panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
-`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades and company_facts, the
-functions that read the content of SEC filings at call time).
+`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades, company_facts and
+current_reports, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -638,6 +638,29 @@ closed in this change.
 **4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 16:39 ET, outputs in 21226d1) from the
 cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
 are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18.
+
+**5. Human check:**
+
+## current_reports(): sec_content/function_current_reports.ipynb
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P4, rules E1-E5). No table: the function
+reads the main document, the filing header and each EX-99 exhibit of each 8-K at call time (operator decision of
+2026-12-18). The filing list and the item codes come from `filings.filings`. SEC data is public, thus the notebook
+shows real values.
+
+**1. Desired coverage:** [ ] the P4 pilot: 100 8-Ks of 10 tickers (about 300 SEC calls, a go of the operator). Gate:
+the item headings give the item codes of `filings.filings` (rule E2) on at least 95 % of the filings, and each
+refusal is listed with its rule.
+
+**2. Backend clean:** [x] nothing to load. The main repo stores only the item codes (`filings.filings.items`).
+
+**3. Coverage proof:** [ ] the function output for a sample against the SEC files (item codes, exhibit types and
+text sizes).
+
+**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
+code and the offline tests are in P4 (no SEC call). Test fixtures: the real main document and EX-99.1 of the AAPL 8-K
+0000320193-26-000024 and the real filing header of the BRC 8-K 0001213900-26-125525. The AAPL filing header is
+HAND-MADE (an SEC call for the real file was not made).
 
 **5. Human check:**
 
