@@ -991,6 +991,17 @@ MUTATIONS = [
     ("sections.py", "_ITEM = re.compile(r\"^item\\s+(\\d{1,2}[a-c]?)\\b",
      "_ITEM = re.compile(r\"^item\\s+(\\d{1,2})\\b"),
     ("sections.py", "re.IGNORECASE | re.MULTILINE)\n_PART", "re.MULTILINE)\n_PART"),
+    # QA 2026-12-20 (QA-FAIL 9795796): the 9 survivors of mut_p5.py
+    ("sections.py", "found.append((part, item, m[2].strip() or None,", "found.append((part, item, m[2],"),
+    ("sections.py", '_EX13 = re.compile(r"exhibit\\s+13|annual\\s+report\\s+to\\s+(?:share|stock)holders"',
+     '_EX13 = re.compile(r"exhibit\\s+13"'),
+    ("sections.py", "return {m[1].upper(): m for m in", "return {m[1]: m for m in"),
+    ("sections.py", "if (f[0], f[1]) in asked]", "if f[1] in {i for _, i in asked}]"),
+    ("sections.py", "text=text, chars=len(text)))", "text=text, chars=len(own)))"),
+    ("sections.py", "_SHORT = 2_000", "_SHORT = 200"),
+    ("sections.py", '_SIGNATURE = re.compile(r"^signatures?\\b"', '_SIGNATURE = re.compile(r"^signatures\\b"'),
+    ("sections.py", "[\\s.:\u2014\u2013-]*(.*)$", "[\\s.:]*(.*)$"),
+    ("sections.py", 'return "\\n".join(texts)', "return texts[0]"),
     ("frames.py", "    if isinstance(annotation, type) and issubclass(annotation, BaseModel):", "    if False:"),
 ]
 

@@ -16,6 +16,8 @@ How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.4 an
 The functions give the rows as SEC sends them, with these rules:
 - One row for each asked section that the report has, in the order of the report. The text is from the line after the
   heading to the next item or part heading (or to the signatures). The page footers of the report stay in the text.
+  A heading line with no title takes the next line as its title (for a heading in a table, the title is in the
+  next cell). Thus a heading with no title at all gives its first text line as the title.
 - S1: the table of contents repeats each heading. The function takes the last heading of each item (the body).
 - S2: the found items must be in the order of the form. If not, the call raises ValueError with S2 and the accession.
 - S3: an item that refers to Exhibit 13 gives the text of the EX-13 (the whole annual report). A filing with no EX-13

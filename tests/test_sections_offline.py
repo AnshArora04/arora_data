@@ -30,7 +30,8 @@ TENQ = ("<html><body><p>Table of Contents</p><p>Part I</p><p>Item 1. Financial S
         "<p>PART I — FINANCIAL INFORMATION</p><p>Item 1. Financial Statements</p><p>Balance sheet.</p>"
         "<p>Item 2. Management’s Discussion and Analysis</p><p>Sales grew.</p>"  # to the Part II heading
         "<p>PART II — OTHER INFORMATION</p><p>Item 1. Legal Proceedings</p><p>None.</p>"
-        "<p>Item 1A. Risk Factors</p><p>No change.</p>"  # to the signatures
+        "<p>Item 1A. Risk Factors</p><p>No change.</p>"  # to Part II Item 2
+        "<p>Item 2. Unregistered Sales of Equity Securities</p><p>None sold.</p>"  # not in the scope (Part I Item 2 is)
         "<p>SIGNATURES</p><p>Signed.</p></body></html>").encode()
 REFERENCE = ("<p>Item 1. Business</p><p>We make things.</p><p>Item 7. Management’s Discussion and Analysis</p><p>The "
              "information is incorporated herein by reference to the Annual Report to Shareholders (Exhibit 13).</p>"
@@ -43,7 +44,7 @@ def _doc(kind: str, seq: int, name: str) -> str:
 
 
 HEADER13 = (f"<PRE>{_doc('10-K', 1, 'aapl-20260926.htm')}{_doc('EX-10.1', 2, 'ex10.htm')}"
-            f"{_doc('EX-13.1', 3, 'ex13.htm')}</PRE>").encode()
+            f"{_doc('EX-13.1', 3, 'ex13.htm')}{_doc('EX-13.2', 4, 'ex13b.htm')}</PRE>").encode()
 
 
 def _row(**change: object) -> dict:
@@ -163,10 +164,23 @@ def test_s3_an_item_that_refers_to_exhibit_13_gives_the_text_of_the_ex_13(db, se
     sec.answers[MAIN] = [(200, {}, REFERENCE)]
     sec.answers[HDR] = [(200, {}, HEADER13)]
     sec.answers[f"{FOLDER}/ex13.htm"] = [(200, {}, b"<p>Management's discussion: sales grew.</p>")]
+    sec.answers[f"{FOLDER}/ex13b.htm"] = [(200, {}, b"<p>Financial review.</p>")]
     with pytest.warns(UserWarning, match="no heading for Item 1A, Item 1C, Item 7A"):
         rows = report()
-    assert [(r.item, r.text) for r in rows] == [("1", "We make things."), ("7", "Management's discussion: sales grew.")]
-    assert [c[0] for c in sec.calls] == [MAIN, HDR, f"{FOLDER}/ex13.htm"]
+    ex13 = "Management's discussion: sales grew.\nFinancial review."  # each EX-13, in the order of the header
+    assert [(r.item, r.text, r.chars) for r in rows] == [("1", "We make things.", 15), ("7", ex13, 54)]
+    assert [c[0] for c in sec.calls] == [MAIN, HDR, f"{FOLDER}/ex13.htm", f"{FOLDER}/ex13b.htm"]
+
+
+def test_s3_a_reference_that_names_only_the_annual_report_gives_the_ex_13(db, sec):
+    note = ("The information that this item asks for is incorporated herein by reference to the sections "
+            "Financial Review and Market Risk of the 2026 Annual Report to Shareholders. ") * 3  # about 500 chars
+    sec.answers[MAIN] = [(200, {}, f"<p>Item 7. MD&amp;A</p><p>{note}</p><p>Item 8. Statements</p>".encode())]
+    sec.answers[HDR] = [(200, {}, HEADER13)]
+    sec.answers[f"{FOLDER}/ex13.htm"] = [(200, {}, b"<p>Sales grew.</p>")]
+    sec.answers[f"{FOLDER}/ex13b.htm"] = [(200, {}, b"<p>Rates rose.</p>")]
+    assert 400 < len(note) < 600 and "Exhibit 13" not in note
+    assert [(r.item, r.text, r.chars) for r in report(sections=["7"])] == [("7", "Sales grew.\nRates rose.", 23)]
 
 
 def test_s3_an_item_that_refers_to_the_proxy_statement_is_the_text_itself(db, sec):
@@ -183,7 +197,7 @@ def test_s3_a_long_item_that_names_exhibit_13_is_the_text_itself(db, sec):
     assert rows[0].chars > 2_000 and [c[0] for c in sec.calls] == [MAIN]
 
 
-@pytest.mark.parametrize("header,error", [((200, {}, HEADER13.replace(b"EX-13.1", b"EX-99.1")), "has no EX-13"),
+@pytest.mark.parametrize("header,error", [((200, {}, HEADER13.replace(b"EX-13.", b"EX-99.")), "has no EX-13"),
                                           ((404, {}, b""), "SEC has no filing header")])
 def test_s3_no_ex_13_raises_with_the_accession(db, sec, header, error):
     sec.answers[MAIN] = [(200, {}, REFERENCE)]
@@ -213,6 +227,25 @@ def test_s4_a_last_part_i_heading_after_the_last_part_ii_heading_raises(db, sec)
     sec.answers[f"{FOLDER}/q.htm"] = [(200, {}, TENQ.replace(b"PART II", b"OTHER"))]  # Part II in the contents only
     with pytest.raises(ValueError, match=f"S4 {ACC}: no Part I and Part II headings in this order"):
         report(form="10-Q")
+
+
+def test_a_last_section_ends_at_the_signature_and_a_heading_in_any_case(db, sec):
+    # A heading in a table: the title is in the next cell, thus on the next line.
+    sec.answers[MAIN] = [(200, {}, "<p>Item 1a \u2014 Risk Factors</p><p>Risks.</p>"
+                                   "<table><tr><td>Item 7A.</td><td>Market Risk</td></tr></table>"
+                                   "<p>Rates.</p><p>SIGNATURE</p><p>Signed.</p>".encode())]
+    with pytest.warns(UserWarning):
+        rows = report()
+    assert [(r.item, r.title, r.text) for r in rows] == [("1A", "Risk Factors", "Risks."),
+                                                         ("7A", "Market Risk", "Rates.")]
+
+
+def test_a_last_heading_with_no_title_and_no_text(db, sec):
+    sec.answers[MAIN] = [(200, {}, b"<p>Item 1. Business</p><p>We make things.</p><p>Item 7A.</p>")]
+    with pytest.warns(UserWarning):
+        rows = report()
+    assert [(r.item, r.title, r.text, r.chars) for r in rows] == [("1", "Business", "We make things.", 15),
+                                                                ("7A", None, "", 0)]
 
 
 def test_a_section_ends_at_a_part_heading(db, sec):
