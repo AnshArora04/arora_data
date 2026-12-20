@@ -48,7 +48,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 
-from arora_data._db import connection, fetch
+from arora_data._readers import _read
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -167,11 +167,6 @@ class EtfHolding(_Row):
     market_value: Decimal | None
     asset_category: str | None
     payoff_profile: str | None
-
-
-async def _read(sql: str, *args: object) -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, sql, *args)]
 
 
 async def _report(sql: str, kind: str, symbol: object, on: dt.date | None) -> tuple[str, dt.date]:

@@ -50,7 +50,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 
-from arora_data._db import connection, fetch
+from arora_data._readers import _read
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -117,11 +117,6 @@ class InstitutionalHolding(_Row):
     share_type: str | None
     put_call_share: str | None
     value: Decimal | None
-
-
-async def _read(sql: str, *args: object) -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, sql, *args)]
 
 
 async def _report(sql: str, kind: str, given: object, key: str, on: dt.date) -> dt.date:

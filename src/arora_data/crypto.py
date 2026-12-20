@@ -8,15 +8,13 @@ quote. Rows are served as stored: DOGE's first two bars (2017-05-31, 06-01) are 
 from __future__ import annotations
 
 import asyncio
-import bisect
 import datetime as dt
-from decimal import Context, Decimal
+from decimal import Decimal
 from typing import Literal
 
-from arora_data import _readers, forex as _fx
+from arora_data import _fxconv, _readers, forex as _fx
 from arora_data._db import connection, fetch
 from arora_data.catalog import _Row
-from arora_data.commodities import FX_LOOKBACK
 from arora_data.dates import today_et
 
 ALL, USD = _fx.ALL, _fx.USD
@@ -86,18 +84,15 @@ def _convert(coin: str, quote: str, bars: list[_readers.PriceBar], fx: list[_fx.
     if quote == USD:
         return [CryptoBar(**same, date=b.date, route="stored", quote_date=None, open=b.open, high=b.high, low=b.low,
                           close=b.close, volume_usd=b.volume, vwap=b.vwap) for b in bars]
-    times = Context(prec=_fx.SIG_DIGITS).multiply
-    days = [r.date for r in fx]
+    rate = _fxconv.rates(fx)
     rows = []
     for b in bars:
-        i = bisect.bisect_right(days, b.date) - 1
-        if i < 0:
+        if (got := rate(b.date)) is None:
             continue  # before the quote's first rate: nothing to carry
-        r = fx[i]
-        # A carried rate is the close of the last day the pair traded, for open and close alike.
-        rate_open = r.open if r.date == b.date else r.close
-        rows.append(CryptoBar(**same, date=b.date, route="crossed", quote_date=r.date, open=times(b.open, rate_open),
-                              high=None, low=None, close=times(b.close, r.close), volume_usd=b.volume, vwap=None))
+        rate_open, rate_close, quote_date = got
+        rows.append(CryptoBar(**same, date=b.date, route="crossed", quote_date=quote_date,
+                              open=_fxconv.times(b.open, rate_open), high=None, low=None,
+                              close=_fxconv.times(b.close, rate_close), volume_usd=b.volume, vwap=None))
     return rows
 
 
@@ -121,7 +116,7 @@ async def crypto(base: str, start: dt.date, end: dt.date | None = None, quote: s
     if base != ALL and base not in coins:
         raise ValueError(f"{base} is not a stored coin: use a code or name, such as BTC or bitcoin")
     # forex first, so a bad quote raises before any coin read starts.
-    fx = [] if quote == USD else await _fx.forex(USD, quote, start - FX_LOOKBACK, end)
+    fx = (await _fxconv.read_rates([USD], quote, start, end)).get(USD, [])
     picked = sorted(coins) if base == ALL else [base]
     # The pool caps how many of these reads run at once.
     read = await asyncio.gather(*(_readers._read_prices(_TABLE, c + USD, start, end) for c in picked))

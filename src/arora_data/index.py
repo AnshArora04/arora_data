@@ -15,15 +15,13 @@ Rows are served as stored:
 from __future__ import annotations
 
 import asyncio
-import bisect
 import datetime as dt
-from decimal import Context, Decimal
+from decimal import Decimal
 from typing import Literal
 
-from arora_data import _readers, forex as _fx
+from arora_data import _fxconv, _readers, forex as _fx
 from arora_data._db import connection, fetch
 from arora_data.catalog import _Row
-from arora_data.commodities import FX_LOOKBACK
 from arora_data.dates import today_et
 
 ALL = _fx.ALL
@@ -160,18 +158,15 @@ def _convert(symbol: str, quote: str | None, bars: list[_readers.PriceBar], fx: 
     if fx is None:
         return [IndexBar(**same, date=b.date, route="stored", quote_date=None, open=b.open, high=b.high, low=b.low,
                          close=b.close, volume=b.volume, vwap=b.vwap) for b in bars]
-    times = Context(prec=_fx.SIG_DIGITS).multiply
-    days = [r.date for r in fx]
+    rate = _fxconv.rates(fx)
     rows = []
     for b in bars:
-        i = bisect.bisect_right(days, b.date) - 1
-        if i < 0:
+        if (got := rate(b.date)) is None:
             continue  # before the pair's first rate: nothing to carry
-        r = fx[i]
-        # A carried rate is the close of the last day the pair traded, for open and close alike.
-        rate_open = r.open if r.date == b.date else r.close
-        rows.append(IndexBar(**same, date=b.date, route="crossed", quote_date=r.date, open=times(b.open, rate_open),
-                             high=None, low=None, close=times(b.close, r.close), volume=b.volume, vwap=None))
+        rate_open, rate_close, quote_date = got
+        rows.append(IndexBar(**same, date=b.date, route="crossed", quote_date=quote_date,
+                             open=_fxconv.times(b.open, rate_open), high=None, low=None,
+                             close=_fxconv.times(b.close, rate_close), volume=b.volume, vwap=None))
     return rows
 
 
@@ -204,8 +199,7 @@ async def index(base: str, start: dt.date, end: dt.date | None = None, quote: st
             raise ValueError(f"{symbol} has no currency to convert from: leave quote out")
         picked = [s for s in picked if currency[s]]
     # forex first, so a bad quote raises before any index read starts; one read per currency, not per index.
-    need = sorted({currency[s] for s in picked if quote and currency[s] != quote})
-    fx = dict(zip(need, await asyncio.gather(*(_fx.forex(c, quote, start - FX_LOOKBACK, end) for c in need))))
+    fx = await _fxconv.read_rates([currency[s] for s in picked], quote, start, end) if quote else {}
     # The pool caps how many of these reads run at once.
     read = await asyncio.gather(*(_readers._read_prices(_TABLE, s, start, end) for s in picked))
     return [row for s, bars in zip(picked, read) for row in _convert(s, quote, bars, fx.get(currency[s]))]

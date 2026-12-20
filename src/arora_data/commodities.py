@@ -7,20 +7,17 @@ forex("USD", quote) that day, or the latest earlier rate when that day has none;
 from __future__ import annotations
 
 import asyncio
-import bisect
 import datetime as dt
-from decimal import Context, Decimal
+from decimal import Decimal
 from typing import Literal
 
-from arora_data import _readers, forex as _fx
+from arora_data import _fxconv, _readers, forex as _fx
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
 ALL, USD = _fx.ALL, _fx.USD
 _TABLE = "commodities.prices"
-# shortcut: the first days of a range carry a rate only if one falls this close before start; widen it if a currency
-# ever goes longer without a bar.
-FX_LOOKBACK = dt.timedelta(days=14)
+FX_LOOKBACK = _fxconv.FX_LOOKBACK  # tests/test_prod.py reads it here
 
 # Root code: (stored symbol, what one price is for, name). Physical commodities only: the table's financial futures
 # (ES, NQ, YM, RTY, ZB, ZN, ZF, ZT, ZQ, DX) and the micro gold and silver contracts (MGC, SIL), which close at the
@@ -109,8 +106,7 @@ def _convert(commodity: str, quote: str, bars: list[_readers.PriceBar], fx: list
     """One commodity's rows in quote. fx is forex("USD", quote) oldest first, empty for USD."""
     _, per, name = COMMODITIES[commodity]
     same = {"commodity": commodity, "name": name, "quote": quote, "unit": f"{quote} per {per}"}
-    times = Context(prec=_fx.SIG_DIGITS).multiply
-    days = [r.date for r in fx]
+    rate = _fxconv.rates(fx)
     rows = []
     for b in bars:
         open_, high, low, close = _dollars(b)
@@ -118,14 +114,12 @@ def _convert(commodity: str, quote: str, bars: list[_readers.PriceBar], fx: list
             rows.append(CommodityBar(**same, date=b.date, route="stored", quote_date=None, open=open_, high=high,
                                      low=low, close=close, volume=b.volume))
             continue
-        i = bisect.bisect_right(days, b.date) - 1
-        if i < 0:
+        if (got := rate(b.date)) is None:
             continue  # before the quote's first rate: nothing to carry
-        r = fx[i]
-        # A carried rate is the close of the last day the pair traded, for open and close alike.
-        rate_open = r.open if r.date == b.date else r.close
-        rows.append(CommodityBar(**same, date=b.date, route="crossed", quote_date=r.date, open=times(open_, rate_open),
-                                 high=None, low=None, close=times(close, r.close), volume=b.volume))
+        rate_open, rate_close, quote_date = got
+        rows.append(CommodityBar(**same, date=b.date, route="crossed", quote_date=quote_date,
+                                 open=_fxconv.times(open_, rate_open), high=None, low=None,
+                                 close=_fxconv.times(close, rate_close), volume=b.volume))
     return rows
 
 
@@ -148,7 +142,7 @@ async def commodities(base: str, start: dt.date, end: dt.date | None = None, quo
     if base != ALL and base not in COMMODITIES:
         raise ValueError(f"{base} is not a served commodity: use a code, name or alias, such as GC, gold or crude")
     # forex first, so a bad quote raises before any commodity read starts.
-    fx = [] if quote == USD else await _fx.forex(USD, quote, start - FX_LOOKBACK, end)
+    fx = (await _fxconv.read_rates([USD], quote, start, end)).get(USD, [])
     roots = sorted(COMMODITIES) if base == ALL else [base]
     # The pool caps how many of these reads run at once.
     read = await asyncio.gather(*(_readers._read_prices(_TABLE, COMMODITIES[c][0], start, end) for c in roots))

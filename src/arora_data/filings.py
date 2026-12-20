@@ -146,7 +146,7 @@ async def filings(ticker: str, start: dt.date, end: dt.date | None = None, form:
     """
     end = end or today_et()
     _readers._check_range(start, end)
-    key = ticker.strip().upper().replace(".", "-") if isinstance(ticker, str) else None
+    key = _readers._ticker(ticker)
     if key is None or not await _has_ticker(key):
         raise ValueError(f"{ticker!r} is not a stored ticker: use a ticker from filings_series(), such as AAPL")
     kept = None

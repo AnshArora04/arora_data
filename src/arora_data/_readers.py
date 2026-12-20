@@ -67,6 +67,18 @@ def _check_range(start: date, end: date) -> None:
         raise ValueError("start must be on or before end")
 
 
+def _ticker(ticker: object) -> str | None:
+    """The stored form of a ticker: no spaces at the ends, upper case, "." as "-" ("brk.b" is "BRK-B"). None for a
+    value that is not a str."""
+    return ticker.strip().upper().replace(".", "-") if isinstance(ticker, str) else None
+
+
+async def _read(sql: str, *args: object) -> list[dict]:
+    """The rows of one SQL query, as dicts. Caller input reaches the SQL only as $n parameters."""
+    async with connection() as conn:
+        return [dict(r) for r in await fetch(conn, sql, *args)]
+
+
 def _key(text: str) -> str:
     return " ".join(text.split()).lower()
 

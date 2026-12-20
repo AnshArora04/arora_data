@@ -139,7 +139,7 @@ async def events(provider: str | None = None, start: dt.date | None = None, end:
             raise ValueError(f"{provider!r} is not a stored provider: use one of {', '.join(known)}")
         provider = picked
     if ticker is not None:
-        key = ticker.strip().upper().replace(".", "-") if isinstance(ticker, str) else None
+        key = _readers._ticker(ticker)
         if key is None or not await _has_ticker(key):
             raise ValueError(f"{ticker!r} is not a ticker of a stored event: only the NHTSA events have tickers now")
         ticker = key

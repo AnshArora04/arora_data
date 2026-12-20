@@ -33,7 +33,7 @@ The functions give the rows as the tables store them, with these rules:
 """
 from __future__ import annotations
 
-from arora_data._db import connection, fetch
+from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
 # shortcut: count(*) over all of filings.sec_companies (no index on sic); fine for one row per SEC filer of the poll
@@ -92,11 +92,6 @@ class CompanyIndustry(_Row):
     note: str | None
 
 
-async def _read(sql: str, *args: object) -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, sql, *args)]
-
-
 async def industries() -> list[Industry]:
     """Each SIC code of the SEC list, with its title, its SEC office and the number of companies in
     filings.sec_companies with that code, by code. Source: SEC EDGAR.
@@ -116,7 +111,7 @@ async def industry(ticker: str) -> CompanyIndustry:
     filings.filings. A ticker in neither table raises ValueError. When filings.sec_companies has no row for the CIK
     of the filing, the result has the CIK, no SIC code, and a note that says so. This is not an error.
     """
-    key = ticker.strip().upper().replace(".", "-") if isinstance(ticker, str) else None
+    key = _ticker(ticker)
     rows = await _read(_SEC_TICKER_SQL, key) or await _read(_INDUSTRY_SQL, key)
     if not rows:
         raise ValueError(f"no company in filings.sec_companies or filings.filings has the ticker {ticker!r}")

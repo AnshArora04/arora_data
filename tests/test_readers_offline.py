@@ -1,6 +1,7 @@
 """Reader guard rails that need no database."""
 import asyncio
 import contextlib
+import types
 from datetime import date
 
 import pytest
@@ -97,3 +98,21 @@ def test_macro_values(conn):
     assert conn.sql.startswith("SELECT date, value, units, frequency FROM macro.observations ")
     assert "WHERE series_id = $1 AND date >= $2" in conn.sql
 
+
+
+@pytest.mark.parametrize("given,stored", [(" brk.b ", "BRK-B"), ("aapl", "AAPL"), ("BF-B", "BF-B"), (None, None),
+                                          (5, None)])
+def test_ticker_is_the_stored_form(given, stored):
+    assert _readers._ticker(given) == stored
+
+
+def test_read_gives_each_row_as_a_dict_and_sends_the_args(conn, monkeypatch):
+    async def records(sql, *args):  # asyncpg gives read-only records, not dicts
+        conn.sql, conn.args = sql, args
+        return [types.MappingProxyType({"ticker": "AAPL", "n": i}) for i in range(2)]
+
+    monkeypatch.setattr(conn, "fetch", records)
+    rows = asyncio.run(_readers._read("SELECT $1, $2", "AAPL", 3))
+    assert rows == [{"ticker": "AAPL", "n": 0}, {"ticker": "AAPL", "n": 1}]
+    assert all(type(r) is dict for r in rows)
+    assert (conn.sql, conn.args) == ("SELECT $1, $2", ("AAPL", 3))
