@@ -4,8 +4,8 @@ This folder holds the notebooks of functions that are not finished. The function
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici),
 `panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
-`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades, company_facts and
-current_reports, the functions that read the content of SEC filings at call time).
+`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades, company_facts,
+current_reports and report_sections, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -661,6 +661,25 @@ text sizes).
 code and the offline tests are in P4 (no SEC call). Test fixtures: the real main document and EX-99.1 of the AAPL 8-K
 0000320193-26-000024 and the real filing header of the BRC 8-K 0001213900-26-125525. The AAPL filing header is
 HAND-MADE (an SEC call for the real file was not made).
+
+**5. Human check:**
+
+## report_sections(): sec_content/function_report_sections.ipynb
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P5, rules S1-S5; scope: answer Q8). No
+table: the function reads the main document of each 10-K or 10-Q at call time (operator decision of 2026-12-18). The
+filing list comes from `filings.filings`. SEC data is public, thus the notebook shows real values.
+
+**1. Desired coverage:** [ ] the P5 pilot: 50 10-Ks and 50 10-Qs (about 110 SEC calls, a go of the operator). Gate:
+all asked sections found on at least 95 % of the reports, and each failure listed with its rule.
+
+**2. Backend clean:** [x] nothing to load. The main repo stores only the list of the filings.
+
+**3. Coverage proof:** [ ] the function output for a sample against the SEC files (section boundaries and text sizes).
+
+**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
+code and the offline tests are in P5 (no SEC call). Test fixture: the real main document of the AAPL 10-K
+0000320193-26-000026. The 10-Q, the EX-13 and the plain-text cases are HAND-MADE (no real file is on disk).
 
 **5. Human check:**
 
