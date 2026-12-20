@@ -4,7 +4,8 @@ This folder holds the notebooks of functions that are not finished. The function
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
 Each notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici),
 `panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
-`ownership/` (institutional_holdings), `industry/` (industry) and `sec_content/` (insider_trades, company_facts,
+`ownership/` (institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe,
+sector_performance, valuation and enterprise_values) and `sec_content/` (insider_trades, company_facts,
 current_reports and report_sections, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
@@ -680,6 +681,115 @@ all asked sections found on at least 95 % of the reports, and each failure liste
 **4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
 code and the offline tests are in P5 (no SEC call). Test fixture: the real main document of the AAPL 10-K
 0000320193-26-000026. The 10-Q, the EX-13 and the plain-text cases are HAND-MADE (no real file is on disk).
+
+**5. Human check:**
+
+## stock(): market/function_stock.ipynb
+
+The bars as the table stores them (raw), with the 2 adjustment factors of FMP. quote (integration wave 1): open and
+close in another currency with forex(); a bar before the first rate stays with no prices and a warning (operator
+default of 2026-12-20). The synthetic data has one made-up pair, EURUSD from 2000-01-03.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_proof.md` (PASS on values, row counts,
+order and the NVDA split, 2026-12-20). 2 data gaps for Control: D1a, the history from 1990 is only for the tickers of
+the P3 backfill plan (47 active tickers start in 2026-10 to 12, 165 delisted tickers have no bar); D1b, 21 active
+tickers start years after `price_history`, because the raw FMP series starts there.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-18. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## dividends(): market/function_dividends.ipynb
+
+155,309 rows of 2,047 tickers on 2026-12-19, ex-dates from 1970-01-19 to 2027-10-14 (533 declared dividends).
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/dividends_proof.md` (PASS on values, row
+counts, order and the docstring counts, 2026-12-20). 1 docstring deviation (D1): for TR, adj_dividend is not dividend
+divided by the later split ratios in 138 of 170 rows.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## splits(): market/function_splits.ipynb
+
+6,413 rows of 1,775 tickers on 2026-12-19, dates from 1930-05-25 to 2026-12-21.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/splits_proof.md` (PASS on values, row counts,
+order, the docstring counts and the price check, 2026-12-20; 0 deviations). Gap table: 74 tickers were last written from
+May to November (probably delisted; not checked one by one).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## sector_pe() and sector_performance(): market/function_sector_pe.ipynb and market/function_sector_performance.ipynb
+
+219,423 rows in each table on 2026-12-20 (after the re-sync of 2026-12-20), 11 sectors on 3 exchanges, from 1999-12-02.
+
+**1. Desired coverage:** [ ] Coverage reports: `reports/coverage_2026-12-20/sector_pe_proof.md` and
+`reports/coverage_2026-12-20/sector_performance_proof.md` (PASS on values, row counts, order and the docstring counts,
+2026-12-20, on the 220,357 rows before the re-sync). Deviations: S1, 934 rows on days with no trading (gone after the
+re-sync of 2026-12-20); S2, the AMEX pairs miss trading days; S3, the stored history was older than the current FMP
+series (the re-sync wrote it again). A new proof of the re-synced tables is necessary.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## valuation(): market/function_valuation.ipynb
+
+401,017 rows of 3,699 tickers on 2026-12-19, from 2026-04-10. 2026-08-06 has no rows, and April to July have few days
+(findings file of 2026-12-19).
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/valuation_proof.md` (PASS on values, row
+counts, order and the docstring counts, 2026-12-20). 1 small docstring deviation (D1): 2026-08-04 and 2026-08-05 are
+partial days (2,747 and 5 rows, against about 3,100 on the other days).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## enterprise_values(): market/function_enterprise_values.ipynb
+
+33,515 rows of 3,666 tickers on 2026-12-19, fiscal year ends from 2006-12-31 to 2026-11-30.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/enterprise_values_proof.md` (PASS on values,
+row counts, order and the EV identity, 2026-12-20). Gap G1: the main repo asks FMP for 10 annual values only, thus no
+quarterly rows and no years before about 2016. Docstring note N1: the stock_price of NVDA is never the close of its
+fiscal year end.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
 
 **5. Human check:**
 

@@ -21,7 +21,9 @@ from arora_data import crypto as _crypto
 from arora_data import current as _current
 from arora_data import damodaran_editions as _damodaran_editions
 from arora_data import dbnomics as _dbnomics
+from arora_data import dividends as _dividends
 from arora_data import eia as _eia
+from arora_data import enterprise_values as _enterprise_values
 from arora_data import equity_risk_premium as _equity_risk_premium
 from arora_data import events as _events
 from arora_data import facts as _facts
@@ -37,12 +39,16 @@ from arora_data import nyfed as _nyfed
 from arora_data import ofr as _ofr
 from arora_data import ownership as _ownership
 from arora_data import sections as _sections
+from arora_data import sector as _sector
 from arora_data import sovereign_rating as _sovereign_rating
 from arora_data import sovereign_spread as _sovereign_spread
+from arora_data import splits as _splits
+from arora_data import stock as _stock
 from arora_data import treasury as _treasury
 from arora_data import treasury_curve as _treasury_curve
 from arora_data import treasury_fiscal as _treasury_fiscal
 from arora_data import usda as _usda
+from arora_data import valuation as _valuation
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -120,6 +126,13 @@ insider_trades = _sync(_insider.insider_trades)
 company_facts = _sync(_facts.company_facts)
 current_reports = _sync(_current.current_reports)
 report_sections = _sync(_sections.report_sections)
+stock = _sync(_stock.stock)
+dividends = _sync(_dividends.dividends)
+splits = _sync(_splits.splits)
+sector_pe = _sync(_sector.sector_pe)
+sector_performance = _sync(_sector.sector_performance)
+valuation = _sync(_valuation.valuation)
+enterprise_values = _sync(_enterprise_values.enterprise_values)
 # Not async: they only read or remove the local SEC cache folder.
 clear_sec_cache = _sec.clear_sec_cache
 sec_cache_info = _sec.sec_cache_info

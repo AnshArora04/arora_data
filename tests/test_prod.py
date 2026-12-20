@@ -11,6 +11,12 @@ import pytest
 from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, facts, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data._form345 import raw_xml_url
 from arora_data.dates import EASTERN, today_et
+from arora_data import stock  # market
+from arora_data import dividends  # market
+from arora_data import splits  # market
+from arora_data import sector  # market
+from arora_data import valuation  # market
+from arora_data import enterprise_values  # market
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
 
@@ -1440,3 +1446,149 @@ def test_company_facts_version_is_the_newest_xbrl_filing_of_the_cik_from_the_tic
                 "AAPL", newest)[0]
     assert row["is_xbrl"] and row["filed_date"] >= date(2026, 11, 1)  # AAPL files a 10-K, 10-Q or 8-K each quarter
     assert sync._sync(facts._newest_xbrl)("AAPL", "0000000001") is None
+
+
+# market (Functions market): stock() reads market.daily_prices through its primary key (ticker, date, region).
+def test_stock_is_the_table_raw_with_the_4_to_1_split_in_the_factors():
+    start, end = date(2020, 8, 25), date(2020, 9, 4)
+    bars = sync._sync(stock.stock)("aapl", start, end)
+    rows = query("SELECT * FROM market.daily_prices WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2 ORDER BY date",
+                 start, end)
+    keep = ("date", "open", "high", "low", "close", "volume", "split_factor", "total_return_factor", "currency", "exchange")
+    dumped = [b.model_dump(exclude={"ticker", "quote", "quote_date"}) for b in bars]
+    assert len(bars) == 9 and dumped == [{k: r[k] for k in keep} for r in rows]
+    assert {(b.quote, b.quote_date) for b in bars} == {(None, None)}
+    by_day = {b.date: b for b in bars}
+    before, after = by_day[date(2020, 8, 28)], by_day[date(2020, 8, 31)]
+    assert before.split_factor / after.split_factor == Decimal("0.25")  # the 4:1 split of 2020-08-31
+    assert before.close is not None and after.close is not None  # no quote: the stored prices
+    split_close = (before.close * before.split_factor, after.close * after.split_factor)
+    assert Decimal("0.9") < split_close[1] / split_close[0] < Decimal("1.1")  # adjusted, the split day is a normal day
+
+
+def test_stock_in_eur_is_the_usd_price_times_the_forex_rate_of_the_day_or_the_carry():
+    start, end = _last_days(30)
+    usd = {b.date: b for b in sync.stock("AAPL", start, end)}
+    rate = {r.date: r for r in sync.forex("USD", "EUR", start - commodities.FX_LOOKBACK, end)}
+    eur = sync.stock("aapl", start, end, quote="eur")
+    times = Context(prec=forex.SIG_DIGITS).multiply
+    assert eur and [b.date for b in eur] == list(usd)
+    for b in eur:
+        day, u = max(d for d in rate if d <= b.date), usd[b.date]
+        r = rate[day]
+        rate_open = r.open if day == b.date and r.open is not None else r.close
+        assert u.open is not None and u.close is not None  # no quote: the stored prices
+        assert (b.open, b.close, b.high, b.low, b.quote, b.quote_date) == (
+            times(u.open, rate_open), times(u.close, r.close), None, None, "EUR", day)
+        assert (b.volume, b.split_factor, b.currency) == (usd[b.date].volume, usd[b.date].split_factor, "USD")
+
+
+def test_stock_newest_bar_has_both_factors_1_and_an_unknown_ticker_raises():
+    bars = sync._sync(stock.stock)("AAPL", today_et() - timedelta(days=10))
+    assert bars and (bars[-1].split_factor, bars[-1].total_return_factor) == (1, 1)
+    with pytest.raises(ValueError, match="market.daily_prices has no ticker 'ZZZZQ'"):
+        sync._sync(stock.stock)("ZZZZQ", date(2026, 1, 1))
+
+
+def test_stock_reads_are_index_backed():
+    assert ["ticker", "date", "region"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "daily_prices")]
+    for sql, args in ((stock._STOCK_SQL, ("AAPL", date(2000, 1, 1), date(2026, 12, 1))), (stock._KNOWN_SQL, ("ZZZZQ",))):
+        plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
+        # The empty partitions of future years (2027 to 2035 on 2026-12-19) get a Seq Scan of 0 rows.
+        seq = re.findall(r"Seq Scan on (\S+)", plan)
+        assert "Index" in plan and all(int(t[-4:]) > today_et().year for t in seq), plan
+
+
+# market (Functions market): dividends() reads market.dividends through its unique index (ticker, ex_date).
+def test_dividends_is_the_table_with_the_4_to_1_split_in_adj_dividend():
+    got = sync._sync(dividends.dividends)("aapl", date(2020, 1, 1), date(2020, 12, 31))
+    rows = query("SELECT * FROM market.dividends WHERE ticker = 'AAPL' AND ex_date >= $1 AND ex_date <= $2"
+                 " ORDER BY ex_date", date(2020, 1, 1), date(2020, 12, 31))
+    keep = ("ex_date", "record_date", "payment_date", "declaration_date", "dividend", "adj_dividend", "yield_pct",
+            "frequency")
+    assert len(got) == 4 and [d.model_dump(exclude={"ticker"}) for d in got] == [{k: r[k] for k in keep} for r in rows]
+    assert [d.dividend / d.adj_dividend for d in got if d.adj_dividend] == [4, 4, 4, 1]  # the 4:1 split of 2020-08-31
+    assert sync._sync(dividends.dividends)("ZZZZQ") == []
+
+
+def test_dividends_read_is_index_backed():
+    assert ["ticker", "ex_date"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "dividends")]
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {dividends._DIVIDENDS_SQL}", "AAPL", date.min, date.max))
+    assert "Seq Scan" not in plan and "dividends_ticker_ex_date_key" in plan, plan
+
+
+# market (Functions market): splits() reads market.stock_splits through its unique index (ticker, date).
+def test_splits_is_the_table():
+    got = sync._sync(splits.splits)("aapl", date(2000, 1, 1), date(2020, 12, 31))
+    assert [(s.ticker, s.date, s.numerator, s.denominator) for s in got] == [
+        ("AAPL", date(2000, 6, 21), 2, 1), ("AAPL", date(2005, 2, 28), 2, 1), ("AAPL", date(2014, 6, 9), 7, 1),
+        ("AAPL", date(2020, 8, 31), 4, 1)]
+    rows = query("SELECT date, numerator, denominator FROM market.stock_splits WHERE ticker = 'AAPL' ORDER BY date")
+    assert [s.model_dump(exclude={"ticker"}) for s in sync._sync(splits.splits)("AAPL")] == [dict(r) for r in rows]
+    assert sync._sync(splits.splits)("ZZZZQ") == []
+
+
+def test_splits_read_is_index_backed():
+    assert ["ticker", "date"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "stock_splits")]
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {splits._SPLITS_SQL}", "AAPL", date.min, date.max))
+    assert "Seq Scan" not in plan and "stock_splits_ticker_date_key" in plan, plan
+
+
+# market (Functions market): sector_pe() and sector_performance() read one sector through the index (sector, date).
+@pytest.mark.parametrize(("fn", "sql", "table", "value"), [
+    (sector.sector_pe, sector._PE_SQL, "sector_pe_history", "pe"),
+    (sector.sector_performance, sector._PERFORMANCE_SQL, "sector_performance_history", "average_change")])
+def test_sector_functions_are_the_table(fn, sql, table, value):
+    start, end = _last_days(10)
+    got = sync._sync(fn)("technology", start, end)
+    # table and value are constants of this test.
+    rows = query(f"SELECT sector, exchange, date, {value} FROM market.{table} WHERE sector = 'Technology'"  # noqa: S608
+                 " AND date >= $1 AND date <= $2 ORDER BY date, exchange", start, end)
+    assert got and [r.model_dump() for r in got] == [dict(r) for r in rows]
+    assert {r.exchange for r in got} == set(sector.EXCHANGES)
+    assert {r.exchange for r in sync._sync(fn)("Technology", start, end, "nyse")} == {"NYSE"}
+    names = {r["sector"] for r in query(f"SELECT DISTINCT sector FROM market.{table}")}  # noqa: S608 - 220k rows
+    assert names == set(sector.SECTORS)
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", "Technology", start, end, None))
+    assert "Seq Scan" not in plan and f"idx_{table}_sector_date" in plan, plan
+
+
+# market (Functions market): valuation() reads market.valuation_snapshots through its unique index (ticker, date).
+def test_valuation_is_the_table_on_trading_days():
+    start, end = _last_days(20)
+    got = sync._sync(valuation.valuation)("aapl", start, end)
+    rows = query("SELECT * FROM market.valuation_snapshots WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2"
+                 " ORDER BY date", start, end)
+    keep = ("date", "trailing_pe", "peg_ratio", "price_to_book", "price_to_sales", "ev_to_ebitda", "ev_to_revenue",
+            "enterprise_value", "market_cap")
+    assert got and [r.model_dump(exclude={"ticker"}) for r in got] == [{k: r[k] for k in keep} for r in rows]
+    assert {r.date.weekday() for r in got} <= {0, 1, 2, 3, 4}  # MARKET-CLEAN c1: trading days only
+    assert sync._sync(valuation.valuation)("ZZZZQ") == []
+
+
+def test_valuation_read_is_index_backed():
+    assert ["ticker", "date"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "valuation_snapshots")]
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {valuation._VALUATION_SQL}", "AAPL", date.min, date.max))
+    assert "Seq Scan" not in plan and "valuation_snapshots_ticker_date_key" in plan, plan
+
+
+# market (Functions market): enterprise_values() reads market.enterprise_values through its unique index (ticker, date).
+def test_enterprise_values_is_the_table_and_its_parts_add_up():
+    got = sync._sync(enterprise_values.enterprise_values)("aapl", date(2016, 1, 1), date(2020, 12, 31))
+    rows = query("SELECT * FROM market.enterprise_values WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2"
+                 " ORDER BY date", date(2016, 1, 1), date(2020, 12, 31))
+    keep = ("date", "stock_price", "number_of_shares", "market_capitalization", "minus_cash", "add_total_debt",
+            "enterprise_value")
+    assert len(got) == 5 and [r.model_dump(exclude={"ticker"}) for r in got] == [{k: r[k] for k in keep} for r in rows]
+    assert [(r.date.month, r.date.weekday()) for r in got] == [(9, 5)] * 5  # the last Saturday of September
+    for r in got:
+        assert r.enterprise_value is not None and r.market_capitalization is not None
+        assert r.minus_cash is not None and r.add_total_debt is not None
+        assert abs(r.enterprise_value - (r.market_capitalization - r.minus_cash + r.add_total_debt)) < 1
+    assert sync._sync(enterprise_values.enterprise_values)("ZZZZQ") == []
+
+
+def test_enterprise_values_read_is_index_backed():
+    assert ["ticker", "date"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "enterprise_values")]
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {enterprise_values._ENTERPRISE_VALUES_SQL}", "AAPL", date.min, date.max))
+    assert "Seq Scan" not in plan and "enterprise_values_ticker_date_key" in plan, plan

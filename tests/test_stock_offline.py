@@ -1,0 +1,187 @@
+"""stock(): the SQL and its arguments, the ticker key, the default end, the row mapping, the unknown ticker and the
+empty range, with the database faked."""
+import asyncio
+import warnings
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from arora_data import forex, stock
+
+# Made-up bars in the shape of the table: the day before and the day of a 4:1 split.
+BARS = [
+    {"date": date(2020, 8, 28), "open": Decimal("400.10"), "high": Decimal("404.00"), "low": Decimal("398.00"),
+     "close": Decimal("402.00"), "volume": 1000000, "split_factor": Decimal("0.25"),
+     "total_return_factor": Decimal("0.95"), "currency": "USD", "exchange": None},
+    {"date": date(2020, 8, 31), "open": Decimal("100.50"), "high": Decimal("102"), "low": Decimal("99"),
+     "close": Decimal("101.00"), "volume": None, "split_factor": Decimal("1"),
+     "total_return_factor": Decimal("0.95"), "currency": "USD", "exchange": None},
+]
+START, END = date(2020, 8, 1), date(2020, 9, 30)
+
+
+@pytest.fixture
+def db(monkeypatch):
+    reads = []
+    stored = {"AAPL": BARS, "BRK-B": []}  # BRK-B is stored, with no bar in the range
+
+    async def read(sql, *args):
+        reads.append((sql, *args))
+        if sql == stock._KNOWN_SQL:
+            return [{"?column?": 1}] if args[0] in stored else []
+        assert sql == stock._STOCK_SQL
+        return [dict(b) for b in stored.get(args[0], [])]
+
+    monkeypatch.setattr(stock, "_read", read)
+    return reads
+
+
+def test_stock_gives_the_stored_bars_with_the_ticker(db):
+    got = asyncio.run(stock.stock("AAPL", START, END))
+    assert [b.model_dump() for b in got] == [{"ticker": "AAPL", **b, "quote": None, "quote_date": None} for b in BARS]
+    assert db == [(stock._STOCK_SQL, "AAPL", START, END)]
+
+
+def test_stock_sql_reads_one_ticker_in_the_us_region_in_the_range_oldest_first():
+    assert "WHERE ticker = $1 AND region = 'us' AND date >= $2 AND date <= $3" in stock._STOCK_SQL
+    assert stock._STOCK_SQL.rstrip().endswith("ORDER BY date")
+    assert "WHERE ticker = $1 AND region = 'us' LIMIT 1" in stock._KNOWN_SQL
+
+
+def test_stock_ticker_key(db):
+    assert asyncio.run(stock.stock(" brk.b ", START, END)) == []
+    assert db[0] == (stock._STOCK_SQL, "BRK-B", START, END)
+    assert {b.ticker for b in asyncio.run(stock.stock(" aapl ", START, END))} == {"AAPL"}
+
+
+def test_stock_default_end_is_today_in_eastern_time(db, monkeypatch):
+    monkeypatch.setattr(stock, "today_et", lambda: date(2020, 9, 1))
+    asyncio.run(stock.stock("AAPL", START))
+    assert db[0] == (stock._STOCK_SQL, "AAPL", START, date(2020, 9, 1))
+
+
+def test_stored_ticker_with_no_bar_in_the_range_gives_an_empty_list(db):
+    assert asyncio.run(stock.stock("BRK-B", START, END)) == []
+    assert db == [(stock._STOCK_SQL, "BRK-B", START, END), (stock._KNOWN_SQL, "BRK-B")]
+
+
+@pytest.mark.parametrize("ticker", ["ZZZZ", "", None, 5])
+def test_unknown_ticker_raises(db, ticker):
+    with pytest.raises(ValueError, match=r"^market.daily_prices has no ticker "):
+        asyncio.run(stock.stock(ticker, START, END))
+    assert [sql for sql, *_ in db] == [stock._STOCK_SQL, stock._KNOWN_SQL]
+
+
+def test_start_after_end_raises_before_any_read(db):
+    with pytest.raises(ValueError, match="start must be on or before end"):
+        asyncio.run(stock.stock("AAPL", END, START))
+    assert db == []
+
+
+def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeypatch):
+    # use() patches these globally: setting each to itself first makes monkeypatch restore them afterwards.
+    from arora_data import _db, _readers, fred
+    for obj, attr in [(_db, "_pool"), (stock, "_read"), (forex, "_stored"), (_readers, "_read_prices"),
+                      (warnings, "formatwarning")]:
+        monkeypatch.setattr(obj, attr, getattr(obj, attr))
+    monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "market"))
+    import _synthetic_stock  # pyright: ignore[reportMissingImports] (on sys.path at run time)
+
+    _synthetic_stock.use()
+    bars = asyncio.run(stock.stock("aapl", date(2020, 8, 27), date(2020, 9, 1)))
+    assert [b.date for b in bars] == [date(2020, 8, 27), date(2020, 8, 28), date(2020, 8, 31), date(2020, 9, 1)]
+    before, after = bars[1], bars[2]
+    assert (before.split_factor, after.split_factor) == (Decimal("0.25"), 1)
+    assert before.close is not None and after.close is not None  # no quote: the stored prices
+    assert Decimal("0.8") < after.close / (before.close * before.split_factor) < Decimal("1.2")  # the split, not a crash
+    assert before.total_return_factor == after.total_return_factor < 1  # no quarter end between them, many after
+    newest = asyncio.run(stock.stock("MSFT", date(2026, 1, 1)))[-1]
+    assert (newest.split_factor, newest.total_return_factor) == (1, 1)
+    with pytest.raises(ValueError, match="market.daily_prices has no ticker"):
+        asyncio.run(stock.stock("ZZZZ", date(2026, 1, 1)))
+    with pytest.raises(RuntimeError, match="synthetic data has no database"):
+        asyncio.run(fred.fred("DFF", date(2026, 1, 1)))  # a read it does not replace must not reach prod
+
+
+def _rate(day, open_, close):
+    return forex.FxBar(pair="USDEUR", date=day, route="inverted", open=None if open_ is None else Decimal(open_),
+                       high=None, low=None, close=Decimal(close), volume=None, vwap=None)
+
+
+@pytest.fixture
+def fx(db, monkeypatch):
+    """forex() with USD/EUR from 2020-08-28 (a Friday): no rate on Monday 2020-08-31."""
+    calls = []
+    rates = [_rate(date(2020, 8, 28), "0.84", "0.85")]
+
+    async def stored():
+        calls.append("stored")
+        return {"EURUSD", "USDJPY"}
+
+    async def fake(base, quote, start, end):
+        calls.append((base, quote, start, end))
+        return [r for r in rates if start <= r.date <= end]
+
+    monkeypatch.setattr(forex, "_stored", stored)
+    monkeypatch.setattr(forex, "forex", fake)
+    return calls, rates
+
+
+def test_a_quote_converts_open_and_close_with_the_carry_and_drops_high_and_low(db, fx):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got = asyncio.run(stock.stock("AAPL", START, END, quote=" eur "))
+    assert [(b.date, b.open, b.high, b.low, b.close, b.quote, b.quote_date) for b in got] == [
+        (date(2020, 8, 28), Decimal("336.084"), None, None, Decimal("341.7"), "EUR", date(2020, 8, 28)),
+        (date(2020, 8, 31), Decimal("85.425"), None, None, Decimal("85.85"), "EUR", date(2020, 8, 28))]  # the carry
+    assert [(b.volume, b.split_factor, b.total_return_factor, b.currency) for b in got] == [
+        (r["volume"], r["split_factor"], r["total_return_factor"], "USD") for r in BARS]
+    assert fx[0] == ["stored", ("USD", "EUR", START - timedelta(days=14), END)]
+    assert db == [(stock._STOCK_SQL, "AAPL", START, END)]
+
+
+def test_a_bar_before_the_first_rate_stays_with_no_prices_and_a_warning(db, fx):
+    fx[1][:] = [_rate(date(2020, 8, 31), "0.86", "0.87")]
+    with pytest.warns(UserWarning, match="^1 bars of AAPL are before the first EUR rate of their currency"):
+        got = asyncio.run(stock.stock("AAPL", START, END, quote="EUR"))
+    assert [(b.date, b.open, b.close, b.quote_date, b.volume) for b in got] == [
+        (date(2020, 8, 28), None, None, None, 1000000),
+        (date(2020, 8, 31), Decimal("86.43"), Decimal("87.87"), date(2020, 8, 31), None)]
+
+
+def test_a_bar_already_in_the_quote_stays_as_stored(db, fx):
+    got = asyncio.run(stock.stock("AAPL", START, END, quote="usd"))
+    stored = [{"ticker": "AAPL", **b, "quote": "USD", "quote_date": None} for b in BARS]
+    assert [b.model_dump() for b in got] == stored
+    assert fx[0] == ["stored"]  # no forex read
+
+
+@pytest.mark.parametrize("quote", ["XXX", "ALL", "", 5])
+def test_a_quote_that_forex_cannot_price_raises_before_the_stock_read(db, fx, quote):
+    with pytest.raises(ValueError, match="use a currency that forex\\(\\) can price, or None for the stored prices"):
+        asyncio.run(stock.stock("AAPL", START, END, quote=quote))
+    assert db == []
+
+
+def test_synthetic_stock_has_a_eur_quote_from_2000(monkeypatch):
+    from arora_data import _db, _readers
+    for obj, attr in [(_db, "_pool"), (stock, "_read"), (forex, "_stored"), (_readers, "_read_prices"),
+                      (warnings, "formatwarning")]:
+        monkeypatch.setattr(obj, attr, getattr(obj, attr))
+    monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "market"))
+    import _synthetic_stock  # pyright: ignore[reportMissingImports] (on sys.path at run time)
+
+    _synthetic_stock.use()
+    with pytest.warns(UserWarning, match="^2 bars of AAPL are before the first EUR rate"):
+        bars = asyncio.run(stock.stock("AAPL", date(1999, 12, 30), date(2000, 1, 4), quote="EUR"))
+    assert [(b.date, b.close is None, b.quote_date) for b in bars] == [
+        (date(1999, 12, 30), True, None), (date(1999, 12, 31), True, None), (date(2000, 1, 3), False, date(2000, 1, 3)),
+        (date(2000, 1, 4), False, date(2000, 1, 4))]
+    with pytest.raises(ValueError, match="'JPY': use a currency that forex"):
+        asyncio.run(stock.stock("AAPL", date(2000, 1, 3), quote="JPY"))
+    with pytest.raises(RuntimeError, match="synthetic data has no other price read"):
+        asyncio.run(_readers._read_prices("forex.prices", "USDJPY", date(2000, 1, 3), date(2000, 1, 4)))
