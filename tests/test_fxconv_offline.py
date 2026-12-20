@@ -34,6 +34,10 @@ def test_max_carry_limits_the_carry():
     assert _fxconv.rates(FX, max_carry=timedelta(0))(date(2026, 1, 3)) is None
 
 
+def test_a_bar_of_the_day_with_no_open_gives_its_close_for_both():
+    assert _fxconv.rates([bar(FRI, None, "0.91")])(FRI) == (Decimal("0.91"), Decimal("0.91"), FRI)
+
+
 def test_times_keeps_the_digits_of_forex():
     assert _fxconv.times(Decimal("1.23456789012345"), Decimal("1")) == Decimal("1.23456789012")
 

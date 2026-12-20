@@ -21,22 +21,25 @@ FX_LOOKBACK = dt.timedelta(days=14)
 times = Context(prec=forex.SIG_DIGITS).multiply  # the digits of forex(): a longer Decimal makes to_df() raise
 
 
+# shortcut: no caller passes max_carry yet, so a carry has no age limit (USDARS has a 428-day hole); the default
+# for the callers is an operator decision.
 def rates(fx: list[forex.FxBar], max_carry: dt.timedelta | None = None
-          ) -> Callable[[dt.date], tuple[Decimal | None, Decimal, dt.date] | None]:
+          ) -> Callable[[dt.date], tuple[Decimal, Decimal, dt.date] | None]:
     """lookup(day) -> (rate_open, rate_close, quote_date) from fx, oldest first. The bar of the day, else the close
     of the latest earlier bar for open and close alike. None before the first bar, or when the carry is longer than
     max_carry (None: no limit)."""
     days = [r.date for r in fx]
 
-    def lookup(day: dt.date) -> tuple[Decimal | None, Decimal, dt.date] | None:
+    def lookup(day: dt.date) -> tuple[Decimal, Decimal, dt.date] | None:
         i = bisect.bisect_right(days, day) - 1
         if i < 0:
             return None  # before the first rate: nothing to carry
         r = fx[i]
         if max_carry is not None and day - r.date > max_carry:
             return None
-        # A carried rate is the close of the last day the pair traded, for open and close alike.
-        return (r.open if r.date == day else r.close), r.close, r.date
+        # A carried rate is the close of the last day the pair traded, for open and close alike. A bar with no open
+        # (a crossed pair can lack one) gives its close for both.
+        return (r.open if r.date == day and r.open is not None else r.close), r.close, r.date
 
     return lookup
 

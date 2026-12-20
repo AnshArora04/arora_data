@@ -161,6 +161,13 @@ def test_an_index_already_in_the_quote_is_served_as_stored(db):
     assert db == ["^GSPC"]
 
 
+def test_an_empty_quote_is_the_stored_level(db):
+    stored = run("^GSPC")
+    rows = run("^GSPC", quote="")
+    assert [(r.route, r.quote, r.high, r.close) for r in rows] == [("stored", "", r.high, r.close) for r in stored]
+    assert db == ["^GSPC", "^GSPC"]  # no forex read
+
+
 def test_no_quote_is_the_stored_level(db):
     assert [(r.quote, r.route, r.quote_date) for r in run("^GSPC")] == [(None, "stored", None)] * 2
 

@@ -199,7 +199,7 @@ async def index(base: str, start: dt.date, end: dt.date | None = None, quote: st
             raise ValueError(f"{symbol} has no currency to convert from: leave quote out")
         picked = [s for s in picked if currency[s]]
     # forex first, so a bad quote raises before any index read starts; one read per currency, not per index.
-    fx = await _fxconv.read_rates([currency[s] for s in picked], quote, start, end) if quote else {}
+    fx = await _fxconv.read_rates([c for s in picked if (c := currency[s])], quote, start, end) if quote else {}
     # The pool caps how many of these reads run at once.
     read = await asyncio.gather(*(_readers._read_prices(_TABLE, s, start, end) for s in picked))
     return [row for s, bars in zip(picked, read) for row in _convert(s, quote, bars, fx.get(currency[s]))]
