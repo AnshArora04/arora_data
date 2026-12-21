@@ -266,6 +266,13 @@ def test_commodities_carry_a_rate_7_days_at_most_over_the_usdars_hole():
     assert all(r.open is None and r.quote_date is None for r in gap)
 
 
+def test_commodities_in_a_hole_of_the_rates_keep_their_rows_with_no_prices():
+    # The read window (start - 14 days) of 1997-12 is inside the USDARS hole: the rows stay, with a warning (QA ba72874).
+    with pytest.warns(UserWarning, match="rows have no ARS rate in the 7 days up to their date"):
+        rows = sync.commodities("GC", date(1997, 12, 1), date(1997, 12, 31), "ars")
+    assert rows and all(r.close is None and r.quote_date is None and r.route == "crossed" for r in rows)
+
+
 def test_commodities_all_serves_every_mapped_symbol():
     assert {s for s, *_ in commodities.COMMODITIES.values()} <= {s.key for s in sync.list_series("commodities", "prices")}
     assert {r.commodity for r in sync.commodities("ALL", *_last_days(10))} == set(commodities.COMMODITIES)

@@ -16,6 +16,7 @@ from decimal import Context, Decimal
 
 from arora_data import forex
 
+_FIRST = dt.date(1900, 1, 1)  # before any stored rate
 MAX_CARRY = dt.timedelta(days=7)  # the oldest rate that a day can carry
 # The first days of a range carry a rate from before start: read at least MAX_CARRY before it.
 FX_LOOKBACK = dt.timedelta(days=14)
@@ -56,5 +57,15 @@ async def read_rates(currencies: Iterable[str], quote: str, start: dt.date, end:
     """forex(c, quote, start - FX_LOOKBACK, end) for each currency c other than quote, one read for each currency.
     A bad quote raises the ValueError of forex()."""
     need = sorted({c for c in currencies if c != quote})
-    return dict(zip(need, await asyncio.gather(*(forex.forex(c, quote, start - FX_LOOKBACK, end) for c in need)),
-                    strict=True))
+    return dict(zip(need, await asyncio.gather(*(_window(c, quote, start, end) for c in need)), strict=True))
+
+
+async def _window(currency: str, quote: str, start: dt.date, end: dt.date) -> list[forex.FxBar]:
+    """The rates of the read window, with the latest older rate first when the window does not reach start. Thus a
+    day in a hole (a gap) is not taken for a day before the first rate of the pair."""
+    bars = await forex.forex(currency, quote, start - FX_LOOKBACK, end)
+    if bars and bars[0].date <= start:
+        return bars
+    # shortcut: this reads the older history of the pair (only for a window in a hole or before the first rate).
+    older = await forex.forex(currency, quote, _FIRST, start - FX_LOOKBACK - dt.timedelta(days=1))
+    return older[-1:] + bars  # only its existence matters: it is more than 14 days older than start

@@ -208,6 +208,7 @@ async def index(base: str, start: dt.date, end: dt.date | None = None, quote: st
     fx = await _fxconv.read_rates([c for s in picked if (c := currency[s])], quote, start, end) if quote else {}
     # The pool caps how many of these reads run at once.
     read = await asyncio.gather(*(_readers._read_prices(_TABLE, s, start, end) for s in picked))
-    rows = [row for s, bars in zip(picked, read, strict=True) for row in _convert(s, quote, bars, fx.get(currency[s]))]
+    rows = [row for s, bars in zip(picked, read, strict=True)
+            for row in _convert(s, quote, bars, fx.get(currency[s] or ""))]
     _fxconv.no_rate(rows, quote)
     return rows

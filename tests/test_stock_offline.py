@@ -139,7 +139,8 @@ def test_a_quote_converts_open_and_close_with_the_carry_and_drops_high_and_low(d
         (date(2020, 8, 31), Decimal("85.425"), None, None, Decimal("85.85"), "EUR", date(2020, 8, 28))]  # the carry
     assert [(b.volume, b.split_factor, b.total_return_factor, b.currency) for b in got] == [
         (r["volume"], r["split_factor"], r["total_return_factor"], "USD") for r in BARS]
-    assert fx[0] == ["stored", ("USD", "EUR", START - timedelta(days=14), END)]
+    assert fx[0] == ["stored", ("USD", "EUR", START - timedelta(days=14), END),
+                     ("USD", "EUR", date(1900, 1, 1), START - timedelta(days=15))]  # the window starts after START
     assert db == [(stock._STOCK_SQL, "AAPL", START, END)]
 
 
