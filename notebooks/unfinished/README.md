@@ -34,7 +34,7 @@ Coverage report: `reports/coverage_2026-11-27/dbnomics.md`. Plan row: DBN-ADD.
 
 The table holds 62 series and 36,602 rows. They are equal to DBnomics. But on 2026-11-27, 53 of the 62 series are
 stale, because DBnomics stopped its reads of the OECD, Eurostat, the BIS and the World Bank. `dbnomics_series()`
-gives a `stale` flag for each series.
+gives a `stale` flag for each series, and `dbnomics()` gives it on each row (operator decision of 2026-12-20).
 
 **1. Desired coverage** (the report's gaps that DBnomics has now, ranks 1 to 6):
 

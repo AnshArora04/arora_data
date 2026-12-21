@@ -145,3 +145,32 @@ def test_stale_is_none_without_a_value_or_a_known_frequency():
     assert _readers._stale(None, "monthly", TODAY) is None
     assert _readers._stale(date(2026, 1, 1), "semiannual", TODAY) is None
     assert _readers._stale(date(2026, 1, 1), None, TODAY) is None
+
+
+def test_each_row_has_the_stale_flag_of_its_series_and_the_rows_are_otherwise_the_same(db, monkeypatch):
+    # On TODAY, US_CLI (latest 2026-05-01) is stale and EA_HICP (latest 2026-09-01) is fresh.
+    monkeypatch.setitem(VALUES, EA_HICP, [(M1, "2.6"), (M2, None), (M3, "3.2")])
+    cli, hicp = run(US_CLI), run(EA_HICP)
+    assert [v.stale for v in cli] == [True, True] and [v.stale for v in hicp] == [False, False]
+    assert [v.model_dump(exclude={"stale"}) for v in cli + hicp] == [
+        _readers.IndicatorValue(series_id=i, name=s.name, date=d, value=Decimal(x), units=s.units).model_dump()
+        for i, s in ((US_CLI, STORED[3]), (EA_HICP, STORED[1])) for d, x in VALUES[i] if x is not None]
+    # A range that ends long before today has the same flag.
+    assert [v.stale for v in run(US_CLI, M1, M1)] == [True]
+
+
+def test_a_row_of_a_series_with_an_unknown_frequency_has_stale_none(db, monkeypatch):
+    semi = series("S.X", "NEW/SEMI", "Semiannual – test", "index", "semiannual", None, M1, M3)
+
+    async def stored(sql):
+        return [*STORED, semi]
+
+    monkeypatch.setattr(dbnomics._readers, "_indicator_series", stored)
+    monkeypatch.setitem(VALUES, "S.X", [(M1, "1.5"), (M3, "1.7")])
+    assert [(v.series_id, v.value, v.stale) for v in run("S.X")] == [("S.X", Decimal("1.5"), None),
+                                                                      ("S.X", Decimal("1.7"), None)]
+
+
+def test_end_is_today_by_default(db):
+    assert [v.date for v in asyncio.run(dbnomics.dbnomics(US_CLI, M1))] == [M1, M3]
+    assert db == ["series", ("indicators.dbnomics", US_CLI, M1, TODAY, CLI)]

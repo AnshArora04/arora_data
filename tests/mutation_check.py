@@ -491,7 +491,17 @@ MUTATIONS = [
     ("sync.py", "usda = _sync(_usda.usda)", "usda = None"),
     ("sync.py", "usda_series = _sync(_usda.usda_series)", "usda_series = None"),
     # dbnomics: as usda, plus the country and stale rules.
-    ("dbnomics.py", "_indicator(_TABLE, dbnomics_series, _HINT", "_indicator(_TABLE, dbnomics_series, \"DBnomics\""),
+    ("dbnomics.py", "await dbnomics_series(), _HINT)", "await dbnomics_series(), \"DBnomics\")"),
+    # dbnomics(): the body of _readers._indicator, with the series' stale flag on each row.
+    ("dbnomics.py", "    end = end or today_et()\n", "    end = end or start\n"),
+    ("dbnomics.py", "    _readers._check_range(start, end)\n", ""),
+    ("dbnomics.py", "picked.series_id, start, end, picked.dataset)", "picked.series_id, start, end, None)"),
+    ("dbnomics.py", "name=picked.name, date=v.date", "name=None, date=v.date"),
+    ("dbnomics.py", "date=v.date, value=v.value", "date=start, value=v.value"),
+    ("dbnomics.py", "units=picked.units,", "units=None,"),
+    ("dbnomics.py", "stale=picked.stale)", "stale=True)"),
+    ("dbnomics.py", "stale=picked.stale)", "stale=picked.stale is True)"),
+    ("dbnomics.py", "for v in values if v.value is not None]", "for v in values]"),
     ("dbnomics.py", '_select(stored, "DBnomics", dataset, frequency)', '_select(stored, "USDA", dataset, frequency)'),
     ("dbnomics.py", '"DBnomics", dataset, frequency)', '"DBnomics", frequency, dataset)'),
     ("dbnomics.py", "min(date) FILTER (WHERE value IS NOT NULL) AS first_date", "max(date) FILTER (WHERE value IS NOT NULL) AS first_date"),

@@ -23,9 +23,10 @@ The functions give the rows as the table stores them, with these rules:
   rate it is the currency ("EUR"). A dataset that _AREA does not name gives None. The geo column of the table is NULL.
 - stale is True when today (US/Eastern) is after the latest date with a value plus 2 periods of the series' frequency
   plus 120 days (_readers._stale). The 120 days allow for the time from the end of a period to its publication. Many
-  series stop at
-  DBnomics when DBnomics stops its reads of a provider (on 2026-11-27: OECD, Eurostat, BIS and the World Bank). stale
-  is None for a series with no value or with a frequency that is not daily, weekly, monthly, quarterly or annual.
+  series stop at DBnomics when DBnomics stops its reads of a provider (on 2026-11-27: OECD, Eurostat, BIS and the World
+  Bank). stale is None for a series with no value or with a frequency that is not daily, weekly, monthly, quarterly or
+  annual. dbnomics_series() gives stale for each series. dbnomics() gives the stale flag of its series on each row. The
+  range of the call does not change the flag. The functions do not remove a stale series or its rows.
 """
 from __future__ import annotations
 
@@ -88,7 +89,10 @@ class DbnomicsSeries(_readers.IndicatorSeries):
     stale: bool | None
 
 
-DbnomicsValue = _readers.IndicatorValue
+class DbnomicsValue(_readers.IndicatorValue):
+    """One DBnomics value, with the stale flag of its series."""
+
+    stale: bool | None
 
 
 def _country(dataset: str, series_id: str) -> str | None:
@@ -120,7 +124,18 @@ async def dbnomics(series: str, start: dt.date, end: dt.date | None = None) -> l
     DBnomics, with the data of its original provider (OECD, Eurostat, BIS, European Commission, World Bank or ECB).
 
     series is the id or the name of a series from dbnomics_series(), for example "USA.M.LI.IX._Z.AA.IX._Z.H" (any
-    case). The function does not give periods with no value. It does not check stale: dbnomics_series() gives it. An
-    unknown series, or a name of two series, raises ValueError.
+    case). The function does not give periods with no value. An unknown series, or a name of two series, raises
+    ValueError.
+
+    Each row has the stale flag of its series, as dbnomics_series() gives it. stale is True when today (US/Eastern) is
+    after the latest date of the series with a value plus 2 periods of its frequency plus 120 days. All rows of one
+    call have the same flag, also when end is long before today. The function does not remove stale rows.
     """
-    return await _readers._indicator(_TABLE, dbnomics_series, _HINT, series, start, end)
+    # As _readers._indicator, but the rows keep the series' stale flag.
+    end = end or today_et()
+    _readers._check_range(start, end)
+    picked = _readers._resolve(series, await dbnomics_series(), _HINT)
+    values = await _readers._read_values(_TABLE, picked.series_id, start, end, picked.dataset)
+    return [DbnomicsValue(series_id=picked.series_id, name=picked.name, date=v.date, value=v.value, units=picked.units,
+                          stale=picked.stale)
+            for v in values if v.value is not None]
