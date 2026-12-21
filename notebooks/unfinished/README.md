@@ -702,7 +702,7 @@ close in another currency with forex(); a bar before the first rate, or with no 
 with no prices and a warning (operator decisions of 2026-12-20). The synthetic data has one made-up pair, EURUSD from 2000-01-03.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_proof.md` (PASS on values, row counts,
-order and the NVDA split, 2026-12-20). 2 data gaps for Control: D1a, the history from 1990 is only for the tickers of
+order and a 10:1 split, 2026-12-20). 2 data gaps for Control: D1a, the history from 1990 is only for the tickers of
 the P3 backfill plan (47 active tickers start in 2026-10 to 12, 165 delisted tickers have no bar); D1b, 21 active
 tickers start years after `price_history`, because the raw FMP series starts there.
 
@@ -720,8 +720,8 @@ the docstring states the facts of 2026-12-18. Rerun after 1 to 3.
 155,309 rows of 2,047 tickers on 2026-12-19, ex-dates from 1970-01-19 to 2027-10-14 (533 declared dividends).
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/dividends_proof.md` (PASS on values, row
-counts, order and the docstring counts, 2026-12-20). 1 docstring deviation (D1): for TR, adj_dividend is not dividend
-divided by the later split ratios in 138 of 170 rows.
+counts, order and the docstring counts, 2026-12-20). 1 docstring deviation (D1): for one ticker, adj_dividend is not
+dividend divided by the later split ratios in most of its rows.
 
 **2. Backend clean:** [ ] the Coverage report lists the open findings.
 

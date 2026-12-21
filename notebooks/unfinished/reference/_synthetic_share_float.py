@@ -4,7 +4,7 @@ data.
 use() points share_float() at made-up rows and blocks every other read of the database. The tickers are real tickers,
 so the notebook calls are the same with real data. The values are made up from a seeded random generator, thus they
 are the same on each run: one row each Friday from 2026-06-19 to 2026-12-18, with a jump in the free float of BRK-B
-on 2026-12-11 like the jump that the real data has. Nothing here is FMP data.
+on a made-up date (2026-11-13), the kind of jump that FMP gives. Nothing here is FMP data.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used. Do not commit the
 outputs of a real-data run.
@@ -30,7 +30,7 @@ def _rows(ticker: str) -> list[dict]:
     pct = Decimal(f"{rng.uniform(60, 99.9):.4f}")
     rows = []
     for day in _FRIDAYS:
-        if ticker == "BRK-B" and day >= dt.date(2026, 12, 11):
+        if ticker == "BRK-B" and day >= dt.date(2026, 11, 13):
             pct = Decimal("0.2500")  # made up: the kind of jump that FMP gives with no corporate action
         rows.append({"ticker": ticker, "date": day, "free_float_pct": pct,
                      "float_shares": (outstanding * pct / 100).quantize(Decimal(1)), "outstanding_shares": outstanding})

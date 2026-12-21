@@ -1693,6 +1693,9 @@ def test_dividends_read_is_index_backed():
 def test_splits_is_the_table():
     got = sync._sync(splits.splits)("aapl", date(2000, 1, 1), date(2020, 12, 31))
     assert got and {s.ticker for s in got} == {"AAPL"} and all(s.numerator > 0 and s.denominator > 0 for s in got)
+    in_range = query("SELECT date, numerator, denominator FROM market.stock_splits WHERE ticker = 'AAPL'"
+                     " AND date >= $1 AND date <= $2 ORDER BY date", date(2000, 1, 1), date(2020, 12, 31))
+    assert [s.model_dump(exclude={"ticker"}) for s in got] == [dict(r) for r in in_range]  # both bounds apply
     rows = query("SELECT date, numerator, denominator FROM market.stock_splits WHERE ticker = 'AAPL' ORDER BY date")
     assert [s.model_dump(exclude={"ticker"}) for s in sync._sync(splits.splits)("AAPL")] == [dict(r) for r in rows]
     assert sync._sync(splits.splits)("ZZZZQ") == []
