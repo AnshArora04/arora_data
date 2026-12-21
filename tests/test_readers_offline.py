@@ -121,6 +121,7 @@ def test_read_gives_each_row_as_a_dict_and_sends_the_args(conn, monkeypatch):
 @pytest.mark.parametrize("frequency, latest, last_fresh_day", [
     ("daily", date(2026, 11, 6), date(2026, 11, 23)),       # Friday: next Monday 11-09, + 10 business days
     ("daily", date(2026, 11, 4), date(2026, 11, 19)),       # Wednesday: next Thursday 11-05, + 10 business days
+    ("daily", date(2026, 11, 5), date(2026, 11, 22)),       # Thursday: Friday 11-06 + 10 business days + the weekend
     ("weekly", date(2026, 11, 4), date(2026, 12, 26)),      # the next week ends 11-11: + 45 days
     ("monthly", date(2026, 10, 1), date(2027, 2, 28)),      # the next month ends 2026-11-30: + 90 days
     ("monthly", date(2026, 10, 15), date(2027, 2, 28)),     # any day of the month has the same next month
@@ -159,6 +160,8 @@ def test_period_end_is_the_last_day_of_the_period_of_the_stored_date(frequency, 
     ("Q.U2.EUR.4F.CR.DCGDPG.RO", "quarterly", date(2026, 4, 1), date(2027, 3, 29)),         # the same
     ("DEXCHUS", "daily", date(2026, 12, 11), date(2027, 1, 11)),            # Mon 12-14 + 20 business days, not 10
     ("D.U2.EUR.4F.KR.DFR.LEV", "daily", date(2026, 12, 11), date(2027, 1, 11)),  # the same
+    ("DCOILWTICO", "daily", date(2026, 12, 11), date(2027, 1, 11)),        # EIA: the same
+    ("DHHNGSP", "daily", date(2026, 12, 11), date(2027, 1, 11)),           # EIA: the same
 ])
 def test_a_series_with_a_release_lag_has_its_own_margin(series_id, frequency, latest, last_fresh_day):
     after = date.fromordinal(last_fresh_day.toordinal() + 1)

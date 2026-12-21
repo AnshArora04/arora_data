@@ -37,8 +37,9 @@ stale, because DBnomics stopped its reads of the OECD, Eurostat, the BIS and the
 gives a `stale` flag for each series, and `dbnomics()` gives no rows and one warning for a stale series (operator
 decision of 2026-12-20, "Replace + hide"). From 2026-12-21 `dbnomics_series()` uses the shared rule of Control: stale
 after the end of the period after the latest period, plus 10 business days (daily), 45 days (weekly), 90 days
-(monthly), 120 days (quarterly) or 18 months (annual), and 180 days for 2 ECB series. On 2026-12-21 that hides 53 of
-the 68 series, the same 53 as the old rule.
+(monthly), 120 days (quarterly) or 18 months (annual), and 180 days for 2 ECB series (a quarterly release about 6
+months after the quarter) and 20 business days for the ECB deposit facility rate D.U2.EUR.4F.KR.DFR.LEV (a weekly
+DBnomics run). On 2026-12-21 that hides 53 of the 68 series, the same 53 as the old rule.
 
 **1. Desired coverage** (the report's gaps that DBnomics has now, ranks 1 to 6):
 

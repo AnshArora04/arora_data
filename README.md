@@ -201,7 +201,7 @@ the stored tenors, and `cubic_par` can overshoot between them.
   `fred(" effective FED funds rate ")` are the same call.
 - **No stale data.** A series is stale when today (US/Eastern) is after the end of the period after its latest
   period, plus a release lag: 10 business days (daily), 45 days (weekly), 90 days (monthly), 120 days (quarterly) or
-  18 months (annual); 3 series have their own lag. Thus a quarterly series with Q3 as its latest quarter is served
+  18 months (annual); 13 series have their own lag (`_readers._RELEASE_LAG`, each with its reason). Thus a quarterly series with Q3 as its latest quarter is served
   until 120 days after the end of Q4. The value function then gives no rows and one warning; the series list still
   gives the series with `stale=True`.
   Census keeps its own rule, Treasury yields stop after 10 business days and the Damodaran data after 15 months.

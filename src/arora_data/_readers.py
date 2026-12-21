@@ -233,6 +233,7 @@ _RELEASE_LAG = {
     "WRMFNS": (60, "Fed H.6 is a monthly release"),
     **{s: (20, _H10) for s in ("DEXCHUS", "DEXINUS", "DEXKOUS", "DEXMXUS", "DTWEXAFEGS", "DTWEXBGS", "THREEFYTP10")},
     "D.U2.EUR.4F.KR.DFR.LEV": (20, "weekly DBnomics run"),
+    **{s: (20, "EIA spot prices: weekly update") for s in ("DCOILWTICO", "DHHNGSP")},
     "Q.U2._T.N._TR.TVAL.4D0.TB.N.IX": (180, "ECB quarterly release about 6 months after the quarter"),
     "Q.U2.EUR.4F.CR.DCGDPG.RO": (180, "ECB quarterly release about 6 months after the quarter"),
 }

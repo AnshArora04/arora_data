@@ -1242,6 +1242,8 @@ MUTATIONS = [
     ("_readers.py", '"WRMFNS": (60,', '"WRMFNS": (59,'),
     ("_readers.py", '    **{s: (20, _H10) for s in ("DEXCHUS", "DEXINUS"', '    **{s: (10, _H10) for s in ("DEXCHUS", "DEXINUS"'),
     ("_readers.py", '"D.U2.EUR.4F.KR.DFR.LEV": (20,', '"D.U2.EUR.4F.KR.DFR.LEV": (10,'),
+    ("_readers.py", '**{s: (20, "EIA spot prices: weekly update")', '**{s: (10, "EIA spot prices: weekly update")'),
+    ("_readers.py", 'for s in ("DCOILWTICO", "DHHNGSP")}', 'for s in ("DCOILWTICO",)}'),
     ("_readers.py", "(lag or _DAILY_BUSINESS_DAYS) + 1)", "_DAILY_BUSINESS_DAYS + 1)"),
     ("_readers.py", "    if lag is not None:\n        return end + dt.timedelta(days=lag)\n", ""),
     ("_readers.py", '"Q.U2._T.N._TR.TVAL.4D0.TB.N.IX": (180,', '"Q.U2._T.N._TR.TVAL.4D0.TB.N.IX": (179,'),
