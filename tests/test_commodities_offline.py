@@ -190,3 +190,24 @@ def test_a_range_in_a_hole_of_the_rates_keeps_its_rows_with_no_prices(db, monkey
     with pytest.warns(UserWarning, match="^3 rows have no EUR rate in the 7 days up to their date"):
         rows = run("GC", "EUR")
     assert [(r.date, r.close, r.quote_date) for r in rows] == [(D1, None, None), (D2, None, None), (D3, None, None)]
+
+
+def test_early_dates_are_the_measured_change_points_of_served_codes():
+    # Measured on prod 2026-12-21: the first trading day after Labor Day 2023, the first Monday holiday with no row.
+    assert cm.EARLY_DATES == dict.fromkeys(("CC", "GF", "LB", "LE", "OJ"), date(2023, 9, 5))
+    assert set(cm.EARLY_DATES) <= set(cm.COMMODITIES)
+
+
+def test_bars_before_the_change_point_are_not_served_with_1_warning(db, monkeypatch):
+    # Coverage CALENDAR_AUDIT.md C2: FMP dates the older LB, GF, LE, OJ and CC bars 1 day early.
+    first = cm.EARLY_DATES["LB"]
+    before, after = first - timedelta(days=4), first + timedelta(days=1)
+    monkeypatch.setitem(DATA["commodities.prices"], "LBUSD", [bar(before, "500"), bar(first, "510"), bar(after, "520")])
+    with pytest.warns(UserWarning) as got:
+        rows = run("LB", start=before, end=after)
+    assert [str(w.message) for w in got] == [f"LB: bars before {first} not served: dates 1 day early at the source"]
+    assert [(r.date, r.close) for r in rows] == [(first, Decimal("510")), (after, Decimal("520"))]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert [r.date for r in run("LB", start=first, end=after)] == [first, after]  # from the change point: no warning
+        assert [r.date for r in run("GC", start=before)] == [D1, D2, D3]  # no change point: nothing dropped

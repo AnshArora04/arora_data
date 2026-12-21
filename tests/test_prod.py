@@ -282,6 +282,18 @@ def test_commodities_in_a_hole_of_the_rates_keep_their_rows_with_no_prices():
     assert rows and all(r.close is None and r.quote_date is None and r.route == "crossed" for r in rows)
 
 
+@pytest.mark.parametrize("code", sorted(commodities.EARLY_DATES))
+def test_commodities_early_dated_history_is_not_served(code):
+    # Coverage CALENDAR_AUDIT.md C2 (operator 2026-12-21, 5b): the table keeps the old rows; commodities() drops them.
+    first = commodities.EARLY_DATES[code]
+    start, end = first - timedelta(days=60), first + timedelta(days=30)
+    stored = sync._sync(_readers._read_prices)("commodities.prices", commodities.COMMODITIES[code][0], start, end)
+    assert any(b.date < first for b in stored)
+    with pytest.warns(UserWarning, match=f"^{code}: bars before {first} not served: dates 1 day early at the source"):
+        rows = sync.commodities(code, start, end)
+    assert rows and [r.date for r in rows] == [b.date for b in stored if b.date >= first]
+
+
 def test_commodities_all_serves_every_mapped_symbol():
     assert {s for s, *_ in commodities.COMMODITIES.values()} <= {s.key for s in sync.list_series("commodities", "prices")}
     assert {r.commodity for r in sync.commodities("ALL", *_last_days(10))} == set(commodities.COMMODITIES)

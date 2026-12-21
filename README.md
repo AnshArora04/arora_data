@@ -164,7 +164,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `valuation(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP daily valuation ratios of one stock (P/E, PEG, P/B, P/S, EV/EBITDA, EV/revenue) with the enterprise value and the market cap, from 2026-04-10 (all trading days from 2026-07-30). No quote argument (no stored currency). FMP data is for internal use only: the public outputs are synthetic |
 | `enterprise_values(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP enterprise value of one company at each fiscal year end, with its parts (price, shares, market cap, cash, debt), from 2006. No quote argument (no stored currency). FMP data is for internal use only: the public outputs are synthetic |
 | `forex(base, quote, start, end=None)` | Daily FX bars for any currency pair |
-| `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency |
+| `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency. Lumber, feeder and live cattle, orange juice and cocoa start on 2023-09-05: FMP dates their older bars 1 day early |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
 | `index(base, start, end=None, quote=None)` | Equity index bars, as stored or in any FX currency |
 | `sovereign_rating`, `sovereign_spread`, `country_risk_premium`, `equity_risk_premium` | Damodaran country risk data, each taking `(country=None, on=None, revision=None)`. When the newest edition is more than 15 months old, they give no rows and one warning |
