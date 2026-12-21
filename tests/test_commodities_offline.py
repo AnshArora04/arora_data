@@ -1,6 +1,7 @@
 """commodities() units, cents and currency conversion, with the database faked under the real forex()."""
 import asyncio
-from datetime import date
+import warnings
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -161,3 +162,31 @@ def test_an_unknown_stored_currency_raises(db, monkeypatch):
     monkeypatch.setitem(DATA["commodities.prices"], "GCUSD", [bar(D1, "2000", currency="EUR")])
     with pytest.raises(ValueError, match="unexpected currency 'EUR'"):
         run("GC")
+
+
+def test_a_rate_carries_7_days_and_a_longer_gap_gives_no_prices_and_a_warning(db, monkeypatch):
+    d7, d8 = D1 + timedelta(days=7), D1 + timedelta(days=8)
+    monkeypatch.setitem(DATA["commodities.prices"], "GCUSD", [bar(D1, "2000"), bar(d7, "2010"), bar(d8, "2020")])
+    monkeypatch.setitem(DATA["forex.prices"], "EURUSD", [bar(D1, "1.25")])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert [r.close for r in run("GC", "EUR", end=d7)] == [Decimal("1600"), Decimal("1608")]  # 7 days: carried
+    with pytest.warns(UserWarning, match="^1 rows have no EUR rate in the 7 days up to their date: their open"):
+        rows = run("GC", "EUR", end=d8)
+    assert [(r.date, r.route, r.quote_date, r.open, r.high, r.close, r.volume) for r in rows] == [
+        (D1, "crossed", D1, Decimal("1600"), None, Decimal("1600"), 7),
+        (d7, "crossed", D1, Decimal("1608"), None, Decimal("1608"), 7),
+        (d8, "crossed", None, None, None, None, 7)]
+
+
+def test_a_quote_with_no_rate_in_the_range_skips_every_day(db, monkeypatch):
+    monkeypatch.setitem(DATA["forex.prices"], "EURUSD", [bar(D3 + timedelta(days=30), "1.25")])
+    assert run("GC", "EUR") == []
+
+
+def test_a_range_in_a_hole_of_the_rates_keeps_its_rows_with_no_prices(db, monkeypatch):
+    # QA on ba72874: a window with no rate but an older rate is a gap, not a range before the first rate.
+    monkeypatch.setitem(DATA["forex.prices"], "EURUSD", [bar(D0 - timedelta(days=30), "1.25")])
+    with pytest.warns(UserWarning, match="^3 rows have no EUR rate in the 7 days up to their date"):
+        rows = run("GC", "EUR")
+    assert [(r.date, r.close, r.quote_date) for r in rows] == [(D1, None, None), (D2, None, None), (D3, None, None)]

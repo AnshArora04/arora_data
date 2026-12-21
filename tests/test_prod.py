@@ -254,12 +254,31 @@ def test_commodities_usd_is_the_table_in_dollars(code, cents):
 
 def test_commodities_in_eur_are_usd_times_forex():
     start, end = _last_days(30)
-    usd = {r.date: r.close for r in sync.commodities("GC", start, end)}
+    usd = {r.date: r.close for r in sync.commodities("GC", start, end) if r.close is not None}  # stored: all
     rate = {r.date: r.close for r in sync.forex("USD", "EUR", start - commodities.FX_LOOKBACK, end)}
     eur = sync.commodities("GC", start, end, "eur")
     times = Context(prec=forex.SIG_DIGITS).multiply
     assert eur and [r.close for r in eur] == [times(usd[r.date], rate[r.quote_date]) for r in eur]
     assert all(r.quote_date <= r.date for r in eur) and sum(r.quote_date == r.date for r in eur) > len(eur) / 2
+
+
+def test_commodities_carry_a_rate_7_days_at_most_over_the_usdars_hole():
+    # forex.prices has no USDARS bar from 1997-09-03 to 1998-11-03: a hole of 428 days (Coverage main_forex N1).
+    with pytest.warns(UserWarning, match="rows have no ARS rate in the 7 days up to their date"):
+        rows = sync.commodities("GC", date(1997, 9, 1), date(1997, 9, 30), "ars")
+    carried = [r for r in rows if r.close is not None]
+    gap = [r for r in rows if r.close is None]
+    assert carried and gap and {r.route for r in rows} == {"crossed"}
+    assert all(r.quote_date is not None and r.date - r.quote_date <= timedelta(days=7) for r in carried)
+    assert max(r.date for r in carried) <= date(1997, 9, 9) < min(r.date for r in gap)
+    assert all(r.open is None and r.quote_date is None for r in gap)
+
+
+def test_commodities_in_a_hole_of_the_rates_keep_their_rows_with_no_prices():
+    # The read window (start - 14 days) of 1997-12 is inside the USDARS hole: the rows stay, with a warning (QA ba72874).
+    with pytest.warns(UserWarning, match="rows have no ARS rate in the 7 days up to their date"):
+        rows = sync.commodities("GC", date(1997, 12, 1), date(1997, 12, 31), "ars")
+    assert rows and all(r.close is None and r.quote_date is None and r.route == "crossed" for r in rows)
 
 
 def test_commodities_all_serves_every_mapped_symbol():
@@ -277,7 +296,7 @@ def test_crypto_usd_is_the_table():
 
 def test_crypto_in_eur_is_usd_times_forex_carrying_weekends():
     start, end = _last_days(20)
-    usd = {r.date: r.close for r in sync.crypto("ETH", start, end)}
+    usd = {r.date: r.close for r in sync.crypto("ETH", start, end) if r.close is not None}  # stored: all
     rate = {r.date: r.close for r in sync.forex("USD", "EUR", start - commodities.FX_LOOKBACK, end)}
     eur = sync.crypto("ETH", start, end, "eur")
     times = Context(prec=forex.SIG_DIGITS).multiply
@@ -311,7 +330,7 @@ def test_index_names_cover_exactly_the_stored_indexes():
 
 def test_index_in_another_currency_is_the_level_times_forex():
     start, end = _last_days(20)
-    level = {r.date: r.close for r in sync.index("^N225", start, end)}
+    level = {r.date: r.close for r in sync.index("^N225", start, end) if r.close is not None}  # stored: all
     rate = {r.date: r.close for r in sync.forex("JPY", "EUR", start - commodities.FX_LOOKBACK, end)}
     eur = sync.index("nikkei 225", start, end, "eur")
     times = Context(prec=forex.SIG_DIGITS).multiply

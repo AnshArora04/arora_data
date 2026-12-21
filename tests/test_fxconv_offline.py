@@ -23,7 +23,9 @@ def test_the_rate_of_a_day_and_the_carry_of_the_latest_earlier_close():
     assert rate(FRI) == (Decimal("0.90"), Decimal("0.91"), FRI)
     assert rate(date(2026, 1, 3)) == (Decimal("0.91"), Decimal("0.91"), FRI)  # Saturday: Friday's close for both
     assert rate(MON) == (Decimal("0.92"), Decimal("0.93"), MON)
-    assert rate(date(2026, 3, 1)) == (Decimal("0.93"), Decimal("0.93"), MON)  # no limit by default
+    assert rate(MON + timedelta(days=7)) == (Decimal("0.93"), Decimal("0.93"), MON)  # 7 days at most by default
+    assert rate(MON + timedelta(days=8)) is None
+    assert _fxconv.rates(FX, max_carry=None)(date(2026, 3, 1)) == (Decimal("0.93"), Decimal("0.93"), MON)
     assert _fxconv.rates([])(FRI) is None
 
 

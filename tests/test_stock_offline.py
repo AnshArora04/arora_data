@@ -139,13 +139,14 @@ def test_a_quote_converts_open_and_close_with_the_carry_and_drops_high_and_low(d
         (date(2020, 8, 31), Decimal("85.425"), None, None, Decimal("85.85"), "EUR", date(2020, 8, 28))]  # the carry
     assert [(b.volume, b.split_factor, b.total_return_factor, b.currency) for b in got] == [
         (r["volume"], r["split_factor"], r["total_return_factor"], "USD") for r in BARS]
-    assert fx[0] == ["stored", ("USD", "EUR", START - timedelta(days=14), END)]
+    assert fx[0] == ["stored", ("USD", "EUR", START - timedelta(days=14), END),
+                     ("USD", "EUR", date(1900, 1, 1), START - timedelta(days=15))]  # the window starts after START
     assert db == [(stock._STOCK_SQL, "AAPL", START, END)]
 
 
 def test_a_bar_before_the_first_rate_stays_with_no_prices_and_a_warning(db, fx):
     fx[1][:] = [_rate(date(2020, 8, 31), "0.86", "0.87")]
-    with pytest.warns(UserWarning, match="^1 bars of AAPL are before the first EUR rate of their currency"):
+    with pytest.warns(UserWarning, match="^1 bars of AAPL have no EUR rate in the 7 days up to their date"):
         got = asyncio.run(stock.stock("AAPL", START, END, quote="EUR"))
     assert [(b.date, b.open, b.close, b.quote_date, b.volume) for b in got] == [
         (date(2020, 8, 28), None, None, None, 1000000),
@@ -176,7 +177,7 @@ def test_synthetic_stock_has_a_eur_quote_from_2000(monkeypatch):
     import _synthetic_stock  # pyright: ignore[reportMissingImports] (on sys.path at run time)
 
     _synthetic_stock.use()
-    with pytest.warns(UserWarning, match="^2 bars of AAPL are before the first EUR rate"):
+    with pytest.warns(UserWarning, match="^2 bars of AAPL have no EUR rate in the 7 days up to their date"):
         bars = asyncio.run(stock.stock("AAPL", date(1999, 12, 30), date(2000, 1, 4), quote="EUR"))
     assert [(b.date, b.close is None, b.quote_date) for b in bars] == [
         (date(1999, 12, 30), True, None), (date(1999, 12, 31), True, None), (date(2000, 1, 3), False, date(2000, 1, 3)),
@@ -185,3 +186,11 @@ def test_synthetic_stock_has_a_eur_quote_from_2000(monkeypatch):
         asyncio.run(stock.stock("AAPL", date(2000, 1, 3), quote="JPY"))
     with pytest.raises(RuntimeError, match="synthetic data has no other price read"):
         asyncio.run(_readers._read_prices("forex.prices", "USDJPY", date(2000, 1, 3), date(2000, 1, 4)))
+
+
+def test_a_rate_carries_7_days_and_a_longer_gap_gives_no_prices(db, fx):
+    fx[1][:] = [_rate(date(2020, 8, 21), "0.84", "0.85")]  # 7 days before 2020-08-28, 10 days before 2020-08-31
+    with pytest.warns(UserWarning, match="^1 bars of AAPL have no EUR rate in the 7 days up to their date"):
+        got = asyncio.run(stock.stock("AAPL", START, END, quote="EUR"))
+    assert [(b.date, b.close, b.quote_date, b.volume) for b in got] == [
+        (date(2020, 8, 28), Decimal("341.7"), date(2020, 8, 21), 1000000), (date(2020, 8, 31), None, None, None)]

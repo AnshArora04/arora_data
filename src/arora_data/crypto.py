@@ -1,9 +1,11 @@
 """Daily crypto prices in USD or any currency forex() can price. Source: FMP, via crypto.prices.
 
-The coins are whatever crypto.prices holds as <CODE>USD, read from the table on every call. A non-USD price is the
-USD price times forex("USD", quote) that day, or the latest earlier rate when that day has none (crypto trades every
-day, forex not on weekends); quote_date names the rate's day. volume_usd is FMP's volume, in US dollars whatever the
-quote. Rows are served as stored: DOGE's first two bars (2017-05-31, 06-01) are FMP placeholders at 0.0001.
+The coins are whatever crypto.prices holds as <CODE>USD, read from the table on every call. A non-USD price is the USD
+price times forex("USD", quote) that day, or the latest earlier rate when that day has none (crypto trades every day,
+forex not on weekends); quote_date names the rate's day. A day with no rate in the 7 days up to it keeps its row with no
+prices (open and close None) and the call gives a warning: no old rate is carried (USDARS has a hole of 428 days).
+volume_usd is FMP's volume, in US dollars whatever the quote. Rows are served as stored: DOGE's first two bars
+(2017-05-31, 06-01) are FMP placeholders at 0.0001.
 """
 from __future__ import annotations
 
@@ -65,10 +67,10 @@ class CryptoBar(_Row):
     date: dt.date
     route: Route
     quote_date: dt.date | None
-    open: Decimal
+    open: Decimal | None
     high: Decimal | None
     low: Decimal | None
-    close: Decimal
+    close: Decimal | None
     volume_usd: int | None
     vwap: Decimal | None
 
@@ -87,12 +89,14 @@ def _convert(coin: str, quote: str, bars: list[_readers.PriceBar], fx: list[_fx.
     rate = _fxconv.rates(fx)
     rows = []
     for b in bars:
-        if (got := rate(b.date)) is None:
+        got = rate(b.date)
+        if got is None and (not fx or b.date < fx[0].date):
             continue  # before the quote's first rate: nothing to carry
-        rate_open, rate_close, quote_date = got
+        rate_open, rate_close, quote_date = got or (None, None, None)  # a gap of more than 7 days: no prices
         rows.append(CryptoBar(**same, date=b.date, route="crossed", quote_date=quote_date,
-                              open=_fxconv.times(b.open, rate_open), high=None, low=None,
-                              close=_fxconv.times(b.close, rate_close), volume_usd=b.volume, vwap=None))
+                              open=None if rate_open is None else _fxconv.times(b.open, rate_open), high=None, low=None,
+                              close=None if rate_close is None else _fxconv.times(b.close, rate_close),
+                              volume_usd=b.volume, vwap=None))
     return rows
 
 
@@ -102,8 +106,8 @@ async def crypto(base: str, start: dt.date, end: dt.date | None = None, quote: s
     base is a stored coin's code or one of NAMES, such as "BTC" or "bitcoin" (any case), or "ALL" for every stored
     coin, ordered by code then date. quote is "USD" (the stored price, with high, low and VWAP) or any currency
     forex() can price: the USD price is then multiplied by forex("USD", quote), carrying the latest earlier rate over
-    days the pair has no bar, weekends included. Days before the pair's first rate are skipped. A bad code raises
-    ValueError.
+    days the pair has no bar, weekends included, for at most 7 days (a later day keeps its row with open and close
+    None, and a warning). Days before the pair's first rate are skipped. A bad code raises ValueError.
     """
     key = " ".join(base.split()).lower()
     base = _BY_NAME.get(key, key.upper())
@@ -120,4 +124,6 @@ async def crypto(base: str, start: dt.date, end: dt.date | None = None, quote: s
     picked = sorted(coins) if base == ALL else [base]
     # The pool caps how many of these reads run at once.
     read = await asyncio.gather(*(_readers._read_prices(_TABLE, c + USD, start, end) for c in picked))
-    return [row for c, bars in zip(picked, read) for row in _convert(c, quote, bars, fx)]
+    rows = [row for c, bars in zip(picked, read, strict=True) for row in _convert(c, quote, bars, fx)]
+    _fxconv.no_rate(rows, quote)
+    return rows
