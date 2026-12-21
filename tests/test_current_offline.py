@@ -343,8 +343,25 @@ def test_e5_a_folder_link_with_no_full_submission_text_is_tried_once(db, sec):
 def test_e3_a_header_that_stays_busy_gives_the_items_and_a_warning(db, sec):
     # WMT 2006-06-07: the header page gave 504 on 4 of 4 tries (P4 pilot, F2).
     sec.answers[HDR] = [(504, {}, b"")] * 4
-    with pytest.warns(UserWarning, match=f"^E3 {ACC}: SEC was busy for the filing header .* a later call tries again"):
+    busy = f"^E3 {ACC}: SEC was busy or not reachable for the filing header .* a later call tries again"
+    with pytest.warns(UserWarning, match=busy):
         rows = reports()
     assert [(r.part, r.code) for r in rows] == [("item", "2.02"), ("item", "9.01")]
     assert [c[0] for c in sec.calls] == [MAIN, HDR, HDR, HDR, HDR]
     assert not _sec._cache_path(HDR, None).exists()
+
+
+@pytest.mark.parametrize("error", [_sec.SecBlocked, _sec.SecError])
+@pytest.mark.parametrize("url", [MAIN, HDR])
+def test_another_sec_error_still_raises(db, sec, monkeypatch, error, url):
+    """Only SecNotFound (404) and SecUnavailable (busy after the retries) become warnings (QA on 5432504)."""
+    real = _sec.get
+
+    async def get(asked, parse, version=None):
+        if asked == url:
+            raise error(f"T0: {asked}")
+        return await real(asked, parse, version)
+
+    monkeypatch.setattr(_sec, "get", get)
+    with pytest.raises(error, match="T0: "):
+        reports()

@@ -990,6 +990,8 @@ MUTATIONS = [
     ("current.py", '    warnings.warn(f"E5 {acc}: SEC has no file', '    (f"E5 {acc}: SEC has no file'),
     ("current.py", "    if (main := await _main(row)) is None:\n        return []\n", '    main = await _main(row) or ""\n'),
     ("current.py", "    except _sec.SecUnavailable:  # T5 or T9", "    except _sec.SecBlocked:  # T5 or T9"),
+    ("current.py", "        except _sec.SecNotFound:\n            continue\n", "        except _sec.SecError:\n            continue\n"),
+    ("current.py", "    except _sec.SecUnavailable:  # T5 or T9", "    except _sec.SecError:  # T5 or T9"),
     ("current.py", '        warnings.warn(f"E3 {acc}: SEC was busy', '        (f"E3 {acc}: SEC was busy'),
     ("sections.py", "    if (text := await current._main(row)) is None:  # E5", "    if (text := await current._main(row) or '') is None:  # E5"),
     ("sections.py", "        if len(own) < _SHORT and _REFERENCE.search(own) and _EX13.search(own):",

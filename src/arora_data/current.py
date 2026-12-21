@@ -195,8 +195,8 @@ async def _filing(ticker: str, row: dict, exhibits: bool) -> list[ReportPart]:
                       "this filing", stacklevel=2)
         return parts
     except _sec.SecUnavailable:  # T5 or T9 after the retries; nothing is cached
-        warnings.warn(f"E3 {acc}: SEC was busy for the filing header (after the retries): no exhibit rows for this "
-                      "filing; a later call tries again", stacklevel=2)
+        warnings.warn(f"E3 {acc}: SEC was busy or not reachable for the filing header (after the retries): no "
+                      "exhibit rows for this filing; a later call tries again", stacklevel=2)
         return parts
     for kind, file, about in listed:
         text = await _sec.get(_sec.archives_url(cik, acc, file), partial(_text, name=file, where=acc))

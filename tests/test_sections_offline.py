@@ -358,3 +358,13 @@ def test_e5_a_filing_with_no_file_at_sec_gives_no_row_and_a_warning(db, sec):
     with pytest.warns(UserWarning, match=f"^E5 {ACC}: SEC has no file for this filing") as caught:
         assert report() == []
     assert len(caught) == 1  # no "no heading" warning: the filing has no text at all
+
+
+@pytest.mark.parametrize("error", [_sec.SecBlocked, _sec.SecError])
+def test_another_sec_error_on_the_main_document_still_raises(db, sec, monkeypatch, error):
+    async def get(asked, parse, version=None):
+        raise error(f"T0: {asked}")
+
+    monkeypatch.setattr(_sec, "get", get)
+    with pytest.raises(error, match="T0: "):
+        report()
