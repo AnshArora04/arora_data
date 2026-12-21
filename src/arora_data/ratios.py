@@ -1,0 +1,216 @@
+"""The ratios and key metrics of a company from FMP (Financial Modeling Prep, a vendor): for each fiscal year, and the
+trailing twelve months (TTM) of each week. Source: FMP, via fundamentals.financial_ratios, financial_ratios_ttm,
+key_metrics and key_metrics_ttm.
+
+FMP data is not public: do not publish the rows.
+
+The tables on 2026-12-19 (all rows have source 'fmp'):
+- financial_ratios and key_metrics: 32,521 rows each, of 3,672 tickers. Only annual rows (period "annual"), fiscal
+  years 2006 to 2027, dates (the end of the fiscal year) from 2006-12-31 to 2026-11-30.
+- financial_ratios_ttm and key_metrics_ttm: about 85,400 rows each, of 3,692 tickers, on 56 dates from 2026-04-11 to
+  2026-12-19. The main repo adds a row for each ticker each week (most dates are a Sunday), thus a ticker has 30 rows
+  at most. date is the day of the read, not the end of a fiscal period. reported_currency is None in all rows.
+  In key_metrics_ttm, market_cap is None in every row before 2026-10-04 (the old rows cannot be read again).
+
+The functions give the rows as the tables store them, with these rules:
+- A ratio is a fraction, not a percent: net_profit_margin 0.25 is 25 %. The amounts (for example market_cap,
+  working_capital) are in reported_currency.
+- The annual rows come oldest fiscal year first. A ticker can have two fiscal years on the same date (33 pairs in
+  financial_ratios on 2026-12-19); the functions give both rows.
+- The TTM rows come oldest date first.
+- No quote: the TTM rows store no currency, and the annual amounts are not converted (the share of annual rows with a
+  reported_currency is not counted yet).
+"""
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+
+from arora_data._readers import _read, _ticker
+from arora_data.catalog import _Row
+
+
+class _Annual(_Row):
+    ticker: str
+    period: str
+    fiscal_year: int
+    date: dt.date
+    reported_currency: str | None
+
+
+class _Ttm(_Row):
+    ticker: str
+    date: dt.date
+    reported_currency: str | None
+
+
+class FinancialRatios(_Annual):
+    """The ratios of one ticker for one fiscal year. date is the end of the fiscal year."""
+
+    gross_profit_margin: Decimal | None
+    ebit_margin: Decimal | None
+    ebitda_margin: Decimal | None
+    operating_profit_margin: Decimal | None
+    pretax_profit_margin: Decimal | None
+    net_profit_margin: Decimal | None
+    receivables_turnover: Decimal | None
+    payables_turnover: Decimal | None
+    inventory_turnover: Decimal | None
+    fixed_asset_turnover: Decimal | None
+    asset_turnover: Decimal | None
+    current_ratio: Decimal | None
+    quick_ratio: Decimal | None
+    cash_ratio: Decimal | None
+    price_to_earnings: Decimal | None
+    price_to_earnings_growth: Decimal | None
+    price_to_book: Decimal | None
+    price_to_sales: Decimal | None
+    price_to_free_cash_flow: Decimal | None
+    price_to_operating_cash_flow: Decimal | None
+    debt_to_assets: Decimal | None
+    debt_to_equity: Decimal | None
+    debt_to_capital: Decimal | None
+    financial_leverage: Decimal | None
+    interest_coverage: Decimal | None
+    operating_cash_flow_ratio: Decimal | None
+    operating_cash_flow_sales_ratio: Decimal | None
+    free_cash_flow_operating_cash_flow_ratio: Decimal | None
+    dividend_payout_ratio: Decimal | None
+    dividend_yield: Decimal | None
+
+
+class FinancialRatiosTtm(_Ttm):
+    """The ratios of one ticker for the trailing twelve months, as read on date."""
+
+    gross_profit_margin: Decimal | None
+    ebit_margin: Decimal | None
+    ebitda_margin: Decimal | None
+    operating_profit_margin: Decimal | None
+    net_profit_margin: Decimal | None
+    current_ratio: Decimal | None
+    quick_ratio: Decimal | None
+    cash_ratio: Decimal | None
+    price_to_earnings: Decimal | None
+    price_to_book: Decimal | None
+    price_to_sales: Decimal | None
+    debt_to_equity: Decimal | None
+    financial_leverage: Decimal | None
+    operating_cash_flow_sales_ratio: Decimal | None
+    dividend_payout_ratio: Decimal | None
+    dividend_yield: Decimal | None
+
+
+class KeyMetrics(_Annual):
+    """The key metrics of one ticker for one fiscal year. date is the end of the fiscal year."""
+
+    market_cap: Decimal | None
+    enterprise_value: Decimal | None
+    ev_to_sales: Decimal | None
+    ev_to_operating_cash_flow: Decimal | None
+    ev_to_free_cash_flow: Decimal | None
+    ev_to_ebitda: Decimal | None
+    net_debt_to_ebitda: Decimal | None
+    current_ratio: Decimal | None
+    income_quality: Decimal | None
+    graham_number: Decimal | None
+    graham_net_net: Decimal | None
+    working_capital: Decimal | None
+    invested_capital: Decimal | None
+    return_on_assets: Decimal | None
+    return_on_equity: Decimal | None
+    return_on_invested_capital: Decimal | None
+    return_on_capital_employed: Decimal | None
+    earnings_yield: Decimal | None
+    free_cash_flow_yield: Decimal | None
+    capex_to_operating_cash_flow: Decimal | None
+    capex_to_revenue: Decimal | None
+    capex_to_depreciation: Decimal | None
+    sga_to_revenue: Decimal | None
+    rd_to_revenue: Decimal | None
+    stock_based_compensation_to_revenue: Decimal | None
+    tangible_asset_value: Decimal | None
+    net_current_asset_value: Decimal | None
+    days_of_sales_outstanding: Decimal | None
+    days_of_payables_outstanding: Decimal | None
+    days_of_inventory_outstanding: Decimal | None
+    operating_cycle: Decimal | None
+    cash_conversion_cycle: Decimal | None
+    free_cash_flow_to_equity: Decimal | None
+    free_cash_flow_to_firm: Decimal | None
+
+
+class KeyMetricsTtm(_Ttm):
+    """The key metrics of one ticker for the trailing twelve months, as read on date."""
+
+    market_cap: Decimal | None
+    enterprise_value: Decimal | None
+    ev_to_sales: Decimal | None
+    ev_to_operating_cash_flow: Decimal | None
+    ev_to_free_cash_flow: Decimal | None
+    ev_to_ebitda: Decimal | None
+    net_debt_to_ebitda: Decimal | None
+    current_ratio: Decimal | None
+    income_quality: Decimal | None
+    return_on_assets: Decimal | None
+    return_on_equity: Decimal | None
+    return_on_invested_capital: Decimal | None
+    earnings_yield: Decimal | None
+    free_cash_flow_yield: Decimal | None
+    capex_to_operating_cash_flow: Decimal | None
+    capex_to_revenue: Decimal | None
+    tangible_asset_value: Decimal | None
+    net_current_asset_value: Decimal | None
+
+
+def _sql(table: str, model: type[_Row], where: str, order: str) -> str:
+    # The table, the columns (the model's fields) and the clauses are constants. Each table has a unique index that
+    # starts with ticker.
+    return f"SELECT {', '.join(model.model_fields)} FROM fundamentals.{table} WHERE {where} ORDER BY {order}"  # noqa: S608 - constants only
+
+
+_RATIOS_SQL = _sql("financial_ratios", FinancialRatios, "ticker = $1 AND period = 'annual'", "fiscal_year")
+_RATIOS_TTM_SQL = _sql("financial_ratios_ttm", FinancialRatiosTtm, "ticker = $1", "date")
+_METRICS_SQL = _sql("key_metrics", KeyMetrics, "ticker = $1 AND period = 'annual'", "fiscal_year")
+_METRICS_TTM_SQL = _sql("key_metrics_ttm", KeyMetricsTtm, "ticker = $1", "date")
+
+
+async def _rows(sql: str, ticker: str, kind: str) -> list[dict]:
+    symbol = _ticker(ticker) or ""
+    rows = await _read(sql, symbol) if symbol else []
+    if not rows:
+        raise ValueError(f"{ticker!r} has no stored {kind}")
+    return rows
+
+
+async def financial_ratios(ticker: str) -> list[FinancialRatios]:
+    """The ratios of ticker for each fiscal year, oldest first. Source: FMP, via fundamentals.financial_ratios.
+
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    """
+    return [FinancialRatios(**r) for r in await _rows(_RATIOS_SQL, ticker, "annual ratios")]
+
+
+async def financial_ratios_ttm(ticker: str) -> list[FinancialRatiosTtm]:
+    """The trailing twelve month ratios of ticker, one row for each week, oldest first. Source: FMP, via
+    fundamentals.financial_ratios_ttm.
+
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    """
+    return [FinancialRatiosTtm(**r) for r in await _rows(_RATIOS_TTM_SQL, ticker, "TTM ratios")]
+
+
+async def key_metrics(ticker: str) -> list[KeyMetrics]:
+    """The key metrics of ticker for each fiscal year, oldest first. Source: FMP, via fundamentals.key_metrics.
+
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    """
+    return [KeyMetrics(**r) for r in await _rows(_METRICS_SQL, ticker, "annual key metrics")]
+
+
+async def key_metrics_ttm(ticker: str) -> list[KeyMetricsTtm]:
+    """The trailing twelve month key metrics of ticker, one row for each week, oldest first. Source: FMP, via
+    fundamentals.key_metrics_ttm.
+
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    """
+    return [KeyMetricsTtm(**r) for r in await _rows(_METRICS_TTM_SQL, ticker, "TTM key metrics")]

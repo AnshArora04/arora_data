@@ -1,11 +1,12 @@
 # Unfinished notebooks
 
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
-library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data.
-Each notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici),
-`panels/` (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and
-`ownership/` (institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe,
-sector_performance, valuation and enterprise_values) and `sec_content/` (insider_trades, company_facts,
+library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each
+notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici), `panels/`
+(cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and `ownership/`
+(institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe, sector_performance,
+valuation and enterprise_values), `fundamentals/` (the statements, statements_as_reported, the ratios and key metrics,
+financial_growth, owner_earnings and revenue_segments) and `sec_content/` (insider_trades, company_facts,
 current_reports and report_sections, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
@@ -800,6 +801,193 @@ fiscal year end.
 
 **4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
 the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## income_statements(): fundamentals/function_income_statements.ipynb
+
+162,655 rows of 3,690 tickers on 2026-12-19, period ends from 2005-03-31. quote (integration wave 2): every amount in
+another currency at the rate of the period end, with the 7-day carry rule of forex().
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/income_statements_proof.md` (PASS on
+values, row counts and order, 2026-12-20). Gaps G1 (about 10 years of history only) and G2 (3 FMP fields not held).
+Findings F2 and F3 confirmed.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3. The
+notebook has no quote cell yet: its synthetic data has no forex pair.
+
+**5. Human check:**
+
+## balance_sheets(): fundamentals/function_balance_sheets.ipynb
+
+163,124 rows of 3,689 tickers on 2026-12-19, period ends from 1983-06-30. quote as for income_statements().
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/balance_sheets_proof.md` (PASS,
+2026-12-20). Gaps G1 (depth) and G2 (4 FMP fields not held). Docstring correction N1 (73 rows at most) is in.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3. The
+notebook has no quote cell yet: its synthetic data has no forex pair.
+
+**5. Human check:**
+
+## cash_flow_statements(): fundamentals/function_cash_flow_statements.ipynb
+
+164,518 rows of 3,680 tickers on 2026-12-19, period ends from 1995-12-31. quote as for income_statements().
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/cash_flow_statements_proof.md` (PASS,
+2026-12-20). Gaps G1 (depth) and G2 (2 FMP fields not held). F4 confirmed (HRB annual 2026, period end 2026-12-31).
+Docstring corrections N1 (67 rows) and N2 (2,948 groups) are in.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3. The
+notebook has no quote cell yet: its synthetic data has no forex pair.
+
+**5. Human check:**
+
+## statements_as_reported(): fundamentals/function_statements_as_reported.ipynb
+
+The 8 as-reported tables, about 3,300 tickers on 2026-12-19, fiscal years from 2009.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/statements_as_reported_proof.md` (PASS,
+2026-12-20). Gap G1: the quarterly rows are about 10 years only. Note N1 (fewer Q4 rows) is in the docstring; note N2
+(tickers with no as-reported rows).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## financial_ratios(): fundamentals/function_financial_ratios.ipynb
+
+32,521 annual rows of 3,672 tickers on 2026-12-19, fiscal years 2006 to 2027.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_ratios_proof.md` (PASS,
+2026-12-20). Gaps G1 (about 10 years only), G2 (no quarterly rows) and G3 (32 FMP fields not held).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## financial_ratios_ttm(): fundamentals/function_financial_ratios_ttm.ipynb
+
+About 85,400 rows of 3,692 tickers on 56 dates from 2026-04-11.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_ratios_ttm_proof.md` (PASS,
+2026-12-20). F5 confirmed (reported_currency None). Gaps G1 (9 weekly snapshots missing; they cannot be read again)
+and G2 (46 FMP fields not held).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## key_metrics(): fundamentals/function_key_metrics.ipynb
+
+32,521 annual rows of 3,672 tickers on 2026-12-19, fiscal years 2006 to 2027.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/key_metrics_proof.md` (PASS, 2026-12-20).
+The same gaps as financial_ratios: G1, G2 and G3 (8 FMP fields not held).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## key_metrics_ttm(): fundamentals/function_key_metrics_ttm.ipynb
+
+About 85,400 rows of 3,692 tickers on 56 dates from 2026-04-11.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/key_metrics_ttm_proof.md` (PASS,
+2026-12-20). Deviation D1 (market_cap None before 2026-10-04) is in the docstring. Gaps G1 (9 weekly snapshots
+missing) and G2 (25 FMP fields not held).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## financial_growth(): fundamentals/function_financial_growth.ipynb
+
+32,522 annual and 34,910 quarterly rows on 2026-12-19.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_growth_proof.md` (PASS,
+2026-12-20). F1 (one quarter for each fiscal year) is confirmed and open. Gaps G1 (10 years only) and G2 (5 FMP fields
+not held). Note N1 (2 fiscal years on one date) is in the docstring.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## owner_earnings(): fundamentals/function_owner_earnings.ipynb
+
+31,701 quarterly rows of 3,362 tickers on 2026-12-19, dates from 1995-03-31.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/owner_earnings_proof.md` (PASS,
+2026-12-20). F1 confirmed and open; F6 (average_ppe is not an amount) confirmed. N1 for Backend: remove the annual
+owner-earnings call after the F1 fix.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## revenue_segments(): fundamentals/function_revenue_segments.ipynb
+
+123,597 rows of 2,741 tickers on 2026-12-19, fiscal years 2009 to 2026.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/revenue_segments_proof.md` (PASS,
+2026-12-20). Gap G1: no quarterly segments. Notes N1 (coverage) and N2 (the sums against the income statements).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
 
 **5. Human check:**
 

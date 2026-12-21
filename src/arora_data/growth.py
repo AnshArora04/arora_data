@@ -1,0 +1,135 @@
+"""The growth rates and the owner earnings of a company from FMP (Financial Modeling Prep, a vendor). Source: FMP, via
+fundamentals.financial_growth and fundamentals.owner_earnings.
+
+FMP data is not public: do not publish the rows.
+
+The tables on 2026-12-19 (all rows have source 'fmp'):
+- financial_growth: 32,522 annual rows of 3,672 tickers (fiscal years 2006 to 2027) and 34,910 quarterly rows of
+  3,689 tickers.
+- owner_earnings: 31,701 rows of 3,362 tickers, all quarterly, dates from 1995-03-31 to 2026-11-30.
+
+Caution: the unique key of both tables was (ticker, period, fiscal_year), with no quarter. Thus a quarterly row is one
+quarter of each fiscal year, not each quarter: the first fiscal quarter for most tickers (for example JPM on March 31,
+AAPL on the last Saturday of December). Do not use the quarterly rows as a quarterly series. The main repo has added
+fiscal_quarter to the key, but on 2026-12-21 it is 0 in every row and the rows are not fetched again yet.
+
+The functions give the rows as the tables store them, oldest fiscal year first, with these rules:
+- A growth rate is a fraction against the period before, not a percent: revenue_growth 0.05 is 5 %. The
+  ten_y_, five_y_ and three_y_ fields are the growth for each share over 10, 5 and 3 years.
+- owners_earnings, growth_capex, maintenance_capex and average_ppe are amounts in reported_currency as FMP gives them
+  (average_ppe has a median of 0.2, thus it is not an amount for most rows). owners_earnings_per_share is for each
+  share.
+- date is the end of the period. A ticker can have two fiscal years on the same date (11 pairs in owner_earnings on
+  2026-12-19; in financial_growth 32 annual and 15 quarterly pairs on 2026-12-20); the functions give both rows.
+- No quote: financial_growth gives rates only, and the owner_earnings amounts are not converted (the share of rows
+  with a reported_currency is not counted yet).
+"""
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+from typing import Literal
+
+from arora_data._readers import _read, _ticker
+from arora_data.catalog import _Row
+
+Period = Literal["annual", "quarterly"]
+PERIODS: tuple[str, ...] = ("annual", "quarterly")
+
+
+class _Period(_Row):
+    ticker: str
+    period: str
+    fiscal_year: int
+    fiscal_quarter: int | None  # 0 in every row on 2026-12-21 (see the module text)
+    date: dt.date
+    reported_currency: str | None
+
+
+class FinancialGrowth(_Period):
+    """The growth rates of one ticker for one period, against the period before. date is the end of the period."""
+
+    revenue_growth: Decimal | None
+    gross_profit_growth: Decimal | None
+    ebit_growth: Decimal | None
+    operating_income_growth: Decimal | None
+    net_income_growth: Decimal | None
+    eps_growth: Decimal | None
+    eps_diluted_growth: Decimal | None
+    weighted_average_shares_growth: Decimal | None
+    dividends_per_share_growth: Decimal | None
+    operating_cash_flow_growth: Decimal | None
+    free_cash_flow_growth: Decimal | None
+    receivables_growth: Decimal | None
+    inventory_growth: Decimal | None
+    asset_growth: Decimal | None
+    book_value_per_share_growth: Decimal | None
+    debt_growth: Decimal | None
+    rd_expense_growth: Decimal | None
+    sga_expenses_growth: Decimal | None
+    ebitda_growth: Decimal | None
+    ten_y_revenue_growth_per_share: Decimal | None
+    five_y_revenue_growth_per_share: Decimal | None
+    three_y_revenue_growth_per_share: Decimal | None
+    ten_y_operating_cf_growth_per_share: Decimal | None
+    five_y_operating_cf_growth_per_share: Decimal | None
+    three_y_operating_cf_growth_per_share: Decimal | None
+    ten_y_net_income_growth_per_share: Decimal | None
+    five_y_net_income_growth_per_share: Decimal | None
+    three_y_net_income_growth_per_share: Decimal | None
+    ten_y_shareholders_equity_growth_per_share: Decimal | None
+    five_y_shareholders_equity_growth_per_share: Decimal | None
+    three_y_shareholders_equity_growth_per_share: Decimal | None
+    ten_y_dividend_per_share_growth_per_share: Decimal | None
+    five_y_dividend_per_share_growth_per_share: Decimal | None
+    three_y_dividend_per_share_growth_per_share: Decimal | None
+
+
+class OwnerEarnings(_Period):
+    """The owner earnings of one ticker for one period. date is the end of the period."""
+
+    owners_earnings: Decimal | None
+    owners_earnings_per_share: Decimal | None
+    growth_capex: Decimal | None
+    maintenance_capex: Decimal | None
+    average_ppe: Decimal | None
+
+
+def _sql(table: str, model: type[_Row]) -> str:
+    # The table and the columns (the model's fields) are constants. Each table has a unique index on
+    # (ticker, period, fiscal_year, fiscal_quarter).
+    return (f"SELECT {', '.join(model.model_fields)} FROM fundamentals.{table}"  # noqa: S608 - constants only
+            " WHERE ticker = $1 AND period = $2 ORDER BY fiscal_year, fiscal_quarter")
+
+
+_GROWTH_SQL = _sql("financial_growth", FinancialGrowth)
+_OWNER_SQL = _sql("owner_earnings", OwnerEarnings)
+
+
+async def _rows(sql: str, ticker: str, period: str, kind: str) -> list[dict]:
+    symbol = _ticker(ticker) or ""
+    rows = await _read(sql, symbol, period) if symbol else []
+    if not rows:
+        raise ValueError(f"{ticker!r} has no stored {kind}")
+    return rows
+
+
+async def financial_growth(ticker: str, period: Period = "annual") -> list[FinancialGrowth]:
+    """The growth rates of ticker, oldest fiscal year first. Source: FMP, via fundamentals.financial_growth.
+
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". period is "annual" (default) or "quarterly":
+    the quarterly rows are one quarter of each fiscal year (see the module text). A ticker with no stored row for the
+    period, or another period, raises ValueError.
+    """
+    if period not in PERIODS:
+        raise ValueError(f"period must be one of {', '.join(PERIODS)}, not {period!r}")
+    return [FinancialGrowth(**r) for r in await _rows(_GROWTH_SQL, ticker, period, f"{period} growth rates")]
+
+
+async def owner_earnings(ticker: str) -> list[OwnerEarnings]:
+    """The owner earnings of ticker, oldest fiscal year first. Source: FMP, via fundamentals.owner_earnings.
+
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". All rows are quarterly: one quarter of each
+    fiscal year (see the module text). A ticker with no stored row raises ValueError.
+    """
+    return [OwnerEarnings(**r) for r in await _rows(_OWNER_SQL, ticker, "quarterly", "owner earnings")]

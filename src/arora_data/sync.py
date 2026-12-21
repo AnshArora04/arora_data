@@ -11,6 +11,7 @@ from arora_data import _db
 from arora_data import _sec
 from arora_data import catalog
 from arora_data import series
+from arora_data import as_reported as _as_reported
 from arora_data import bea as _bea
 from arora_data import bls as _bls
 from arora_data import census as _census
@@ -30,6 +31,7 @@ from arora_data import facts as _facts
 from arora_data import filings as _filings
 from arora_data import forex as _forex
 from arora_data import fred as _fred
+from arora_data import growth as _growth
 from arora_data import holdings as _holdings
 from arora_data import ici as _ici
 from arora_data import index as _index
@@ -38,11 +40,14 @@ from arora_data import insider as _insider
 from arora_data import nyfed as _nyfed
 from arora_data import ofr as _ofr
 from arora_data import ownership as _ownership
+from arora_data import ratios as _ratios
 from arora_data import sections as _sections
 from arora_data import sector as _sector
+from arora_data import segments as _segments
 from arora_data import sovereign_rating as _sovereign_rating
 from arora_data import sovereign_spread as _sovereign_spread
 from arora_data import splits as _splits
+from arora_data import statements as _statements
 from arora_data import stock as _stock
 from arora_data import treasury as _treasury
 from arora_data import treasury_curve as _treasury_curve
@@ -133,6 +138,17 @@ sector_pe = _sync(_sector.sector_pe)
 sector_performance = _sync(_sector.sector_performance)
 valuation = _sync(_valuation.valuation)
 enterprise_values = _sync(_enterprise_values.enterprise_values)
+income_statements = _sync(_statements.income_statements)
+balance_sheets = _sync(_statements.balance_sheets)
+cash_flow_statements = _sync(_statements.cash_flow_statements)
+statements_as_reported = _sync(_as_reported.statements_as_reported)
+financial_ratios = _sync(_ratios.financial_ratios)
+financial_ratios_ttm = _sync(_ratios.financial_ratios_ttm)
+key_metrics = _sync(_ratios.key_metrics)
+key_metrics_ttm = _sync(_ratios.key_metrics_ttm)
+financial_growth = _sync(_growth.financial_growth)
+owner_earnings = _sync(_growth.owner_earnings)
+revenue_segments = _sync(_segments.revenue_segments)
 # Not async: they only read or remove the local SEC cache folder.
 clear_sec_cache = _sec.clear_sec_cache
 sec_cache_info = _sec.sec_cache_info

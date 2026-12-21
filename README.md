@@ -91,7 +91,7 @@ flowchart LR
   subgraph CO["Companies"]
     direction TB
     reference["<b>reference</b><br/>23 tables · 1.8M rows<br/>tickers, profiles, peers"]
-    fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments"]
+    fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments<br/><i>income_statements() and 10 more (unfinished)</i>"]
     estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets"]
     filings["<b>filings</b><br/>3 tables · 1.9M rows<br/>SEC filing metadata, SIC codes<br/><i>filings(), industry() (unfinished)</i>"]
     transcripts["<b>transcripts</b><br/>1 table · 0.1M rows<br/>earnings calls"]
@@ -124,7 +124,7 @@ flowchart LR
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
   classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
   class equity_indexes,forex,commodities,crypto,macro,indicators read
-  class panels,filings,feeds,holdings,ownership part
+  class panels,filings,feeds,holdings,ownership,fundamentals part
 ```
 
 ## Functions
@@ -163,6 +163,11 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `sector_pe(sector, start, end=None, exchange=None)`, `sector_performance(sector, start, end=None, exchange=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP daily P/E and daily average price change (in percent) of each of 11 stock sectors (`SECTORS`) on NASDAQ, NYSE and AMEX, from 1999-12. One sector per call, in any case and spacing; filter by exchange. FMP data is for internal use only: the public outputs are synthetic |
 | `valuation(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP daily valuation ratios of one stock (P/E, PEG, P/B, P/S, EV/EBITDA, EV/revenue) with the enterprise value and the market cap, from 2026-04-10 (all trading days from 2026-07-30). No quote argument (no stored currency). FMP data is for internal use only: the public outputs are synthetic |
 | `enterprise_values(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP enterprise value of one company at each fiscal year end, with its parts (price, shares, market cap, cash, debt), from 2006. No quote argument (no stored currency). FMP data is for internal use only: the public outputs are synthetic |
+| `income_statements(ticker, period="annual", quote=None)`, `balance_sheets(...)`, `cash_flow_statements(...)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP standardized financial statements of one company, annual or quarterly, the full history (from 2005, 1983 and 1995), oldest period end first. One ticker per call, in any case and spacing ("BRK.B" is "BRK-B"). With `quote="EUR"` (any currency that `forex()` can price), every amount (not the share counts) is converted at the rate of the period end, at most 7 days old; a row with no such rate keeps its row with the amounts None, and a warning. A row with no reported currency makes a quote raise `ValueError`. FMP data is for internal use only: the public outputs are synthetic |
+| `statements_as_reported(ticker, statement="income", period="annual")` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP statements as the company filed them (the XBRL items in a dict), for `"income"`, `"balance"`, `"cash_flow"` or `"full"`, from 2009. No quote argument (the items mix amounts, counts and text). FMP data is for internal use only: the public outputs are synthetic |
+| `financial_ratios(ticker)`, `key_metrics(ticker)`, `financial_ratios_ttm(ticker)`, `key_metrics_ttm(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP ratios and key metrics of one company for each fiscal year (from 2006), and the trailing twelve months of each week (from 2026-04-11). No quote argument. FMP data is for internal use only: the public outputs are synthetic |
+| `financial_growth(ticker, period="annual")`, `owner_earnings(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP growth rates and owner earnings of one company. A quarterly row is one quarter of each fiscal year, not a quarterly series. No quote argument. FMP data is for internal use only: the public outputs are synthetic |
+| `revenue_segments(ticker, segment_type=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP revenue of one company by product or geographic segment for each fiscal year, from 2009. No quote argument (no stored currency). FMP data is for internal use only: the public outputs are synthetic |
 | `forex(base, quote, start, end=None)` | Daily FX bars for any currency pair |
 | `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency. Lumber, feeder and live cattle, orange juice and cocoa start on 2023-09-05: FMP dates their older bars 1 day early |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
