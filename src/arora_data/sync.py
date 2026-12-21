@@ -19,6 +19,7 @@ from arora_data import census as _census
 from arora_data import cftc_cot as _cftc_cot
 from arora_data import commodities as _commodities
 from arora_data import company_notes as _company_notes
+from arora_data import consensus as _consensus
 from arora_data import country_risk_premium as _country_risk_premium
 from arora_data import crypto as _crypto
 from arora_data import current as _current
@@ -39,6 +40,7 @@ from arora_data import filings as _filings
 from arora_data import financial_scores as _financial_scores
 from arora_data import forex as _forex
 from arora_data import fred as _fred
+from arora_data import grades as _grades
 from arora_data import growth as _growth
 from arora_data import holdings as _holdings
 from arora_data import ici as _ici
@@ -51,7 +53,9 @@ from arora_data import nyfed as _nyfed
 from arora_data import ofr as _ofr
 from arora_data import ownership as _ownership
 from arora_data import peers as _peers
+from arora_data import price_targets as _price_targets
 from arora_data import profiles as _profiles
+from arora_data import ratings as _ratings
 from arora_data import ratios as _ratios
 from arora_data import sections as _sections
 from arora_data import sector as _sector
@@ -179,6 +183,14 @@ share_float = _sync(_share_float.share_float)
 stock_list = _sync(_stock_list.stock_list)
 stock_peers = _sync(_peers.stock_peers)
 symbol_changes = _sync(_symbol_changes.symbol_changes)
+consensus_estimates = _sync(_consensus.consensus_estimates)
+earnings_surprises = _sync(_consensus.earnings_surprises)
+analyst_grades = _sync(_grades.analyst_grades)
+grades_consensus = _sync(_grades.grades_consensus)
+grades_historical = _sync(_grades.grades_historical)
+price_target_consensus = _sync(_price_targets.price_target_consensus)
+price_target_summary = _sync(_price_targets.price_target_summary)
+financial_ratings = _sync(_ratings.financial_ratings)
 # Not async: they only read or remove the local SEC cache folder.
 clear_sec_cache = _sec.clear_sec_cache
 sec_cache_info = _sec.sec_cache_info

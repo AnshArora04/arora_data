@@ -7,8 +7,9 @@ notebook is in the folder of the prod schema of its table: `indicators/` (census
 (institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe, sector_performance,
 valuation and enterprise_values), `fundamentals/` (the statements, statements_as_reported, the ratios and key metrics,
 financial_growth, owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers and the other 13
-reference functions) and `sec_content/` (insider_trades, company_facts, current_reports and report_sections, the
-functions that read the content of SEC filings at call time).
+reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price
+target functions and financial_ratings) and `sec_content/` (insider_trades, company_facts, current_reports and
+report_sections, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -1232,6 +1233,136 @@ From 2026-04-11, one row for each weekly read.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_scores_proof.md` (PASS,
 2026-12-20). G1: reported_currency is NULL (a parser gap, for Backend). G2: 277 active tickers have no row.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## consensus_estimates(): estimates/function_consensus_estimates.ipynb
+
+One row for each fiscal year of a ticker, from the newest read.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/consensus_estimates_proof.md` (PASS against
+the table, 2026-12-20). F7 confirmed. E1 (new, for Backend): the fiscal_year label is wrong for fiscal years that end
+in the first days of January (53 tickers); the docstring says so until the fix. G1 (annual only, about 10 years), G2
+(16 FMP fields not held).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## earnings_surprises(): estimates/function_earnings_surprises.ipynb
+
+Each earnings report of a ticker, with the estimated and the actual EPS and revenue.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/earnings_surprises_proof.md` (PASS,
+2026-12-20). F8 confirmed (5 placeholder rows now). G1: only about 5 years for each ticker.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## analyst_grades(): estimates/function_analyst_grades.ipynb
+
+Each grade change of each analyst firm.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/analyst_grades_proof.md` (PASS,
+2026-12-20). No data gap. N1 (the dotted ticker form) is fixed: the function uses the shared ticker rule.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## grades_consensus(): estimates/function_grades_consensus.ipynb
+
+The daily grade counts of each ticker since 2026-06-14.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/grades_consensus_proof.md` (PASS,
+2026-12-20). F9 confirmed. G1: 18 days with no snapshot (job pauses; a missed day cannot be read again).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## grades_historical(): estimates/function_grades_historical.ipynb
+
+The monthly grade counts of each ticker.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/grades_historical_proof.md` (PASS,
+2026-12-20). G1 (about 8 years) and G2 (missing months) are FMP's own data. N1 (the start month) is in the docstring.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## price_target_consensus(): estimates/function_price_target_consensus.ipynb
+
+The daily price target consensus of each ticker since 2026-04-11.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/price_target_consensus_proof.md` (PASS,
+2026-12-20). G1: 48 days with no snapshot (job pauses; a missed day cannot be read again).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## price_target_summary(): estimates/function_price_target_summary.ipynb
+
+The daily price target summary of each ticker since 2026-06-14.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/price_target_summary_proof.md` (PASS,
+2026-12-20). F10 confirmed (a mean of 0 when the count is 0; the docstring says so). G1: 18 days with no snapshot.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## financial_ratings(): estimates/function_financial_ratings.ipynb
+
+The daily FMP rating of each ticker.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_ratings_proof.md` (PASS,
+2026-12-20). G1: only about 1 year of history (FMP gives more records).
 
 **2. Backend clean:** [ ] the Coverage report lists the open findings.
 

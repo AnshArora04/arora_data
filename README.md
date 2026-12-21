@@ -92,7 +92,7 @@ flowchart LR
     direction TB
     reference["<b>reference</b><br/>23 tables · 1.8M rows<br/>tickers, profiles, peers<br/><i>company_profiles() and 14 more (unfinished)</i>"]
     fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments<br/><i>income_statements() and 10 more (unfinished)</i>"]
-    estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets"]
+    estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets<br/><i>consensus_estimates() and 7 more (unfinished)</i>"]
     filings["<b>filings</b><br/>3 tables · 1.9M rows<br/>SEC filing metadata, SIC codes<br/><i>filings(), industry() (unfinished)</i>"]
     transcripts["<b>transcripts</b><br/>1 table · 0.1M rows<br/>earnings calls"]
   end
@@ -124,7 +124,7 @@ flowchart LR
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
   classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
   class equity_indexes,forex,commodities,crypto,macro,indicators read
-  class panels,filings,feeds,holdings,ownership,fundamentals,reference part
+  class panels,filings,feeds,holdings,ownership,fundamentals,reference,estimates part
 ```
 
 ## Functions
@@ -175,6 +175,14 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `etf_list(symbol=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). Each ETF of the FMP ETF list on all exchanges, with its name and `as_of` (the date of its last read). An ETF that leaves the FMP list stays, with an older `as_of`. FMP data is internal: the public outputs are synthetic |
 | `delisted_companies(ticker=None, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The delistings that FMP lists on all exchanges: symbol, name, exchange, IPO date and delisting date, by symbol or by a range of delisting dates. A date can be in the future (an announced delisting). Not complete before 2021. FMP data is internal: the public outputs are synthetic |
 | `symbol_changes(ticker=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The ticker symbol changes that FMP lists: old symbol, new symbol, date and FMP name of the security, all or those of one ticker (as the old or the new symbol). Only from 2026-02-19. FMP data is internal: the public outputs are synthetic |
+| `consensus_estimates(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The analysts' consensus of one company for each fiscal year (revenue, EBITDA and EPS: low, high and mean, with the analyst count), the row of the newest read. A row can be months old (FMP stopped giving it). No quote argument (no stored currency). FMP data is internal: the public outputs are synthetic |
+| `earnings_surprises(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The estimated against the actual EPS and revenue of each earnings report of one company, oldest first. A future report has no actual values, and a report can also have an old row on its planned date. No quote argument (no stored currency). FMP data is internal: the public outputs are synthetic |
+| `analyst_grades(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). Each grade change of each analyst firm for one company (new and previous grade, action), oldest first. FMP data is internal: the public outputs are synthetic |
+| `grades_consensus(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The daily buy, hold and sell counts of the analysts for one company and FMP's consensus label, one row for each day of a read since 2026-06-14. FMP data is internal: the public outputs are synthetic |
+| `grades_historical(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The monthly buy, hold and sell counts of the analysts for one company (most tickers from 2019). The counts come from another FMP source than grades_consensus() and do not agree with it. FMP data is internal: the public outputs are synthetic |
+| `price_target_consensus(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The high, low, median and consensus price target of the analysts for one company, one row for each day of a read since 2026-04-11. No quote argument (no stored currency). FMP data is internal: the public outputs are synthetic |
+| `price_target_summary(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The count and the mean price target of the last month, quarter, year and all time, with the publishers, one row for each day of a read since 2026-06-14. A mean is 0 when its count is 0. No quote argument. FMP data is internal: the public outputs are synthetic |
+| `financial_ratings(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP's letter rating of one company and its 7 component scores (1 to 5), one row for each trading day (about 1 year of history). FMP data is internal: the public outputs are synthetic |
 | `index_constituents(index_name, date=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The members of the S&P 500 (`sp500`), the Nasdaq-100 (`nasdaq`) or the Dow Jones Industrial Average (`dowjones`) on a date, with the date each member came in and went out. The history is not complete before about 2020. FMP data is internal: the public outputs are synthetic |
 | `company_notes(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The securities that one company registers under Section 12(b) of its 10-K (notes, shares, units, warrants), as FMP lists them, with the note symbol, the exchange and `as_of`. A matured note can stay in the list. FMP data is internal: the public outputs are synthetic |
 | `employee_counts(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP number of employees of one ticker at the end of each fiscal year, from the annual report at SEC (10-K, 20-F, 40-F), with the form, filing date and link, oldest first. FMP data is internal: the public outputs are synthetic |
