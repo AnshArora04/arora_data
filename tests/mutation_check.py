@@ -634,7 +634,7 @@ MUTATIONS = [
     ("cftc_cot.py", "(measures->>'rept_long')::numeric AS rept_long", "(measures->>'open_interest')::numeric AS rept_long"),
     ("cftc_cot.py", "AND as_of_date >= $3 AND as_of_date <= $4", "AND as_of_date <= $4"),
     ("cftc_cot.py", " ORDER BY as_of_date, component_id\n", " ORDER BY as_of_date, component_id DESC\n"),
-    ("cftc_cot.py", "_STALE_DAYS = 21", "_STALE_DAYS = 20"),
+    ("cftc_cot.py", "_STALE_DAYS = 365", "_STALE_DAYS = 364"),
     ("cftc_cot.py", '(today - r["latest_date"]).days > _STALE_DAYS', '(today - r["latest_date"]).days >= _STALE_DAYS'),
     ("cftc_cot.py", "    today = today_et()\n", "    today = dt.date(2020, 1, 1)\n"),
     ("cftc_cot.py", "    if dataset not in known:\n", "    if False:\n"),

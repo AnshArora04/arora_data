@@ -12,6 +12,7 @@ import pytest
 from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, facts, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data._form345 import raw_xml_url
 from arora_data.dates import EASTERN, today_et
+from arora_data import cftc_cot
 from arora_data import stock  # market
 from arora_data import dividends  # market
 from arora_data import splits  # market
@@ -1109,7 +1110,7 @@ def test_cftc_cot_series_is_each_contract_once_with_its_first_and_latest_total_r
                        " WHERE provider = 'cftc' AND dataset = $1 AND entity_id = $2 AND component_id = 'total'",
                        s.dataset, s.contract)
         assert (s.first_date, s.latest_date) == (row["first"], row["latest"])
-        assert s.stale == ((today_et() - row["latest"]).days > 21)
+        assert s.stale == ((today_et() - row["latest"]).days > cftc_cot._STALE_DAYS)
     assert not [s for s in picked if s.contract == "001602"][0].stale
 
 

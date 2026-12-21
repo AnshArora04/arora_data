@@ -34,12 +34,13 @@ The functions give the rows as the table stores them, with these rules:
 - The values are numbers of contracts, with one exception: to 2010-04-27, the grain rows under 12 old legacy codes
   (3,579 CFTC report rows, for example "001601", CBOT wheat to 1997) and the disaggregated "005603" (175) are in
   thousand bushels. The table does not hold the units, thus the functions cannot mark these rows.
-- The date is the report date: the positions as of a Tuesday. The CFTC publishes them on the Friday after, at 15:30
-  ET, or on the Monday after a federal holiday. Before 1992-09-30 the report was semi-monthly, and the CFTC says that
-  its mid-month data can have errors that it cannot correct.
-- stale is True when today (US/Eastern) is more than 21 days after the latest report date. The table gets the data of a
-  holiday week only on the Friday after the release, thus 21 days means that at least 2 reports are missing. A
-  contract that the CFTC no longer reports is stale too.
+- The date is the report date: the date of the positions. For many years it was a Tuesday, and the CFTC published the
+  report on the Friday after, at 15:30 ET, or on the Monday after a federal holiday. Since 2026-12-14 the table has 2
+  report dates each week (the data of Monday and of Wednesday). Before 1992-09-30 the report was semi-monthly, and the
+  CFTC says that its mid-month data can have errors that it cannot correct.
+- stale is True when today (US/Eastern) is more than 365 days after the latest report date: the contract has no report
+  for a year (Control decision of 2026-12-20). A shorter window hides live contracts: 310 of 1,844 contracts came back
+  after a gap of more than 21 days, up to 518 days (QA, 2026-12-20). On prod, 839 contracts are stale by this rule.
 - cftc_cot() does not serve a stale contract (operator decision of 2026-12-20). For a stale contract it gives no rows
   and one UserWarning, for example "001601: stale: last value 1997-12-30; not served". The table keeps the rows.
   cftc_cot_series() still gives each contract with its stale flag.
@@ -86,7 +87,7 @@ SELECT as_of_date AS date, component_id AS "group",
  ORDER BY as_of_date, component_id
 """
 
-_STALE_DAYS = 21
+_STALE_DAYS = 365  # no report for a year: a contract that comes back after a gap stays served
 
 
 class CftcCotSeries(_Row):

@@ -129,7 +129,7 @@ def test_a_stale_contract_gives_no_rows_and_one_warning_without_a_read(db):
 
 
 def test_cftc_cot_series_gives_each_contract_with_its_dates_and_stale_flag(db):
-    # Today is 18 days after T2 and 21 days after 2026-11-07: stale starts after 21 days. 00160F ended in 2022.
+    # Stale starts after 365 days without a report: 001601 ended in 1997 and 00160F in 2022.
     assert [(s.dataset, s.contract, s.stale) for s in listed()] == [
         (DISAGG, "001602", False), (LEGACY, "001601", True), (LEGACY, "001602", False), (LEGACY, "00160F", True),
         (LEGACY, "13874A", False)]
@@ -141,3 +141,21 @@ def test_cftc_cot_series_keeps_one_dataset(db):
     with pytest.raises(ValueError, match=f"^'cot_tff_futures' is not a stored CFTC dataset: use one of {DISAGG}, "
                                          f"{LEGACY}$"):
         listed("cot_tff_futures")
+
+
+def test_a_contract_is_stale_only_after_365_days_without_a_report(db, monkeypatch):
+    # QA (2026-12-20): many contracts come back after a gap of more than 21 days, up to 518 days.
+    gap = {"0100D1": 100, "0400D1": 400, "0365D1": 365, "0366D1": 366}
+    rows = [contract(LEGACY, code, date(2010, 1, 5), date.fromordinal(TODAY.toordinal() - days))
+            for code, days in gap.items()]
+
+    async def stored():
+        return rows
+
+    monkeypatch.setattr(cftc_cot, "_stored", stored)
+    assert {s.contract: s.stale for s in listed()} == {"0100D1": False, "0400D1": True, "0365D1": False, "0366D1": True}
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        assert run("0400D1") == []
+        run("0100D1")
+    assert [str(w.message) for w in caught] == ["0400D1: stale: last value 2025-10-24; not served"]
