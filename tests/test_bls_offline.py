@@ -111,8 +111,8 @@ def test_bls_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
         return [_readers.IndicatorSeries(**s.model_dump(exclude={"stale"})) for s in STORED]
 
     monkeypatch.setattr(_readers, "_indicator_series", stored)
-    # 2026-02-28 is the last fresh day of a monthly series with its latest month 2025-11: 2025-11-30 + 90 days.
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 2, 28))
+    # 2026-03-31 is the last fresh day of a monthly series with its latest month 2025-11: 2025-12-31 + 90 days.
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 3, 31))
     assert asyncio.run(bl.bls_series()) == STORED
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 3, 1))
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 1))
     assert [s.stale for s in asyncio.run(bl.bls_series())] == [True, True, True]

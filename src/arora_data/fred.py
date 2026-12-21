@@ -18,12 +18,13 @@ fred_series() maps each series id to its name, units, frequency and category, ta
 Most FRED series are in the public domain. The owners of 27 series (for example the ICE BofA bond indexes, S&P
 CoreLogic Case-Shiller and the University of Michigan surveys) hold their copyright: their terms apply to the values.
 
-A series is stale when today (US/Eastern) is after the end of its latest period with a value plus a margin
-(_readers._overdue, Control 2026-12-20): daily 10 business days (Monday to Friday), weekly 45 days, monthly 90 days,
-quarterly 120 days, annual 18 months. The end of a period: a daily or weekly value is the day itself (FRED dates a
-week at its last day, for example ICSA on a Saturday); a monthly, quarterly or annual value has the first day of its
-period, thus the end is the last day of its month, quarter or year. FYOINT (annual) is dated at its fiscal year end
-(09-30): the rule takes 12-31 of that year, thus it gives FYOINT 3 more months. A series with another frequency has
+A series is stale when today (US/Eastern) is after the end of the period AFTER its latest period with a value plus a
+release lag (_readers._deadline, Control 2026-12-21): daily 10 business days (Monday to Friday), weekly 45 days,
+monthly 90 days, quarterly 120 days, annual 18 months. The next period: for a daily value the next business day; for
+a weekly value its date plus 7 days (FRED dates a week at its last day, for example ICSA on a Saturday); for a
+monthly, quarterly or annual value (dated at the first day of its period) the next month, quarter or year, to its
+last day. FYOINT (annual) is dated at its fiscal year end (09-30): the rule takes 12-31 of the next year, thus it
+gives FYOINT 3 more months. A series with another frequency has
 stale None and is served. WRMFNS has a release lag of 60 days in place of 45 (_readers._RELEASE_LAG: the Fed H.6 is a
 monthly release). fred_series() gives the stale flag of each series. fred() does not serve a stale series
 (operator decision of 2026-12-20): it gives no rows and one UserWarning, for example "DFF: stale: last value

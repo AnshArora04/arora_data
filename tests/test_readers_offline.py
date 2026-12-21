@@ -119,18 +119,20 @@ def test_read_gives_each_row_as_a_dict_and_sends_the_args(conn, monkeypatch):
 
 
 @pytest.mark.parametrize("frequency, latest, last_fresh_day", [
-    ("daily", date(2026, 11, 6), date(2026, 11, 22)),       # Friday: 10 business days end on Friday 11-20
-    ("weekly", date(2026, 11, 4), date(2026, 12, 19)),      # the stored day ends its week: + 45 days
-    ("monthly", date(2026, 10, 1), date(2027, 1, 29)),      # 2026-10-31 + 90 days
-    ("monthly", date(2026, 10, 15), date(2027, 1, 29)),     # any day of the month has the same end
-    ("monthly", date(2028, 2, 1), date(2028, 5, 29)),       # 2028-02-29 (a leap year) + 90 days
-    ("quarterly", date(2026, 7, 1), date(2027, 1, 28)),     # 2026-09-30 + 120 days
-    ("quarterly", date(2026, 8, 1), date(2027, 1, 28)),     # a month inside the quarter has the same end
-    ("quarterly", date(2026, 10, 1), date(2027, 4, 30)),    # 2026-12-31 + 120 days
-    ("annual", date(2025, 1, 1), date(2027, 6, 30)),        # 2025-12-31 + 18 months
-    ("annual", date(2025, 9, 30), date(2027, 6, 30)),       # a fiscal year end (FRED FYOINT): 12-31 of that year
+    ("daily", date(2026, 11, 6), date(2026, 11, 23)),       # Friday: next Monday 11-09, + 10 business days
+    ("daily", date(2026, 11, 4), date(2026, 11, 19)),       # Wednesday: next Thursday 11-05, + 10 business days
+    ("weekly", date(2026, 11, 4), date(2026, 12, 26)),      # the next week ends 11-11: + 45 days
+    ("monthly", date(2026, 10, 1), date(2027, 2, 28)),      # the next month ends 2026-11-30: + 90 days
+    ("monthly", date(2026, 10, 15), date(2027, 2, 28)),     # any day of the month has the same next month
+    ("monthly", date(2026, 1, 31), date(2026, 5, 29)),      # the next month of 01-31 ends 02-28: + 90 days
+    ("monthly", date(2028, 1, 1), date(2028, 5, 29)),       # 2028-02-29 (a leap year) + 90 days
+    ("quarterly", date(2026, 7, 1), date(2027, 4, 30)),     # the next quarter ends 2026-12-31: + 120 days
+    ("quarterly", date(2026, 8, 1), date(2027, 4, 30)),     # a month inside the quarter has the same next quarter
+    ("quarterly", date(2026, 10, 1), date(2027, 7, 29)),    # the next quarter ends 2027-03-31: + 120 days
+    ("annual", date(2025, 1, 1), date(2028, 6, 30)),        # the next year ends 2026-12-31: + 18 months
+    ("annual", date(2025, 9, 30), date(2028, 6, 30)),       # a fiscal year end (FRED FYOINT): 12-31 of the next year
 ])
-def test_overdue_is_true_from_the_day_after_the_period_end_plus_its_margin(frequency, latest, last_fresh_day):
+def test_overdue_is_true_from_the_day_after_the_next_period_end_plus_its_lag(frequency, latest, last_fresh_day):
     assert _readers._overdue(latest, frequency, last_fresh_day) is False
     assert _readers._overdue(latest, frequency, date.fromordinal(last_fresh_day.toordinal() + 1)) is True
 
@@ -152,12 +154,48 @@ def test_period_end_is_the_last_day_of_the_period_of_the_stored_date(frequency, 
 
 
 @pytest.mark.parametrize("series_id, frequency, latest, last_fresh_day", [
-    ("WRMFNS", "weekly", date(2026, 11, 2), date(2027, 1, 1)),                            # + 60 days, not 45
-    ("Q.U2._T.N._TR.TVAL.4D0.TB.N.IX", "quarterly", date(2026, 4, 1), date(2026, 12, 27)),  # 2026-06-30 + 180 days
-    ("Q.U2.EUR.4F.CR.DCGDPG.RO", "quarterly", date(2026, 4, 1), date(2026, 12, 27)),        # the same
+    ("WRMFNS", "weekly", date(2026, 11, 2), date(2027, 1, 8)),                            # 11-09 + 60 days, not 45
+    ("Q.U2._T.N._TR.TVAL.4D0.TB.N.IX", "quarterly", date(2026, 4, 1), date(2027, 3, 29)),   # 2026-09-30 + 180 days
+    ("Q.U2.EUR.4F.CR.DCGDPG.RO", "quarterly", date(2026, 4, 1), date(2027, 3, 29)),         # the same
+    ("DEXCHUS", "daily", date(2026, 12, 11), date(2027, 1, 11)),            # Mon 12-14 + 20 business days, not 10
+    ("D.U2.EUR.4F.KR.DFR.LEV", "daily", date(2026, 12, 11), date(2027, 1, 11)),  # the same
 ])
 def test_a_series_with_a_release_lag_has_its_own_margin(series_id, frequency, latest, last_fresh_day):
     after = date.fromordinal(last_fresh_day.toordinal() + 1)
     assert _readers._overdue(latest, frequency, last_fresh_day, series_id) is False
     assert _readers._overdue(latest, frequency, after, series_id) is True
     assert _readers._overdue(latest, frequency, last_fresh_day) is True  # without the id: the margin of its frequency
+
+
+@pytest.mark.parametrize("frequency, latest, end", [
+    ("daily", date(2026, 11, 6), date(2026, 11, 9)), ("daily", date(2026, 11, 7), date(2026, 11, 9)),
+    ("daily", date(2026, 11, 4), date(2026, 11, 5)), ("weekly", date(2026, 11, 4), date(2026, 11, 11)),
+    ("monthly", date(2026, 1, 31), date(2026, 2, 28)), ("monthly", date(2026, 12, 1), date(2027, 1, 31)),
+    ("quarterly", date(2026, 7, 1), date(2026, 12, 31)), ("quarterly", date(2026, 12, 1), date(2027, 3, 31)),
+    ("annual", date(2026, 1, 1), date(2027, 12, 31)), ("annual", date(2025, 9, 30), date(2026, 12, 31)),
+])
+def test_next_period_end_is_the_last_day_of_the_period_after_the_stored_one(frequency, latest, end):
+    assert _readers._next_period_end(latest, frequency) == end
+
+
+def test_the_deadline_is_the_last_fresh_day_and_none_without_a_rule():
+    assert _readers._deadline(date(2026, 7, 1), "quarterly") == date(2027, 4, 30)
+    assert _readers._deadline(date(2026, 4, 1), "quarterly", "Q.U2.EUR.4F.CR.DCGDPG.RO") == date(2027, 3, 29)
+    assert _readers._deadline(None, "monthly") is None
+    assert _readers._deadline(date(2026, 1, 1), "point_in_time") is None
+
+
+def test_stale_series_gives_the_series_id_to_the_rule_thus_a_release_lag_works_in_every_module(monkeypatch):
+    def one(series_id):
+        return _readers.IndicatorSeries(series_id=series_id, dataset="x/y", name=None, units=None, frequency="weekly",
+                                        category=None, first_date=None, latest_date=date(2026, 11, 2))
+
+    async def stored(sql):
+        return [one("WRMFNS"), one("OTHER")]
+
+    monkeypatch.setattr(_readers, "_indicator_series", stored)
+    monkeypatch.setitem(_readers._RELEASE_LAG, "WRMFNS", (60, "test"))
+    # 2027-01-08 is inside the 60-day lag of the id, and after the 45-day lag of a weekly series.
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2027, 1, 8))
+    assert [(s.series_id, s.stale) for s in asyncio.run(_readers._stale_series("sql"))] == [
+        ("WRMFNS", False), ("OTHER", True)]

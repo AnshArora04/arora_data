@@ -1098,8 +1098,8 @@ def test_ici_is_the_tables_values_by_id_or_name_and_no_rows_when_stale(monkeypat
     assert [(v.date, v.value, v.units) for v in served] == [(r["date"], r["value"], "USD millions") for r in rows
                                                             if r["value"] is not None]
     assert sync.ici("MMF total net assets — Retail — Total", start, end) == served
-    # 46 days after the latest week, the same series is stale: no rows, and the table keeps them.
-    monkeypatch.setattr(ici, "today_et", lambda: latest + timedelta(days=46))
+    # 53 days after the latest week (7 to the next week, + 45, + 1), the series is stale: no rows; the table keeps them.
+    monkeypatch.setattr(ici, "today_et", lambda: latest + timedelta(days=53))
     assert warned(sync.ici, "retail.total", start, end) == (
         [], [f"retail.total: stale: last value {latest}; not served"])
 

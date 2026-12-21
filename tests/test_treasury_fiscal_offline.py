@@ -109,8 +109,9 @@ def test_treasury_fiscal_series_gives_the_stale_flag_on_today_eastern(monkeypatc
         return [_readers.IndicatorSeries(**s.model_dump(exclude={"stale"})) for s in STORED]
 
     monkeypatch.setattr(_readers, "_indicator_series", stored)
-    # Monday 2005-04-18 is the last fresh day of a daily series with its latest day Monday 2005-04-04: 10 business days.
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2005, 4, 18))
-    assert asyncio.run(tf.treasury_fiscal_series()) == STORED
+    # Tuesday 2005-04-19 is the last fresh day of a daily series with its latest day Monday 2005-04-04: 10 business
+    # days after Tuesday 04-05.
     monkeypatch.setattr(_readers, "today_et", lambda: date(2005, 4, 19))
+    assert asyncio.run(tf.treasury_fiscal_series()) == STORED
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2005, 4, 20))
     assert [s.stale for s in asyncio.run(tf.treasury_fiscal_series())] == [True, True, True]

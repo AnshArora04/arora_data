@@ -10,11 +10,11 @@ is 4.4%). Rows are served as stored, except gaps:
 - the main repo re-reads BLS's recent months every weekday, so revised values replace earlier ones;
 - not here: seasonally adjusted CPI is fred("CPIAUCSL"), and U-6 unemployment is fred("U6RATE").
 
-A series is stale when today (US/Eastern) is after the last day of its latest month with a value plus 90 days
-(_readers._overdue, Control 2026-12-20; the rule has margins for the other frequencies too). A series with an
-unknown frequency has stale None and is served. bls_series() gives the stale flag of each series. bls() does not
-serve a stale series (operator decision of 2026-12-20): it gives no rows and one UserWarning, for example
-"LNS14000000: stale: last value 2025-01-01; not served". The table keeps the rows.
+A series is stale when today (US/Eastern) is after the last day of the month AFTER its latest month with a value plus 90
+days (_readers._deadline, Control 2026-12-21; the rule has lags for the other frequencies too). Thus October 2026 is
+served until 2027-02-28. A series with an unknown frequency has stale None and is served. bls_series() gives the stale
+flag of each series. bls() does not serve a stale series (operator decision of 2026-12-20): it gives no rows and one
+UserWarning, for example "LNS14000000: stale: last value 2025-01-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 

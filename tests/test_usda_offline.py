@@ -34,8 +34,8 @@ STORED = [
     series(HOG_INVENTORY, HOGS, "Hog inventory", "HEAD", "annual", "Agriculture — Livestock",
            date(2024, 1, 1), date(2025, 1, 1)),
 ]
-# Not in STORED: the one stale series on prod on 2026-12-20 (NASS gave it for 1990 to 1999), stale from 2001-07-01
-# (1999-12-31 + 18 months), and a point_in_time series with an old latest date, which has stale None.
+# Not in STORED: the one stale series on prod on 2026-12-20 (NASS gave it for 1990 to 1999), stale from 2002-07-01
+# (2000-12-31 + 18 months), and a point_in_time series with an old latest date, which has stale None.
 OLD_ID = "WHEAT - YIELD, MEASURED IN BU / ACRE | SEP FORECAST"
 OLD = series(OLD_ID, "usda/wheat_yield_forecast", "Wheat yield forecast (Sep)", "BU/ACRE", "annual",
              "Agriculture — Crops", date(1990, 1, 1), date(1999, 1, 1))
@@ -159,8 +159,8 @@ def test_a_fresh_series_and_a_series_with_stale_none_give_their_rows_and_no_warn
 
 def test_usda_series_gives_the_stale_flag_on_today_eastern(db, monkeypatch):
     monkeypatch.setitem(globals(), "STORED", [*STORED, OLD, PIT])
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2001, 6, 30))
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2002, 6, 30))
     assert asyncio.run(usda.usda_series()) == [
         usda.UsdaSeries(**s.model_dump(), stale=None if s is PIT else False) for s in STORED]
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2001, 7, 1))
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2002, 7, 1))
     assert [s.series_id for s in asyncio.run(usda.usda_series()) if s.stale] == [OLD_ID]

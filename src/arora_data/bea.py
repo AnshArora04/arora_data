@@ -14,10 +14,11 @@ taken from the series' latest row. Rows are served as stored:
 - a NULL value would be a real gap and is left out, never filled; none are stored today;
 - not here: monthly nominal and real PCE are fred("PCE") and fred("PCEC96").
 
-A series is stale when today (US/Eastern) is after the end of its latest period with a value plus a margin
-(_readers._overdue, Control 2026-12-20): 90 days for a monthly series (after the last day of the month) and 120 days
-for a quarterly series (after the last day of the quarter); the rule has margins for the other frequencies too. A
-series with an unknown frequency has stale None and is served. bea_series() gives the stale flag of each series. bea()
+A series is stale when today (US/Eastern) is after the end of the period AFTER its latest period with a value plus a
+release lag (_readers._deadline, Control 2026-12-21): for a quarterly series 120 days after the last day of the next
+quarter, for a monthly series 90 days after the last day of the next month; the rule has lags for the other
+frequencies too. Thus Q3 2026 is served until 2027-04-30. A series with an unknown frequency has stale None and is
+served. bea_series() gives the stale flag of each series. bea()
 does not serve a stale series (operator decision of 2026-12-20): it gives no rows and one UserWarning, for example
 "A191RC: stale: last value 2025-01-01; not served". The table keeps the rows.
 """

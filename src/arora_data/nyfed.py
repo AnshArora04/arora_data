@@ -16,12 +16,12 @@ latest row. Ids are the New York Fed's own, lowercase: "sofr", "total". Rows are
 - the main repo re-reads both on every run, so a revised value replaces the earlier one;
 - not here: EFFR's longer history is fred("DFF").
 
-A series is stale when today (US/Eastern) is after its latest date with a value plus a margin (_readers._overdue,
-Control 2026-12-20): 10 business days (Monday to Friday) for a daily rate, 45 days for a weekly SOMA summary (its
-date is the as-of day); the rule has margins for the other frequencies too. A series with an unknown frequency has
-stale None and is served. nyfed_series() gives the stale flag of each series. nyfed() does not serve a stale series
-(operator decision of 2026-12-20): it gives no rows and one UserWarning, for example "sofr: stale: last value
-2026-06-01; not served". The table keeps the rows.
+A series is stale when today (US/Eastern) is after the end of the period AFTER its latest period with a value plus a
+release lag (_readers._deadline, Control 2026-12-21): for a daily rate 10 business days (Monday to Friday) after the
+next business day; for a weekly SOMA summary (its date is the as-of day) 45 days after the date plus 7 days. The rule
+has lags for the other frequencies too. A series with an unknown frequency has stale None and is served. nyfed_series()
+gives the stale flag of each series. nyfed() does not serve a stale series (operator decision of 2026-12-20): it gives
+no rows and one UserWarning, for example "sofr: stale: last value 2026-06-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 

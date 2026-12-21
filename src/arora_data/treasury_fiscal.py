@@ -15,12 +15,11 @@ dataset, name, units, frequency and category, taken from the series' latest row.
 - the main repo re-reads the whole history on every run, so a revised value replaces the earlier one;
 - not here: quarterly total public debt is fred("GFDEBTN").
 
-A series is stale when today (US/Eastern) is more than 10 business days (Monday to Friday) after its latest day
-with a value (_readers._overdue, Control 2026-12-20; the rule has margins for the other frequencies too). A series
-with an unknown frequency has stale None and is served. treasury_fiscal_series() gives the stale flag of each
-series. treasury_fiscal()
-does not serve a stale series (operator decision of 2026-12-20): it gives no rows and one UserWarning, for example
-"tot_pub_debt_out_amt: stale: last value 2026-06-01; not served". The table keeps the rows.
+A series is stale when today (US/Eastern) is more than 10 business days (Monday to Friday) after the business day after
+its latest day with a value (_readers._deadline, Control 2026-12-21; the rule has lags for the other frequencies too). A
+series with an unknown frequency has stale None and is served. treasury_fiscal_series() gives the stale flag of each
+series. treasury_fiscal() does not serve a stale series (operator decision of 2026-12-20): it gives no rows and one
+UserWarning, for example "tot_pub_debt_out_amt: stale: last value 2026-06-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 

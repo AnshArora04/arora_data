@@ -221,14 +221,18 @@ def _stale(latest: dt.date | None, frequency: str | None, today: dt.date,
     return today > deadline
 
 
-# The margin after the end of a period, as (months, days), for each frequency (Control, 2026-12-20). A daily series
-# has a margin of business days instead.
+# The release lag after the end of the next period, as (months, days), for each frequency (Control, 2026-12-20). A
+# daily series has a lag of business days instead.
 _MARGIN = {"weekly": (0, 45), "monthly": (0, 90), "quarterly": (0, 120), "annual": (18, 0)}
 _DAILY_BUSINESS_DAYS = 10
-# A series whose source publishes later than the margin of its frequency (Control, 2026-12-20): its stored id ->
-# (days after the end of the period, reason).
+_MONTHS = {"monthly": 1, "quarterly": 3, "annual": 12}
+# A series whose source publishes later than the lag of its frequency (Control, 2026-12-20 and 12-21): its stored id ->
+# (the lag after the end of the next period, reason). The lag is in business days for a daily series, else in days.
+_H10 = "Fed H.10 is a weekly release"
 _RELEASE_LAG = {
     "WRMFNS": (60, "Fed H.6 is a monthly release"),
+    **{s: (20, _H10) for s in ("DEXCHUS", "DEXINUS", "DEXKOUS", "DEXMXUS", "DTWEXAFEGS", "DTWEXBGS", "THREEFYTP10")},
+    "D.U2.EUR.4F.KR.DFR.LEV": (20, "weekly DBnomics run"),
     "Q.U2._T.N._TR.TVAL.4D0.TB.N.IX": (180, "ECB quarterly release about 6 months after the quarter"),
     "Q.U2.EUR.4F.CR.DCGDPG.RO": (180, "ECB quarterly release about 6 months after the quarter"),
 }
@@ -245,21 +249,50 @@ def _period_end(latest: dt.date, frequency: str) -> dt.date:
     return latest
 
 
-def _overdue(latest: dt.date | None, frequency: str | None, today: dt.date,
-             series_id: str | None = None) -> bool | None:
-    """The stale rule of the indicator modules: True when today is after the end of the latest period (_period_end)
-    plus the margin of the frequency: daily 10 business days (Monday to Friday), weekly 45 days, monthly 90 days,
-    quarterly 120 days, annual 18 months. A series_id in _RELEASE_LAG has its own margin in days. None when the
-    series has no value or another frequency."""
+def _after_business_days(day: dt.date, n: int) -> dt.date:
+    """The n-th day from Monday to Friday after day. Holidays count."""
+    while n:
+        day += dt.timedelta(days=1)
+        n -= day.weekday() < _SATURDAY
+    return day
+
+
+def _next_period_end(latest: dt.date, frequency: str) -> dt.date:
+    """The last day of the period after the period of a stored date: a daily value's next day from Monday to Friday,
+    a weekly value's date plus 7 days (the tables store a week at its last day), and the last day of the next month,
+    quarter or year (_period_end)."""
+    if frequency == "daily":
+        return _after_business_days(latest, 1)
+    if frequency == "weekly":
+        return latest + dt.timedelta(days=7)
+    return _period_end(_add_months(latest, _MONTHS[frequency]), frequency)
+
+
+def _deadline(latest: dt.date | None, frequency: str | None, series_id: str | None = None) -> dt.date | None:
+    """The last day on which a series is not stale: the end of the period after its latest period with a value
+    (_next_period_end), plus the release lag of the frequency: daily 10 business days (Monday to Friday), weekly 45
+    days, monthly 90 days, quarterly 120 days, annual 18 months. A series_id in _RELEASE_LAG has its own lag (in
+    business days for a daily series, else in days).
+    None when the series has no value or another frequency."""
     if latest is None or (frequency != "daily" and frequency not in _MARGIN):
         return None
-    end = _period_end(latest, frequency)
-    if series_id in _RELEASE_LAG:
-        return today > end + dt.timedelta(days=_RELEASE_LAG[series_id][0])
+    end = _next_period_end(latest, frequency)
+    lag = _RELEASE_LAG[series_id][0] if series_id in _RELEASE_LAG else None
     if frequency == "daily":
-        return _business_days(end, today) > _DAILY_BUSINESS_DAYS
+        # The day before the next business day after the lag: a weekend after the last business day is not stale.
+        return _after_business_days(end, (lag or _DAILY_BUSINESS_DAYS) + 1) - dt.timedelta(days=1)
+    if lag is not None:
+        return end + dt.timedelta(days=lag)
     months, days = _MARGIN[frequency]
-    return today > _add_months(end, months) + dt.timedelta(days=days)
+    return _add_months(end, months) + dt.timedelta(days=days)
+
+
+def _overdue(latest: dt.date | None, frequency: str | None, today: dt.date,
+             series_id: str | None = None) -> bool | None:
+    """The stale rule of the indicator modules: True when today is after the deadline of the series (_deadline).
+    None when the series has no value or another frequency."""
+    deadline = _deadline(latest, frequency, series_id)
+    return None if deadline is None else today > deadline
 
 
 class StaleSeries(IndicatorSeries):
@@ -271,7 +304,7 @@ class StaleSeries(IndicatorSeries):
 async def _stale_series(sql: str) -> list[StaleSeries]:
     """The series list of the constant sql, each with its stale flag on today in US/Eastern (_overdue)."""
     today = today_et()
-    return [StaleSeries(**s.model_dump(), stale=_overdue(s.latest_date, s.frequency, today))
+    return [StaleSeries(**s.model_dump(), stale=_overdue(s.latest_date, s.frequency, today, s.series_id))
             for s in await _indicator_series(sql)]
 
 

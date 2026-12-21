@@ -11,7 +11,7 @@ from arora_data import _readers, ici
 
 # The ids, names and labels are the labels of indicators.ici. ICI data can't be published, thus every date and value
 # here is made up.
-TODAY = date(2026, 12, 26)
+TODAY = date(2027, 1, 2)
 W1, W2, W3 = date(2026, 11, 4), date(2026, 11, 11), date(2026, 11, 14)
 
 
@@ -79,7 +79,7 @@ def test_an_id_or_name_in_any_case_and_spacing_is_the_same_series(db):
 
 
 def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
-    # retail.total has a stored value in the range, but its latest value is 52 days old.
+    # retail.total has a stored value in the range, but its latest value is 59 days old.
     assert warned("retail.total") == ([], ["retail.total: stale: last value 2026-11-04; not served"])
     assert db == ["series"]
     # ici_series() still gives it with its flag.
@@ -105,12 +105,12 @@ def test_the_end_defaults_to_today_eastern(db):
 
 
 def test_ici_series_gives_every_series_with_the_parts_of_its_id_and_its_stale_flag(db, monkeypatch):
-    # Today is 45 days after W2 (its last fresh day) and 52 days after W1: stale starts after 45 days.
+    # Today is the last fresh day of W2 (its next week ends 11-18, + 45 days); W1's was 2026-12-26 (11-11 + 45).
     assert [(s.series_id, s.block, s.fund_category, s.stale) for s in listed()] == [
         ("all.prime", "all", "prime", False), ("institutional.government_treasury_repo", "institutional",
                                                "government_treasury_repo", False),
         ("retail.total", "retail", "total", True), ("retail.flows", "retail", "flows", None)]
-    monkeypatch.setattr(ici, "today_et", lambda: date(2026, 12, 27))
+    monkeypatch.setattr(ici, "today_et", lambda: date(2027, 1, 3))
     assert [s.stale for s in listed()] == [False, True, True, None]
     assert [s.model_dump(exclude={"block", "fund_category", "stale"}) for s in listed()] == STORED
 
@@ -121,3 +121,9 @@ def test_ici_series_keeps_one_dataset_or_one_frequency(db):
                                                                   "retail.total"]
     with pytest.raises(ValueError, match="^'Weekly' is not a stored ICI frequency: use one of monthly, weekly$"):
         listed(frequency="Weekly")
+
+
+def test_a_release_lag_of_an_ici_series_is_used(db, monkeypatch):
+    # retail.total (latest W1) is stale on TODAY by the weekly lag; a lag of 60 days in _RELEASE_LAG serves it.
+    monkeypatch.setitem(ici._readers._RELEASE_LAG, "retail.total", (60, "test"))
+    assert [s.stale for s in listed() if s.series_id == "retail.total"] == [False]

@@ -152,10 +152,11 @@ def test_fred_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
 
     monkeypatch.setattr(fr, "connection", connection)
     monkeypatch.setattr(fr, "fetch", fetch)
-    # Tuesday 2026-11-24 is the last fresh day of a daily series with its latest day 2026-11-10: 10 business days.
-    monkeypatch.setattr(fr, "today_et", lambda: date(2026, 11, 24))
-    assert asyncio.run(fr.fred_series()) == STORED
+    # Wednesday 2026-11-25 is the last fresh day of a daily series with its latest day 2026-11-10: 10 business days
+    # after Wednesday 11-11.
     monkeypatch.setattr(fr, "today_et", lambda: date(2026, 11, 25))
+    assert asyncio.run(fr.fred_series()) == STORED
+    monkeypatch.setattr(fr, "today_et", lambda: date(2026, 11, 26))
     assert all(s.stale for s in asyncio.run(fr.fred_series()))
 
 
@@ -171,8 +172,9 @@ def test_wrmfns_has_a_release_lag_of_60_days_in_place_of_45(monkeypatch):
 
     monkeypatch.setattr(fr, "connection", connection)
     monkeypatch.setattr(fr, "fetch", fetch)
-    # 2027-01-01 is 60 days after the week of 2026-11-02 (the Fed H.6 is a monthly release).
-    monkeypatch.setattr(fr, "today_et", lambda: date(2027, 1, 1))
+    # 2027-01-08 is 60 days after the next week (2026-11-09) of the week of 2026-11-02 (the Fed H.6 is a monthly
+    # release).
+    monkeypatch.setattr(fr, "today_et", lambda: date(2027, 1, 8))
     assert [s.stale for s in asyncio.run(fr.fred_series())] == [False]
-    monkeypatch.setattr(fr, "today_et", lambda: date(2027, 1, 2))
+    monkeypatch.setattr(fr, "today_et", lambda: date(2027, 1, 9))
     assert [s.stale for s in asyncio.run(fr.fred_series())] == [True]

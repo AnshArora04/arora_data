@@ -54,9 +54,10 @@ The functions give the rows as the table stores them, with these rules:
 - A NULL value is a year with no NASS value. The functions do not give these years, and do not fill them.
 - The functions do not give the geo column.
 - The main repo can add more series, datasets and frequencies. The functions read them with no change here.
-- stale is True when today (US/Eastern) is after the end of the latest period with a value plus a margin
-  (_readers._overdue, Control 2026-12-20): 18 months after 12-31 of the year for an annual series (also a
-  marketing-year price and a forecast), and 90 days after the last day of the month for a monthly series.
+- stale is True when today (US/Eastern) is after the end of the period AFTER the latest period with a value plus a
+  release lag (_readers._deadline, Control 2026-12-21): for an annual series (also a marketing-year price and a
+  forecast) 18 months after 12-31 of the next year, and for a monthly series 90 days after the last day of the next
+  month.
   usda_series() gives the stale flag of each series. A point_in_time series has stale None, because its survey
   dates are not one fixed period.
 - usda() does not serve a stale series (operator decision of 2026-12-20). For a stale series it gives no rows and

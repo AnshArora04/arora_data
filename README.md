@@ -199,9 +199,11 @@ the stored tenors, and `cubic_par` can overshoot between them.
 - **Forgiving lookups.** Series, countries, commodities, coins and indexes match by id or name, ignoring case and
   extra spaces, and currencies by code in any case: `fred("DFF")`, `fred("dff")` and
   `fred(" effective FED funds rate ")` are the same call.
-- **No stale data.** A series is stale when today (US/Eastern) is after the end of its latest period plus a margin:
-  10 business days (daily), 45 days (weekly), 90 days (monthly), 120 days (quarterly) or 18 months (annual). The
-  value function then gives no rows and one warning; the series list still gives the series with `stale=True`.
+- **No stale data.** A series is stale when today (US/Eastern) is after the end of the period after its latest
+  period, plus a release lag: 10 business days (daily), 45 days (weekly), 90 days (monthly), 120 days (quarterly) or
+  18 months (annual); 3 series have their own lag. Thus a quarterly series with Q3 as its latest quarter is served
+  until 120 days after the end of Q4. The value function then gives no rows and one warning; the series list still
+  gives the series with `stale=True`.
   Census keeps its own rule, Treasury yields stop after 10 business days and the Damodaran data after 15 months.
 
 ## Tests

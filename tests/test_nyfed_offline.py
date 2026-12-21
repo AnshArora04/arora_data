@@ -110,9 +110,9 @@ def test_nyfed_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
         return [_readers.IndicatorSeries(**s.model_dump(exclude={"stale"})) for s in STORED]
 
     monkeypatch.setattr(_readers, "_indicator_series", stored)
-    # Monday 2026-04-20 is the last fresh day of the daily sofr (latest Monday 2026-04-06): 10 business days. The weekly
-    # frn (latest 2026-04-06) is fresh until 2026-05-21 (45 days).
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 20))
-    assert asyncio.run(ny.nyfed_series()) == STORED
+    # Tuesday 2026-04-21 is the last fresh day of the daily sofr (latest Monday 2026-04-06): 10 business days after
+    # Tuesday 04-07. The weekly frn (latest 2026-04-06) is fresh until 2026-05-28 (04-13 + 45 days).
     monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 21))
+    assert asyncio.run(ny.nyfed_series()) == STORED
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 22))
     assert [s.stale for s in asyncio.run(ny.nyfed_series())] == [True, False, True]

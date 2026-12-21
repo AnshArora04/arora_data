@@ -112,8 +112,8 @@ def test_bea_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
         return [_readers.IndicatorSeries(**s.model_dump(exclude={"stale"})) for s in STORED]
 
     monkeypatch.setattr(_readers, "_indicator_series", stored)
-    # 2026-04-30 is the last fresh day of a quarterly series with its latest quarter 2025-Q4: 2025-12-31 + 120 days.
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 30))
+    # 2026-07-29 is the last fresh day of a quarterly series with its latest quarter 2025-Q4: 2026-03-31 + 120 days.
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 7, 29))
     assert asyncio.run(be.bea_series()) == STORED
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 5, 1))
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 7, 30))
     assert [s.stale for s in asyncio.run(be.bea_series())] == [True, True, True]

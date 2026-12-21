@@ -22,10 +22,10 @@ The functions give the rows as the table stores them, with these rules:
 - The functions do not give the geo column.
 - Other tables hold some EIA data. fred() gives the FRED copies, for example DCOILWTICO (daily WTI) and DHHNGSP
   (daily Henry Hub). commodities() gives the futures. eia() reads only indicators.eia.
-- stale is True when today (US/Eastern) is after the end of the latest period with a value plus a margin
-  (_readers._overdue, Control 2026-12-20): 90 days after the last day of the month for a monthly series, and 45
-  days after the stored date (the last day of the week) for a weekly series. A series with an unknown frequency
-  has stale None and is served. eia_series() gives the stale flag of each series.
+- stale is True when today (US/Eastern) is after the end of the period AFTER the latest period with a value plus a
+  release lag (_readers._deadline, Control 2026-12-21): for a monthly series 90 days after the last day of the next
+  month, and for a weekly series 45 days after the stored date (the last day of the week) plus 7 days. A series with an
+  unknown frequency has stale None and is served. eia_series() gives the stale flag of each series.
 - eia() does not serve a stale series (operator decision of 2026-12-20). For a stale series it gives no rows and
   one UserWarning, for example "RWTC: stale: last value 2025-01-01; not served". The table keeps the rows.
 """

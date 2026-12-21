@@ -35,11 +35,11 @@ STORED = [
     series("WCESTUS1", STOCKS, "US crude oil stocks excluding SPR", "MBBL", "weekly", "Energy — Petroleum",
            date(1982, 8, 20), date(2026, 11, 20)),
 ]
-# Not in STORED: a series with its latest month 2026-06, stale from 2026-09-29 (2026-06-30 + 90 days). TODAY is the
-# last fresh day of MCRFPUS2 (latest month 2026-08: 2026-08-31 + 90 days).
+# Not in STORED: a series with its latest month 2026-06, stale from 2026-10-30 (2026-07-31 + 90 days). TODAY is the
+# last fresh day of MCRFPUS2 (latest month 2026-08: 2026-09-30 + 90 days).
 OLD = series("RNGWHHD", "eia/natgas", "Henry Hub natural gas spot", "$/MMBtu", "monthly", "Energy — Natural Gas",
              date(1997, 1, 1), date(2026, 6, 1))
-TODAY = date(2026, 11, 29)
+TODAY = date(2026, 12, 29)
 M1, M2, M3 = date(2026, 8, 1), date(2026, 9, 1), date(2026, 10, 1)
 W1, W2, W3 = date(2026, 11, 6), date(2026, 11, 13), date(2026, 11, 20)
 VALUES = {
@@ -153,9 +153,9 @@ def test_a_fresh_series_gives_its_rows_and_no_warning(db):
 
 def test_eia_series_gives_the_stale_flag_on_today_eastern(db, monkeypatch):
     monkeypatch.setitem(globals(), "STORED", [*STORED, OLD])
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 9, 28))
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 10, 29))
     assert asyncio.run(eia.eia_series()) == [eia.EiaSeries(**s.model_dump(), stale=False) for s in STORED]
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 9, 29))
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 10, 30))
     assert [s.series_id for s in asyncio.run(eia.eia_series()) if s.stale] == ["RNGWHHD"]
-    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 11, 30))  # also MCRFPUS2 now
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 12, 30))  # also MCRFPUS2 now
     assert [s.series_id for s in asyncio.run(eia.eia_series()) if s.stale] == ["MCRFPUS2", "RNGWHHD"]
