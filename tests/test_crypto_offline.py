@@ -1,6 +1,7 @@
 """crypto() codes, names and currency conversion over weekends, with the database faked under the real forex()."""
 import asyncio
-from datetime import date
+import warnings
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -140,3 +141,22 @@ def test_start_after_end_rejected(db):
     with pytest.raises(ValueError, match="start must be on or before end"):
         run("BTC", start=MON, end=FRI)
     assert db == []
+
+
+def test_a_rate_carries_7_days_and_a_longer_gap_gives_no_prices_and_a_warning(db, monkeypatch):
+    d7, d8 = FRI + timedelta(days=7), FRI + timedelta(days=8)
+    monkeypatch.setitem(DATA["crypto.prices"], "BTCUSD", [bar(FRI, "70000"), bar(d7, "71000"), bar(d8, "72000")])
+    monkeypatch.setitem(DATA["forex.prices"], "EURUSD", [bar(FRI, "1.25")])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert [r.close for r in run("BTC", "EUR", end=d7)] == [Decimal("56000"), Decimal("56800")]  # 7 days: carried
+    with pytest.warns(UserWarning, match="^1 rows have no EUR rate in the 7 days up to their date"):
+        rows = run("BTC", "EUR", end=d8)
+    assert [(r.date, r.quote_date, r.open, r.close, r.volume_usd) for r in rows] == [
+        (FRI, FRI, Decimal("56000"), Decimal("56000"), 9), (d7, FRI, Decimal("56800"), Decimal("56800"), 9),
+        (d8, None, None, None, 9)]
+
+
+def test_a_quote_with_no_rate_in_the_range_skips_every_day(db, monkeypatch):
+    monkeypatch.setitem(DATA["forex.prices"], "EURUSD", [bar(MON + timedelta(days=30), "1.25")])
+    assert run("BTC", "EUR") == []

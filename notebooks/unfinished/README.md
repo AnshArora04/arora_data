@@ -687,8 +687,8 @@ code and the offline tests are in P5 (no SEC call). Test fixture: the real main 
 ## stock(): market/function_stock.ipynb
 
 The bars as the table stores them (raw), with the 2 adjustment factors of FMP. quote (integration wave 1): open and
-close in another currency with forex(); a bar before the first rate stays with no prices and a warning (operator
-default of 2026-12-20). The synthetic data has one made-up pair, EURUSD from 2000-01-03.
+close in another currency with forex(); a bar before the first rate, or with no rate in the 7 days up to it, stays
+with no prices and a warning (operator decisions of 2026-12-20). The synthetic data has one made-up pair, EURUSD from 2000-01-03.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_proof.md` (PASS on values, row counts,
 order and the NVDA split, 2026-12-20). 2 data gaps for Control: D1a, the history from 1990 is only for the tickers of

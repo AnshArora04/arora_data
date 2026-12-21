@@ -1,5 +1,6 @@
 """index() symbols, names, mirrors, ALL and currency conversion, with the database faked."""
 import asyncio
+import warnings
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -189,3 +190,25 @@ def test_bad_quotes_rejected_before_any_index_read(db, base, quote, match):
     with pytest.raises(ValueError, match=match):
         run(base, quote=quote)
     assert all(isinstance(x, tuple) for x in db)
+
+
+def test_a_rate_carries_7_days_and_a_longer_gap_gives_no_prices_and_a_warning(db, monkeypatch):
+    d7, d8 = D1 + timedelta(days=7), D1 + timedelta(days=8)
+    monkeypatch.setitem(DATA, "^GSPC", [bar(D1, "7350"), bar(d7, "7400"), bar(d8, "7500")])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert [r.quote_date for r in run("^GSPC", D1, d7, quote="EUR")] == [D1, D1]  # 7 days: carried
+    with pytest.warns(UserWarning, match="^1 rows have no EUR rate in the 7 days up to their date"):
+        rows = run("^GSPC", D1, d8, quote="EUR")
+    assert [(r.date, r.route, r.quote_date, r.open, r.close, r.volume) for r in rows] == [
+        (D1, "crossed", D1, Decimal("7349") * Decimal("0.9"), Decimal("7350") * Decimal("0.8"), 7),
+        (d7, "crossed", D1, Decimal("7399") * Decimal("0.8"), Decimal("7400") * Decimal("0.8"), 7),
+        (d8, "crossed", None, None, None, 7)]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert [r.route for r in run("^GSPC", D1, d8)] == ["stored"] * 3  # no quote: no warning
+
+
+def test_a_quote_with_no_rate_in_the_range_skips_every_day(db, monkeypatch):
+    monkeypatch.setitem(FX, ("USD", "EUR"), [])
+    assert run("^GSPC", quote="EUR") == []

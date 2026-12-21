@@ -3,6 +3,9 @@
 Each price is for one unit of the commodity (COMMODITIES, units from the CME, ICE and LME contract specs). Symbols
 FMP quotes in US cents (currency USX) come back in dollars. A non-USD price is the USD price times
 forex("USD", quote) that day, or the latest earlier rate when that day has none; quote_date names the rate's day.
+A day with no rate in the 7 days up to it keeps its row
+with no prices (open and close None) and the call gives a warning: no old rate is carried (USDARS has a hole of
+428 days).
 """
 from __future__ import annotations
 
@@ -84,10 +87,10 @@ class CommodityBar(_Row):
     date: dt.date
     route: Route
     quote_date: dt.date | None
-    open: Decimal
+    open: Decimal | None
     high: Decimal | None
     low: Decimal | None
-    close: Decimal
+    close: Decimal | None
     volume: int | None
     unit: str
 
@@ -114,12 +117,14 @@ def _convert(commodity: str, quote: str, bars: list[_readers.PriceBar], fx: list
             rows.append(CommodityBar(**same, date=b.date, route="stored", quote_date=None, open=open_, high=high,
                                      low=low, close=close, volume=b.volume))
             continue
-        if (got := rate(b.date)) is None:
+        got = rate(b.date)
+        if got is None and (not fx or b.date < fx[0].date):
             continue  # before the quote's first rate: nothing to carry
-        rate_open, rate_close, quote_date = got
+        rate_open, rate_close, quote_date = got or (None, None, None)  # a gap of more than 7 days: no prices
         rows.append(CommodityBar(**same, date=b.date, route="crossed", quote_date=quote_date,
-                                 open=_fxconv.times(open_, rate_open), high=None, low=None,
-                                 close=_fxconv.times(close, rate_close), volume=b.volume))
+                                 open=None if rate_open is None else _fxconv.times(open_, rate_open), high=None,
+                                 low=None, close=None if rate_close is None else _fxconv.times(close, rate_close),
+                                 volume=b.volume))
     return rows
 
 
@@ -129,8 +134,9 @@ async def commodities(base: str, start: dt.date, end: dt.date | None = None, quo
     base is a root code, name or alias, such as "GC", "gold" or "crude" (any case), or "ALL" for every one of them,
     ordered by code then date. Each bar carries both.
     quote is "USD" (the stored price, with high and low) or any currency forex() can price: the USD price is then
-    multiplied by forex("USD", quote), carrying the latest earlier rate over days the pair has no bar. Days before
-    the pair's first rate are skipped. A bad code raises ValueError.
+    multiplied by forex("USD", quote), carrying the latest earlier rate over days the pair has no bar, for at most
+    7 days (a later day keeps its row with open and close None, and a warning). Days before the pair's first rate are
+    skipped. A bad code raises ValueError.
     """
     key = " ".join(base.split())
     base = _BY_NAME.get(key.lower(), key.upper())
@@ -146,4 +152,6 @@ async def commodities(base: str, start: dt.date, end: dt.date | None = None, quo
     roots = sorted(COMMODITIES) if base == ALL else [base]
     # The pool caps how many of these reads run at once.
     read = await asyncio.gather(*(_readers._read_prices(_TABLE, COMMODITIES[c][0], start, end) for c in roots))
-    return [row for c, bars in zip(roots, read) for row in _convert(c, quote, bars, fx)]
+    rows = [row for c, bars in zip(roots, read, strict=True) for row in _convert(c, quote, bars, fx)]
+    _fxconv.no_rate(rows, quote)
+    return rows

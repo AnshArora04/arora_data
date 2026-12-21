@@ -2,28 +2,28 @@
 
 Private: commodities(), crypto() and index() call it. Each function builds its own rows (unit, volume_usd,
 currency); this module gives the rates only. A rate is forex(currency, quote) of the day, or the close of the
-latest earlier bar when the day has no bar (the carry rule).
+latest earlier bar when the day has no bar (the carry rule), for at most MAX_CARRY (7 days, operator decision of
+2026-12-20: USDARS has a hole of 428 days). After a longer gap the day has no rate.
 """
 from __future__ import annotations
 
 import asyncio
 import bisect
 import datetime as dt
+import warnings
 from collections.abc import Callable, Iterable
 from decimal import Context, Decimal
 
 from arora_data import forex
 
-# shortcut: the first days of a range carry a rate only if one falls this close before start; widen it if a currency
-# ever goes longer without a bar.
+MAX_CARRY = dt.timedelta(days=7)  # the oldest rate that a day can carry
+# The first days of a range carry a rate from before start: read at least MAX_CARRY before it.
 FX_LOOKBACK = dt.timedelta(days=14)
 
 times = Context(prec=forex.SIG_DIGITS).multiply  # the digits of forex(): a longer Decimal makes to_df() raise
 
 
-# shortcut: no caller passes max_carry yet, so a carry has no age limit (USDARS has a 428-day hole); the default
-# for the callers is an operator decision.
-def rates(fx: list[forex.FxBar], max_carry: dt.timedelta | None = None
+def rates(fx: list[forex.FxBar], max_carry: dt.timedelta | None = MAX_CARRY
           ) -> Callable[[dt.date], tuple[Decimal, Decimal, dt.date] | None]:
     """lookup(day) -> (rate_open, rate_close, quote_date) from fx, oldest first. The bar of the day, else the close
     of the latest earlier bar for open and close alike. None before the first bar, or when the carry is longer than
@@ -42,6 +42,13 @@ def rates(fx: list[forex.FxBar], max_carry: dt.timedelta | None = None
         return (r.open if r.date == day and r.open is not None else r.close), r.close, r.date
 
     return lookup
+
+
+def no_rate(rows: list, quote: str | None) -> None:
+    """One warning when rows (converted bars) hold a day with no rate in the MAX_CARRY days up to it."""
+    if gaps := sum(r.close is None for r in rows):  # a stored row always has a close
+        warnings.warn(f"{gaps} rows have no {quote} rate in the {MAX_CARRY.days} days up to their date: their open "
+                      "and close are None", stacklevel=3)
 
 
 async def read_rates(currencies: Iterable[str], quote: str, start: dt.date, end: dt.date

@@ -19,9 +19,10 @@ again after FMP changes it. stock() gives the rows as the table stores them, wit
   adjusted close to 2 decimals.
 - currency is the currency of the prices (all USD on 2026-12-18). exchange is None in all the rows on 2026-12-18.
 - With a quote, open and close are the stored prices times forex(currency, quote) that day, or the close of the latest
-  earlier rate when that day has none; quote_date names the rate's day. high and low are None (the rate of their
-  moment is not known), volume and the factors stay as stored. A bar already in quote stays as stored. A bar before
-  the first rate of the pair stays in the result with no prices, and the call gives a warning.
+  earlier rate when that day has none, for at most 7 days; quote_date names the rate's day. high and low are None
+  (the rate of their moment is not known), volume and the factors stay as stored. A bar already in quote stays as
+  stored. A bar before the first rate of the pair, or with no rate in the 7 days up to it, stays in the result with no
+  prices, and the call gives a warning: no old rate is carried.
 """
 from __future__ import annotations
 
@@ -72,7 +73,8 @@ async def stock(ticker: str, start: dt.date, end: dt.date | None = None, quote: 
     total-return prices. The factors are relative to the newest bar and change after each new split or dividend. A
     ticker that market.daily_prices does not hold raises ValueError. A stored ticker with no bar in the range gives [].
     quote is None (the stored prices) or a currency that forex() can price, for example "EUR" (any case): then open and
-    close are in quote, and high and low are None. A bar before the first rate of the pair has no prices (a warning).
+    close are in quote, and high and low are None. A bar with no rate in the 7 days up to it has no prices (a
+    warning).
     Another quote raises ValueError before the stock read.
     """
     end = end or today_et()
@@ -96,7 +98,7 @@ async def stock(ticker: str, start: dt.date, end: dt.date | None = None, quote: 
             bars.append(StockBar(ticker=key, **r, quote=quote, quote_date=None))
             continue
         got = rate[r["currency"]](r["date"])
-        if got is None:  # before the first rate of the pair: the bar stays, with no prices
+        if got is None:  # before the first rate, or after a gap of more than 7 days: the bar stays, with no prices
             early += 1
             prices: dict = {"open": None, "close": None}
             day = None
@@ -105,6 +107,6 @@ async def stock(ticker: str, start: dt.date, end: dt.date | None = None, quote: 
             prices = {"open": _fxconv.times(r["open"], rate_open), "close": _fxconv.times(r["close"], rate_close)}
         bars.append(StockBar(ticker=key, **{**r, **prices, "high": None, "low": None}, quote=quote, quote_date=day))
     if early:
-        warnings.warn(f"{early} bars of {key} are before the first {quote} rate of their currency: they have no prices",
-                      stacklevel=2)
+        warnings.warn(f"{early} bars of {key} have no {quote} rate in the {_fxconv.MAX_CARRY.days} days up to their "
+                      "date: they have no prices", stacklevel=2)
     return bars
