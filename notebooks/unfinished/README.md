@@ -157,11 +157,10 @@ dataset of an ended survey needs `census._ENDED`.
 
 Coverage report: `reports/coverage_2026-11-27/ici.md`. Plan row: none on the board yet.
 
-On 2026-11-27 the table held 18 weekly series and 684 rows, from 2026-02-11 to 2026-10-28, 4 weeks behind ICI. In
-the 17 weeks that were also in the operator's ICI file, all 306 values were equal. After the 2026-11-29 load, the
-table holds 756 rows in 42 weeks, from 2026-02-11 to 2026-11-24 (prod, 2026-12-05). On 2026-12-05 the ICI file has
-20 weeks (360 values), and all of them are equal to the table. The 22 older weeks (396 values) are no longer in the
-ICI file, thus nobody can prove them now. `ici()` gives no rows and one warning for a stale series (operator,
+On 2026-11-27 the table held 18 weekly series, some weeks behind ICI. In the weeks that were also in the
+operator's ICI file, all values were equal. The load of 2026-11-29 added the newer weeks (prod, 2026-12-05). The ICI
+file holds only the latest 20 weeks, and all of them are equal to the table. The older weeks are no longer in the ICI
+file, thus nobody can prove them now. `ici()` gives no rows and one warning for a stale series (operator,
 2026-12-20). A series is stale 52 days after its latest week: 7 days to the end of the next week, plus
 45 days (the shared rule of Control, 2026-12-21; 14 days before).
 
@@ -171,9 +170,9 @@ its outputs: `tests/test_notebooks_offline.py` fails if you do.
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 9; each one is under the ICI terms):
 
-- [x] 1. The MMF weeks 2026-11-04, 11-11, 11-18 and 11-24: 72 values. Loaded on 2026-11-29 by `ici_manual_load`
-      (360 rows, 07-15 to 11-24, from `mm_summary_data_2026.xls`). Backend checked all 360 values on 2026-12-05: 0
-      missing, 0 different. Each new week needs a new ICI download, then the loader adds 18 rows.
+- [x] 1. The 4 MMF weeks of November 2026. Loaded on 2026-11-29 by `ici_manual_load` (from the ICI weekly file).
+      Backend checked all the loaded values on 2026-12-05: 0 missing, 0 different. Each new week needs a new ICI
+      download, then the loader adds 18 rows.
 - [ ] 2. The number of share classes of each MMF series: 18 series. This gap needs finding E first.
 - [ ] 3. Weekly combined long-term fund flows and ETF net issuance: 9 series. Code first.
 - [ ] 4. Weekly long-term mutual fund flows: 9 main series and 12 detail series. Code first.
@@ -198,7 +197,7 @@ The operator can drop a gap in writing.
       240-hour budget. Nobody found the cause yet.
 - [ ] E (low). The parser gives only the total net assets, not the `# Classes` cells, and the registry declares no
       series.
-- [ ] F (low). A holiday week can end on a Tuesday (2026-11-24). `ici_expected_week` expects a Wednesday and sends a
+- [ ] F (low). A holiday week can end on a Tuesday. `ici_expected_week` expects a Wednesday and sends a
       false reminder. `ici()` does not move a date to a fixed weekday.
 - [x] G (info). The loader writes nothing when the newest week is already stored, thus it does not load a revision to
       an older week. Dropped by the operator in writing, 2026-12-05.
@@ -434,7 +433,7 @@ Coverage report: `reports/coverage_2026-12-05/holdings.md`. Plan row: none on th
 `holdings.fund_disclosures` holds the N-PORT reports of the 187 flagship mutual funds (5,308 reports, 2019-09-30 to
 2026-09-30), and they agree with EDGAR. `holdings.etf_holdings_history` holds 4,750 ETFs (11,916 reports, 2023-08-31 to
 2026-10-31), about 2.6 reports for each ETF. The functions read only the SEC rows (`source = 'edgar'`): they leave out
-the 10,093 FMP fund rows (AKREX, FCRDX) and the 125,828 FMP rows of `holdings.etf_holdings`. They do not read
+the FMP fund rows and the FMP rows of `holdings.etf_holdings`. They do not read
 `holdings.etf_holdings`, because its SEC rows copy the newest report of the history. SEC N-PORT is public, thus the
 notebook shows real values.
 
@@ -790,10 +789,10 @@ the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
 
 33,515 rows of 3,666 tickers on 2026-12-19, fiscal year ends from 2006-12-31 to 2026-11-30.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/enterprise_values_proof.md` (PASS on values,
-row counts, order and the EV identity, 2026-12-20). Gap G1: the main repo asks FMP for 10 annual values only, thus no
-quarterly rows and no years before about 2016. Docstring note N1: the stock_price of NVDA is never the close of its
-fiscal year end.
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/enterprise_values_proof.md` (PASS on
+values, row counts, order and the EV identity, 2026-12-20). Gap G1: the main repo asks FMP for 10 annual values only,
+thus no quarterly rows and no years before about 2016. Docstring note N1: for some companies the stock_price is never
+the close of its fiscal year end.
 
 **2. Backend clean:** [ ] the Coverage report lists the open findings.
 
@@ -845,8 +844,8 @@ notebook has no quote cell yet: its synthetic data has no forex pair.
 164,518 rows of 3,680 tickers on 2026-12-19, period ends from 1995-12-31. quote as for income_statements().
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/cash_flow_statements_proof.md` (PASS,
-2026-12-20). Gaps G1 (depth) and G2 (2 FMP fields not held). F4 confirmed (HRB annual 2026, period end 2026-12-31).
-Docstring corrections N1 (67 rows) and N2 (2,948 groups) are in.
+2026-12-20). Gaps G1 (depth) and G2 (2 FMP fields not held). F4 confirmed (one annual row with a period end after
+today). Docstring corrections N1 (67 rows) and N2 (2,948 groups) are in.
 
 **2. Backend clean:** [ ] the Coverage report lists the open findings.
 

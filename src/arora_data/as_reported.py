@@ -19,7 +19,7 @@ The function gives the rows as the tables store them, oldest fiscal year (and qu
 - fiscal_quarter is "Q1" to "Q4" for a quarterly row, and None for an annual row. A company files no 10-Q for Q4,
   thus FMP gives fewer Q4 rows (income: 17,335 Q4 rows against about 27,000 for Q2 and Q3 on 2026-12-20).
 - The fiscal year is the fiscal year of FMP, thus it can be after the calendar year of period_end_date (for example
-  SHIM fiscal year 2027, period end 2026-01-02).
+  fiscal year 2027 for a period end in the first days of January 2026).
 - No quote: the keys of data mix amounts, share counts, EPS, ratios and text, so no currency conversion is given.
 """
 from __future__ import annotations

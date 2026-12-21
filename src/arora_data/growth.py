@@ -9,9 +9,10 @@ The tables on 2026-12-19 (all rows have source 'fmp'):
 - owner_earnings: 31,701 rows of 3,362 tickers, all quarterly, dates from 1995-03-31 to 2026-11-30.
 
 Caution: the unique key of both tables was (ticker, period, fiscal_year), with no quarter. Thus a quarterly row is one
-quarter of each fiscal year, not each quarter: the first fiscal quarter for most tickers (for example JPM on March 31,
-AAPL on the last Saturday of December). Do not use the quarterly rows as a quarterly series. The main repo has added
-fiscal_quarter to the key, but on 2026-12-21 it is 0 in every row and the rows are not fetched again yet.
+quarter of each fiscal year, not each quarter: the first fiscal quarter for most tickers (for example March 31 for a
+calendar fiscal year, or a day at the end of December for a fiscal year that ends in September). Do not use the
+quarterly rows as a quarterly series. The main repo has added fiscal_quarter to the key, but on 2026-12-21 it is 0 in
+every row and the rows are not fetched again yet.
 
 The functions give the rows as the tables store them, oldest fiscal year first, with these rules:
 - A growth rate is a fraction against the period before, not a percent: revenue_growth 0.05 is 5 %. The

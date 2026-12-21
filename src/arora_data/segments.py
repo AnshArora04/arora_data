@@ -8,9 +8,9 @@ from 2009-12-31 to 2026-10-31. segment_type is "product" (2,586 tickers) or "geo
 
 The function gives the rows as the table stores them, oldest fiscal year first, then by segment_type and segment_name,
 with these rules:
-- revenue can be None (no row on 2026-12-19). The table has no currency column. 1,438 rows have a negative revenue (for example an
-  elimination between segments).
-- segment_name is the name of the filing (for example "Americas Segment", "iPhone"), thus a name can change from
+- revenue can be None (no row on 2026-12-19). The table has no currency column. 1,438 rows have a negative revenue
+  (for example an elimination between segments).
+- segment_name is the name of the filing (for example a region or a product line), thus a name can change from
   year to year. The segments of one year and type do not always add up to the total revenue.
 - date is the end of the fiscal year. In 32 (ticker, fiscal_year, segment_type) groups the rows have two dates.
 - No quote: the table stores no currency.

@@ -23,8 +23,8 @@ The tables on 2026-12-05 (Coverage report of that date):
   etf_holdings_series() shows it.
 
 The functions give only the SEC rows: each read keeps the rows with source = 'edgar'. They leave out:
-- the rows from FMP (Financial Modeling Prep, a vendor): 10,093 rows of the 2 funds AKREX and FCRDX, and 125,828 rows
-  of the 1,321 ETFs of holdings.etf_holdings that have only FMP rows. FMP data is not public.
+- the rows from FMP (Financial Modeling Prep, a vendor): the rows of 2 funds, and the rows of the 1,321 ETFs of
+  holdings.etf_holdings that have only FMP rows. FMP data is not public.
 - holdings.etf_holdings (the latest report of each ETF): its SEC rows are a copy of the latest report in
   holdings.etf_holdings_history, except 29 ETFs with old rows that have no report date.
 

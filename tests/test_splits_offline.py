@@ -10,8 +10,8 @@ from arora_data import splits
 from arora_data.dates import today_et
 
 # Made-up rows in the shape of the table: a forward split and a reverse split.
-ROWS = [{"date": date(2014, 6, 9), "numerator": 7, "denominator": 1},
-        {"date": date(2020, 8, 31), "numerator": 1, "denominator": 30}]
+ROWS = [{"date": date(2015, 3, 2), "numerator": 7, "denominator": 1},
+        {"date": date(2020, 6, 15), "numerator": 1, "denominator": 30}]
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_synthetic_splits_replaces_the_splits_read_and_blocks_the_database(monke
 
     _synthetic_splits.use()
     got = asyncio.run(splits.splits("aapl"))
-    assert [(s.date, s.numerator, s.denominator) for s in got[:2]] == [(date(2000, 6, 21), 2, 1), (date(2020, 8, 31), 4, 1)]
+    assert [(s.date, s.numerator, s.denominator) for s in got[:2]] == [(date(2000, 3, 13), 2, 1), (date(2020, 6, 15), 4, 1)]
     assert got[-1].date > today_et() and got[-1].numerator < got[-1].denominator  # a declared reverse split
     assert asyncio.run(splits.splits("AAPL", date(2001, 1, 1), date(2019, 12, 31))) == []
     assert asyncio.run(splits.splits("ZZZZ")) == []

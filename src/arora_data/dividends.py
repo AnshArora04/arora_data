@@ -5,14 +5,13 @@ The table holds one row for each ticker and ex-dividend date: 155,309 rows of 2,
 ex-dates from 1970-01-19 to 2027-10-14. 533 rows have an ex-date after 2026-12-19: these are declared dividends.
 dividends() gives the rows as the table stores them, with these rules:
 - dividend is the amount per share on the ex-date, before any later split. adj_dividend is that amount adjusted for
-  the splits after the ex-date, as FMP gives it. Thus AAPL paid 0.82 on 2020-08-07 (adj_dividend 0.205, after its 4:1
-  split on 2020-08-31). After a reverse split adj_dividend is larger (GYRE 0.24 on 2023-01-13, adj_dividend 3.6).
-  adj_dividend changes after each new split. It is None in 2 rows (PAVS 2020-08-07, SHIP 2008-04-07). For some
-  tickers FMP uses another split list than market.stock_splits: for TR, adj_dividend is not dividend divided by the
-  later ratios of splits() in 138 of 170 rows (up to 2.5 times, Coverage proof of 2026-12-20).
+  the splits after the ex-date, as FMP gives it. Thus a dividend of 0.80 before a 4:1 split has adj_dividend 0.20
+  (made-up values). After a reverse split adj_dividend is larger. adj_dividend changes after each new split. It is
+  None in 2 rows. For some tickers FMP uses another split list than market.stock_splits: then adj_dividend is not
+  dividend divided by the later ratios of splits() (up to 2.5 times, Coverage proof of 2026-12-20).
 - record_date, payment_date and declaration_date can be None (10,186, 9,756 and 22,992 rows on 2026-12-19).
 - yield_pct is FMP's dividend yield in percent (1.0 is 1 %). It is None in 441 rows. Special dividends give very
-  high values: 18 rows are above 100 (for example a special dividend of RLYB on 2026-11-23).
+  high values: 18 rows are above 100.
 - frequency is FMP's label, for example Quarterly (141,064 rows), Monthly, Semi-Annual, Annual, Weekly, Special or
   Irregular. It is None in 336 rows.
 - A ticker with no row gives []: the table has no list of the tickers that pay no dividend.

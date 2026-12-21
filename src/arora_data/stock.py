@@ -4,8 +4,8 @@ market.daily_prices.
 The table holds one row for each ticker and trading day from 1990-01-02. 3,514 tickers have a bar from 2026-12-01 to
 2026-12-18. The main repo writes the last 7 days each night, and a nightly re-sync writes the full history of a ticker
 again after FMP changes it. stock() gives the rows as the table stores them, with these rules:
-- open, high, low, close and volume are the raw values of that day, before any split. Thus the raw close of AAPL falls
-  to about one quarter on 2020-08-31, the first day after its 4:1 split.
+- open, high, low, close and volume are the raw values of that day, before any split. Thus the raw close of a stock
+  falls to about one quarter on the first day after a 4:1 split.
 - split_factor = split-adjusted close / raw close. total_return_factor = dividend-adjusted close / split-adjusted close.
   Thus split-adjusted price = raw price x split_factor, total-return price = raw price x split_factor x
   total_return_factor, and split-adjusted volume = volume / split_factor.
@@ -14,9 +14,9 @@ again after FMP changes it. stock() gives the rows as the table stores them, wit
   changes from one call to the next (each quarter for a dividend payer). In one call, the ratio of two adjusted prices
   is correct. Do not mix adjusted prices from calls on different days.
 - The factors come from the FMP price series, not from market.stock_splits. FMP also adjusts split_factor for some
-  spin-offs: HON's split_factor goes up 1.1 % on 2018-10-29 (market.stock_splits has 1011:1000 for it). Between two
-  steps, split_factor changes a little from day to day (in the 5th digit for HON in 2018), because FMP rounds the
-  adjusted close to 2 decimals.
+  spin-offs: a step of about 1 % on the spin-off date, where market.stock_splits has a ratio near 1. Between two
+  steps, split_factor changes a little from day to day (in the 5th digit), because FMP rounds the adjusted close to 2
+  decimals.
 - currency is the currency of the prices (all USD on 2026-12-18). exchange is None in all the rows on 2026-12-18.
 - With a quote, open and close are the stored prices times forex(currency, quote) that day, or the close of the latest
   earlier rate when that day has none, for at most 7 days; quote_date names the rate's day. high and low are None

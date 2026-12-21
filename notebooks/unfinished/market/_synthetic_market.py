@@ -2,7 +2,7 @@
 
 use() points dividends() at made-up dividends. Each ticker of TICKERS pays a made-up quarterly dividend on the 10th of
 February, May, August and November from 2000, and one declared dividend in the next quarter. The amount grows each
-year. Each ticker has a made-up 4:1 split on 2020-08-31: dividend is 4 times adj_dividend before it. Nothing here is
+year. Each ticker has a made-up 4:1 split on 2020-06-15: dividend is 4 times adj_dividend before it. Nothing here is
 FMP data, and only the read of the function is replaced: its code runs unchanged.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used.
@@ -19,7 +19,7 @@ from arora_data.dates import today_et
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 TICKERS = ("AAPL", "BRK-B", "MSFT")
-SPLIT = dt.date(2020, 8, 31)
+SPLIT = dt.date(2020, 6, 15)
 
 
 def _dividends(ticker: str) -> list[dict]:

@@ -3,17 +3,17 @@ market.enterprise_values.
 
 The table holds one row for each ticker and date: 33,515 rows of 3,666 tickers on 2026-12-19, with dates from
 2006-12-31 to 2026-11-30. enterprise_values() gives the rows as the table stores them, with these rules:
-- date is the end of the fiscal year (AAPL: the last Saturday of September). Most tickers have one row for each year,
-  about 10 years. A ticker that changed its fiscal year end has 2 rows in that year (1,182 rows more than ticker-years).
-- stock_price and number_of_shares are adjusted for the splits up to the last write of the table: AAPL's 2016-09-24
-  price is its raw close divided by 4 (the 4:1 split of 2020). stock_price is usually the split-adjusted close of the
-  last trading day on or before date (162 of a sample of 181 rows, 2026-12-19), but not always, and for some
-  companies never (NVDA, fiscal year end in January: 3.45 on 2019-01-27, and 4.00 is the adjusted close of
-  2019-01-25).
+- date is the end of the fiscal year (for a 52-53 week year, for example the last Saturday of a month). Most tickers
+  have one row for each year, about 10 years. A ticker that changed its fiscal year end has 2 rows in that year (1,182
+  rows more than ticker-years).
+- stock_price and number_of_shares are adjusted for the splits up to the last write of the table: after a later 4:1
+  split, an old price is the raw close divided by 4. stock_price is usually the split-adjusted close of the last
+  trading day on or before date (162 of a sample of 181 rows, 2026-12-19), but not always, and for some companies
+  never (for example a company with its fiscal year end in January).
 - enterprise_value = market_capitalization - minus_cash + add_total_debt, to 1 dollar (FMP rounds). minus_cash is the
   cash that FMP subtracts. 17 rows have a negative minus_cash or add_total_debt.
 - market_capitalization is FMP's value. It does not always equal stock_price x number_of_shares: 647 rows differ by
-  more than 1 %, for example companies with more than one share class (UWMC).
+  more than 1 %, for example companies with more than one share class.
 - enterprise_value is negative when the cash is more than the market capitalization plus the debt (518 rows).
 - A ticker with no row gives []: the table has no list of the tickers that FMP does not cover.
 - No quote argument: the table stores no currency, and the parts can mix the currency of the prices and the

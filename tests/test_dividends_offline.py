@@ -12,8 +12,8 @@ from arora_data.dates import today_et
 
 # Made-up rows in the shape of the table: one before a 4:1 split, one declared with no dates yet.
 ROWS = [
-    {"ex_date": date(2020, 8, 7), "record_date": date(2020, 8, 10), "payment_date": date(2020, 8, 13),
-     "declaration_date": date(2020, 7, 30), "dividend": Decimal("0.80"), "adj_dividend": Decimal("0.20"),
+    {"ex_date": date(2020, 5, 11), "record_date": date(2020, 5, 12), "payment_date": date(2020, 5, 14),
+     "declaration_date": date(2020, 4, 30), "dividend": Decimal("0.80"), "adj_dividend": Decimal("0.20"),
      "yield_pct": Decimal("0.70"), "frequency": "Quarterly"},
     {"ex_date": date(2027, 2, 9), "record_date": None, "payment_date": None, "declaration_date": None,
      "dividend": Decimal("0.30"), "adj_dividend": None, "yield_pct": None, "frequency": None},
@@ -75,7 +75,7 @@ def test_synthetic_market_replaces_the_dividends_read_and_blocks_the_database(mo
 
     _synthetic_market.use()
     got = asyncio.run(dividends.dividends("aapl", date(2020, 1, 1), date(2020, 12, 31)))
-    assert [(d.ex_date.month, d.dividend / d.adj_dividend) for d in got if d.adj_dividend] == [(2, 4), (5, 4), (8, 4), (11, 1)]
+    assert [(d.ex_date.month, d.dividend / d.adj_dividend) for d in got if d.adj_dividend] == [(2, 4), (5, 4), (8, 1), (11, 1)]
     assert asyncio.run(dividends.dividends("AAPL"))[-1].ex_date > today_et()  # a declared dividend
     assert asyncio.run(dividends.dividends("ZZZZ")) == []
     with pytest.raises(RuntimeError, match="synthetic data has no database"):

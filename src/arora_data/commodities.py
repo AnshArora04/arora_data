@@ -1,13 +1,12 @@
 """Daily commodity prices in USD or any currency forex() can price. Source: FMP, via commodities.prices.
 
-Each price is for one unit of the commodity (COMMODITIES, units from the CME, ICE and LME contract specs). Symbols
-FMP quotes in US cents (currency USX) come back in dollars. A non-USD price is the USD price times
-forex("USD", quote) that day, or the latest earlier rate when that day has none; quote_date names the rate's day.
-A day with no rate in the 7 days up to it keeps its row
-with no prices (open and close None) and the call gives a warning: no old rate is carried (USDARS has a hole of
-428 days).
-LB, GF, LE, OJ and CC are served from their change point only (EARLY_DATES): FMP's older bars of these are dated
-1 day early (Monday to Thursday bars, rows on Monday holidays). A call that reaches before it gives a warning.
+Each price is for one unit of the commodity (COMMODITIES, units from the CME, ICE and LME contract specs). Symbols FMP
+quotes in US cents (currency USX) come back in dollars. A non-USD price is the USD price times forex("USD", quote)
+that day, or the latest earlier rate when that day has none; quote_date names the rate's day. A day with no rate in
+the 7 days up to it keeps its row with no prices (open and close None) and the call gives a warning: no old rate is
+carried (a pair can have a hole of more than a year). LB, GF, LE, OJ and CC are served from their change point only
+(EARLY_DATES): FMP's older bars of these are dated 1 day early. A
+call that reaches before it gives a warning.
 """
 from __future__ import annotations
 
@@ -75,8 +74,8 @@ ALIASES: dict[str, str] = {
     "milk": "DC", "class 3 milk": "DC",
 }
 
-# Root code: the first date served. FMP dates the older bars 1 day early (Coverage CALENDAR_AUDIT.md C2, measured on
-# prod 2026-12-21: Monday holiday rows up to 2023-05-29, Juneteenth and July 4 2023 rows, none on Labor Day 2023).
+# Root code: the first date served. FMP dates the older bars 1 day early (Coverage CALENDAR_AUDIT.md C2); the date is
+# the operator's choice of 2026-12-21, after a measure on prod.
 EARLY_DATES: dict[str, dt.date] = {code: dt.date(2023, 9, 5) for code in ("LB", "GF", "LE", "OJ", "CC")}
 
 _BY_NAME = {name: code for code, (_, _, name) in COMMODITIES.items()} | ALIASES

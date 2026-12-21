@@ -11,10 +11,10 @@ from arora_data import enterprise_values as ev
 
 # Made-up rows in the shape of the table: a positive and a negative enterprise value.
 ROWS = [
-    {"date": date(2016, 9, 24), "stock_price": Decimal("25.00"), "number_of_shares": 1000, "market_capitalization":
+    {"date": date(2016, 6, 25), "stock_price": Decimal("25.00"), "number_of_shares": 1000, "market_capitalization":
      Decimal("25000.00"), "minus_cash": Decimal("3000.00"), "add_total_debt": Decimal("1000.00"),
      "enterprise_value": Decimal("23000.00")},
-    {"date": date(2017, 9, 30), "stock_price": Decimal("1.00"), "number_of_shares": 1000, "market_capitalization":
+    {"date": date(2017, 6, 24), "stock_price": Decimal("1.00"), "number_of_shares": 1000, "market_capitalization":
      Decimal("1000.00"), "minus_cash": Decimal("5000.00"), "add_total_debt": Decimal("0.00"),
      "enterprise_value": Decimal("-4000.00")},
 ]

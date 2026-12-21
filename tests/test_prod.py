@@ -263,22 +263,33 @@ def test_commodities_in_eur_are_usd_times_forex():
     assert all(r.quote_date <= r.date for r in eur) and sum(r.quote_date == r.date for r in eur) > len(eur) / 2
 
 
+def _usdars_hole():
+    """The last bar before the longest hole of forex.prices USDARS, and the first bar after it. Found with a query: no
+    stored date is named in this public file."""
+    (row,) = query("SELECT date, nxt FROM (SELECT date, lead(date) OVER (ORDER BY date) AS nxt FROM forex.prices"
+                   " WHERE symbol = 'USDARS') g WHERE nxt IS NOT NULL ORDER BY nxt - date DESC LIMIT 1")
+    return row["date"], row["nxt"]
+
+
 def test_commodities_carry_a_rate_7_days_at_most_over_the_usdars_hole():
-    # forex.prices has no USDARS bar from 1997-09-03 to 1998-11-03: a hole of 428 days (Coverage main_forex N1).
+    last, nxt = _usdars_hole()
+    assert nxt - last > timedelta(days=150)  # a hole of more than a year (Coverage main_forex N1)
     with pytest.warns(UserWarning, match="rows have no ARS rate in the 7 days up to their date"):
-        rows = sync.commodities("GC", date(1997, 9, 1), date(1997, 9, 30), "ars")
+        rows = sync.commodities("GC", last - timedelta(days=2), last + timedelta(days=27), "ars")
     carried = [r for r in rows if r.close is not None]
     gap = [r for r in rows if r.close is None]
     assert carried and gap and {r.route for r in rows} == {"crossed"}
     assert all(r.quote_date is not None and r.date - r.quote_date <= timedelta(days=7) for r in carried)
-    assert max(r.date for r in carried) <= date(1997, 9, 9) < min(r.date for r in gap)
+    assert max(r.date for r in carried) <= last + timedelta(days=7) < min(r.date for r in gap)
     assert all(r.open is None and r.quote_date is None for r in gap)
 
 
 def test_commodities_in_a_hole_of_the_rates_keep_their_rows_with_no_prices():
-    # The read window (start - 14 days) of 1997-12 is inside the USDARS hole: the rows stay, with a warning (QA ba72874).
+    # The read window (start - 14 days) is inside the USDARS hole: the rows stay, with a warning (QA ba72874).
+    last, _ = _usdars_hole()
+    start = last + timedelta(days=90)
     with pytest.warns(UserWarning, match="rows have no ARS rate in the 7 days up to their date"):
-        rows = sync.commodities("GC", date(1997, 12, 1), date(1997, 12, 31), "ars")
+        rows = sync.commodities("GC", start, start + timedelta(days=30), "ars")
     assert rows and all(r.close is None and r.quote_date is None and r.route == "crossed" for r in rows)
 
 
@@ -1330,6 +1341,19 @@ def test_holdings_queries_read_through_an_index_and_never_scan_the_table(sql, ar
     assert "Seq Scan" not in plan and "Index" in plan, plan
 
 
+def _fmp_only_funds():
+    """The funds of holdings.fund_disclosures with FMP rows only, found with a query: no stored fund is named in this
+    public file."""
+    # A loose index scan of the partial index on the FMP rows (fund_symbol, ...) WHERE source = 'fmp'.
+    rows = query("WITH RECURSIVE f(s) AS (SELECT min(fund_symbol) FROM holdings.fund_disclosures WHERE source = 'fmp'"
+                 " UNION ALL SELECT (SELECT min(fund_symbol) FROM holdings.fund_disclosures WHERE source = 'fmp'"
+                 " AND fund_symbol > f.s) FROM f WHERE f.s IS NOT NULL) SELECT s FROM f WHERE s IS NOT NULL")
+    sec = {f.symbol for f in sync.fund_holdings_series()}
+    fmp_only = sorted(r["s"] for r in rows if r["s"] not in sec)
+    assert fmp_only
+    return fmp_only
+
+
 @pytest.mark.parametrize("fund", ["VWITX", "ABALX"])
 def test_fund_holdings_series_gives_the_sec_reports_of_each_fund(fund):
     funds = {s.symbol: s for s in sync.fund_holdings_series()}
@@ -1337,7 +1361,7 @@ def test_fund_holdings_series_gives_the_sec_reports_of_each_fund(fund):
                 " max(report_date) AS latest_date FROM holdings.fund_disclosures"
                 " WHERE fund_symbol = $1 AND source = 'edgar'", fund)[0]
     assert funds[fund].model_dump() == {"symbol": fund, **dict(row)}
-    assert len(funds) > 180 and list(funds) == sorted(funds) and not {"AKREX", "FCRDX"} & set(funds)  # FMP only
+    assert len(funds) > 180 and list(funds) == sorted(funds) and not set(_fmp_only_funds()) & set(funds)
 
 
 def test_fund_holdings_are_the_sec_lines_of_the_latest_report_on_or_before_the_date():
@@ -1354,8 +1378,9 @@ def test_fund_holdings_are_the_sec_lines_of_the_latest_report_on_or_before_the_d
               " AND source = 'edgar' AND report_date < $1", latest)[0]["d"]}
     with pytest.raises(ValueError, match=f"^VWITX has no report on or before {first - timedelta(days=1)}$"):
         sync.fund_holdings("VWITX", first - timedelta(days=1))
-    with pytest.raises(ValueError, match=r"^'AKREX' is not a stored fund: use one from fund_holdings_series\(\)$"):
-        sync.fund_holdings("AKREX")
+    fmp_only = _fmp_only_funds()[0]
+    with pytest.raises(ValueError, match=rf"^'{fmp_only}' is not a stored fund: use one from fund_holdings_series\(\)$"):
+        sync.fund_holdings(fmp_only)
 
 
 def test_etf_holdings_series_is_the_stored_reports_of_the_history():
@@ -1584,18 +1609,22 @@ def test_company_facts_version_is_the_newest_xbrl_filing_of_the_cik_from_the_tic
 
 
 # market (Functions market): stock() reads market.daily_prices through its primary key (ticker, date, region).
-def test_stock_is_the_table_raw_with_the_4_to_1_split_in_the_factors():
-    start, end = date(2020, 8, 25), date(2020, 9, 4)
+def test_stock_is_the_table_raw_with_a_split_in_the_factors():
+    # The newest forward split of AAPL, found with a query: no stored date or ratio is named in this public file.
+    (split,) = query("SELECT date, numerator, denominator FROM market.stock_splits WHERE ticker = 'AAPL'"
+                     " AND numerator > denominator AND date <= $1 ORDER BY date DESC LIMIT 1", today_et())
+    start, end = split["date"] - timedelta(days=7), split["date"] + timedelta(days=7)
     bars = sync._sync(stock.stock)("aapl", start, end)
     rows = query("SELECT * FROM market.daily_prices WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2 ORDER BY date",
                  start, end)
     keep = ("date", "open", "high", "low", "close", "volume", "split_factor", "total_return_factor", "currency", "exchange")
     dumped = [b.model_dump(exclude={"ticker", "quote", "quote_date"}) for b in bars]
-    assert len(bars) == 9 and dumped == [{k: r[k] for k in keep} for r in rows]
+    assert bars and dumped == [{k: r[k] for k in keep} for r in rows]
     assert {(b.quote, b.quote_date) for b in bars} == {(None, None)}
-    by_day = {b.date: b for b in bars}
-    before, after = by_day[date(2020, 8, 28)], by_day[date(2020, 8, 31)]
-    assert before.split_factor / after.split_factor == Decimal("0.25")  # the 4:1 split of 2020-08-31
+    before = [b for b in bars if b.date < split["date"]][-1]
+    after = next(b for b in bars if b.date >= split["date"])
+    ratio = Decimal(split["denominator"]) / Decimal(split["numerator"])
+    assert abs(before.split_factor / after.split_factor - ratio) < Decimal("0.001")
     assert before.close is not None and after.close is not None  # no quote: the stored prices
     split_close = (before.close * before.split_factor, after.close * after.split_factor)
     assert Decimal("0.9") < split_close[1] / split_close[0] < Decimal("1.1")  # adjusted, the split day is a normal day
@@ -1635,14 +1664,22 @@ def test_stock_reads_are_index_backed():
 
 
 # market (Functions market): dividends() reads market.dividends through its unique index (ticker, ex_date).
-def test_dividends_is_the_table_with_the_4_to_1_split_in_adj_dividend():
+def test_dividends_is_the_table_with_the_later_splits_in_adj_dividend():
     got = sync._sync(dividends.dividends)("aapl", date(2020, 1, 1), date(2020, 12, 31))
     rows = query("SELECT * FROM market.dividends WHERE ticker = 'AAPL' AND ex_date >= $1 AND ex_date <= $2"
                  " ORDER BY ex_date", date(2020, 1, 1), date(2020, 12, 31))
     keep = ("ex_date", "record_date", "payment_date", "declaration_date", "dividend", "adj_dividend", "yield_pct",
             "frequency")
-    assert len(got) == 4 and [d.model_dump(exclude={"ticker"}) for d in got] == [{k: r[k] for k in keep} for r in rows]
-    assert [d.dividend / d.adj_dividend for d in got if d.adj_dividend] == [4, 4, 4, 1]  # the 4:1 split of 2020-08-31
+    assert got and [d.model_dump(exclude={"ticker"}) for d in got] == [{k: r[k] for k in keep} for r in rows]
+    # dividend / adj_dividend is the product of the ratios of the later splits (no stored value is named here).
+    later = sync._sync(splits.splits)("AAPL")
+    for d in got:
+        if d.adj_dividend:
+            expected = Decimal(1)
+            for sp in later:
+                if sp.date > d.ex_date:
+                    expected *= Decimal(sp.numerator) / Decimal(sp.denominator)
+            assert d.dividend / d.adj_dividend == expected, d.ex_date
     assert sync._sync(dividends.dividends)("ZZZZQ") == []
 
 
@@ -1655,9 +1692,7 @@ def test_dividends_read_is_index_backed():
 # market (Functions market): splits() reads market.stock_splits through its unique index (ticker, date).
 def test_splits_is_the_table():
     got = sync._sync(splits.splits)("aapl", date(2000, 1, 1), date(2020, 12, 31))
-    assert [(s.ticker, s.date, s.numerator, s.denominator) for s in got] == [
-        ("AAPL", date(2000, 6, 21), 2, 1), ("AAPL", date(2005, 2, 28), 2, 1), ("AAPL", date(2014, 6, 9), 7, 1),
-        ("AAPL", date(2020, 8, 31), 4, 1)]
+    assert got and {s.ticker for s in got} == {"AAPL"} and all(s.numerator > 0 and s.denominator > 0 for s in got)
     rows = query("SELECT date, numerator, denominator FROM market.stock_splits WHERE ticker = 'AAPL' ORDER BY date")
     assert [s.model_dump(exclude={"ticker"}) for s in sync._sync(splits.splits)("AAPL")] == [dict(r) for r in rows]
     assert sync._sync(splits.splits)("ZZZZQ") == []
@@ -1714,8 +1749,8 @@ def test_enterprise_values_is_the_table_and_its_parts_add_up():
                  " ORDER BY date", date(2016, 1, 1), date(2020, 12, 31))
     keep = ("date", "stock_price", "number_of_shares", "market_capitalization", "minus_cash", "add_total_debt",
             "enterprise_value")
-    assert len(got) == 5 and [r.model_dump(exclude={"ticker"}) for r in got] == [{k: r[k] for k in keep} for r in rows]
-    assert [(r.date.month, r.date.weekday()) for r in got] == [(9, 5)] * 5  # the last Saturday of September
+    assert got and [r.model_dump(exclude={"ticker"}) for r in got] == [{k: r[k] for k in keep} for r in rows]
+    assert len({r.date.month for r in got}) == 1  # one fiscal year end (no stored date is named here)
     for r in got:
         assert r.enterprise_value is not None and r.market_capitalization is not None
         assert r.minus_cash is not None and r.add_total_debt is not None

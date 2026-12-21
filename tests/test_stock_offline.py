@@ -12,14 +12,14 @@ from arora_data import forex, stock
 
 # Made-up bars in the shape of the table: the day before and the day of a 4:1 split.
 BARS = [
-    {"date": date(2020, 8, 28), "open": Decimal("400.10"), "high": Decimal("404.00"), "low": Decimal("398.00"),
+    {"date": date(2020, 6, 12), "open": Decimal("400.10"), "high": Decimal("404.00"), "low": Decimal("398.00"),
      "close": Decimal("402.00"), "volume": 1000000, "split_factor": Decimal("0.25"),
      "total_return_factor": Decimal("0.95"), "currency": "USD", "exchange": None},
-    {"date": date(2020, 8, 31), "open": Decimal("100.50"), "high": Decimal("102"), "low": Decimal("99"),
+    {"date": date(2020, 6, 15), "open": Decimal("100.50"), "high": Decimal("102"), "low": Decimal("99"),
      "close": Decimal("101.00"), "volume": None, "split_factor": Decimal("1"),
      "total_return_factor": Decimal("0.95"), "currency": "USD", "exchange": None},
 ]
-START, END = date(2020, 8, 1), date(2020, 9, 30)
+START, END = date(2020, 6, 1), date(2020, 7, 31)
 
 
 @pytest.fixture
@@ -91,8 +91,8 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
     import _synthetic_stock  # pyright: ignore[reportMissingImports] (on sys.path at run time)
 
     _synthetic_stock.use()
-    bars = asyncio.run(stock.stock("aapl", date(2020, 8, 27), date(2020, 9, 1)))
-    assert [b.date for b in bars] == [date(2020, 8, 27), date(2020, 8, 28), date(2020, 8, 31), date(2020, 9, 1)]
+    bars = asyncio.run(stock.stock("aapl", date(2020, 6, 11), date(2020, 6, 16)))
+    assert [b.date for b in bars] == [date(2020, 6, 11), date(2020, 6, 12), date(2020, 6, 15), date(2020, 6, 16)]
     before, after = bars[1], bars[2]
     assert (before.split_factor, after.split_factor) == (Decimal("0.25"), 1)
     assert before.close is not None and after.close is not None  # no quote: the stored prices
@@ -113,9 +113,9 @@ def _rate(day, open_, close):
 
 @pytest.fixture
 def fx(db, monkeypatch):
-    """forex() with USD/EUR from 2020-08-28 (a Friday): no rate on Monday 2020-08-31."""
+    """forex() with USD/EUR from 2020-06-12 (a Friday): no rate on Monday 2020-06-15."""
     calls = []
-    rates = [_rate(date(2020, 8, 28), "0.84", "0.85")]
+    rates = [_rate(date(2020, 6, 12), "0.84", "0.85")]
 
     async def stored():
         calls.append("stored")
@@ -135,8 +135,8 @@ def test_a_quote_converts_open_and_close_with_the_carry_and_drops_high_and_low(d
         warnings.simplefilter("error")
         got = asyncio.run(stock.stock("AAPL", START, END, quote=" eur "))
     assert [(b.date, b.open, b.high, b.low, b.close, b.quote, b.quote_date) for b in got] == [
-        (date(2020, 8, 28), Decimal("336.084"), None, None, Decimal("341.7"), "EUR", date(2020, 8, 28)),
-        (date(2020, 8, 31), Decimal("85.425"), None, None, Decimal("85.85"), "EUR", date(2020, 8, 28))]  # the carry
+        (date(2020, 6, 12), Decimal("336.084"), None, None, Decimal("341.7"), "EUR", date(2020, 6, 12)),
+        (date(2020, 6, 15), Decimal("85.425"), None, None, Decimal("85.85"), "EUR", date(2020, 6, 12))]  # the carry
     assert [(b.volume, b.split_factor, b.total_return_factor, b.currency) for b in got] == [
         (r["volume"], r["split_factor"], r["total_return_factor"], "USD") for r in BARS]
     assert fx[0] == ["stored", ("USD", "EUR", START - timedelta(days=14), END),
@@ -145,12 +145,12 @@ def test_a_quote_converts_open_and_close_with_the_carry_and_drops_high_and_low(d
 
 
 def test_a_bar_before_the_first_rate_stays_with_no_prices_and_a_warning(db, fx):
-    fx[1][:] = [_rate(date(2020, 8, 31), "0.86", "0.87")]
+    fx[1][:] = [_rate(date(2020, 6, 15), "0.86", "0.87")]
     with pytest.warns(UserWarning, match="^1 bars of AAPL have no EUR rate in the 7 days up to their date"):
         got = asyncio.run(stock.stock("AAPL", START, END, quote="EUR"))
     assert [(b.date, b.open, b.close, b.quote_date, b.volume) for b in got] == [
-        (date(2020, 8, 28), None, None, None, 1000000),
-        (date(2020, 8, 31), Decimal("86.43"), Decimal("87.87"), date(2020, 8, 31), None)]
+        (date(2020, 6, 12), None, None, None, 1000000),
+        (date(2020, 6, 15), Decimal("86.43"), Decimal("87.87"), date(2020, 6, 15), None)]
 
 
 def test_a_bar_already_in_the_quote_stays_as_stored(db, fx):
@@ -189,8 +189,8 @@ def test_synthetic_stock_has_a_eur_quote_from_2000(monkeypatch):
 
 
 def test_a_rate_carries_7_days_and_a_longer_gap_gives_no_prices(db, fx):
-    fx[1][:] = [_rate(date(2020, 8, 21), "0.84", "0.85")]  # 7 days before 2020-08-28, 10 days before 2020-08-31
+    fx[1][:] = [_rate(date(2020, 6, 5), "0.84", "0.85")]  # 7 days before 2020-06-12, 10 days before 2020-06-15
     with pytest.warns(UserWarning, match="^1 bars of AAPL have no EUR rate in the 7 days up to their date"):
         got = asyncio.run(stock.stock("AAPL", START, END, quote="EUR"))
     assert [(b.date, b.close, b.quote_date, b.volume) for b in got] == [
-        (date(2020, 8, 28), Decimal("341.7"), date(2020, 8, 21), 1000000), (date(2020, 8, 31), None, None, None)]
+        (date(2020, 6, 12), Decimal("341.7"), date(2020, 6, 5), 1000000), (date(2020, 6, 15), None, None, None)]

@@ -1,9 +1,9 @@
 """The currency conversion that the price functions share: the forex reads for a quote, and the rate of each day.
 
-Private: commodities(), crypto() and index() call it. Each function builds its own rows (unit, volume_usd,
-currency); this module gives the rates only. A rate is forex(currency, quote) of the day, or the close of the
-latest earlier bar when the day has no bar (the carry rule), for at most MAX_CARRY (7 days, operator decision of
-2026-12-20: USDARS has a hole of 428 days). After a longer gap the day has no rate.
+Private: commodities(), crypto() and index() call it. Each function builds its own rows (unit, volume_usd, currency);
+this module gives the rates only. A rate is forex(currency, quote) of the day, or the close of the latest earlier bar
+when the day has no bar (the carry rule), for at most MAX_CARRY (7 days, operator decision of 2026-12-20: a pair can
+have a hole of more than a year). After a longer gap the day has no rate.
 """
 from __future__ import annotations
 

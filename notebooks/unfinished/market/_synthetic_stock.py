@@ -1,7 +1,7 @@
 """Synthetic stand-ins for the FMP tables of the market schema, so their notebooks can be published without FMP data.
 
 use() points stock() at made-up daily bars. Each ticker of TICKERS gets a seeded random walk near 100 on weekdays from
-1990-01-02, thus a value is the same on every call. Each ticker has a made-up 4:1 split on 2020-08-31 (the raw prices
+1990-01-02, thus a value is the same on every call. Each ticker has a made-up 4:1 split on 2020-06-15 (the raw prices
 before it are 4 times higher) and a made-up dividend of 0.5 % of the price on each quarter end. The factors follow the
 rules of market.daily_prices: split_factor and total_return_factor are 1 on the newest bar. Nothing here is FMP data,
 and only the read of the function is replaced: its code runs unchanged.
@@ -28,7 +28,7 @@ from arora_data.dates import today_et
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 TICKERS = ("AAPL", "BRK-B", "MSFT")
-FIRST, SPLIT = dt.date(1990, 1, 2), dt.date(2020, 8, 31)
+FIRST, SPLIT = dt.date(1990, 1, 2), dt.date(2020, 6, 15)
 FX_FIRST, PAIRS = dt.date(2000, 1, 3), {"EURUSD"}
 _QUARTER_ENDS = {(3, 31), (6, 30), (9, 30), (12, 31)}
 SATURDAY = 5

@@ -6,8 +6,8 @@ The 2 tables have the same keys: one row for each sector, exchange and trading d
 and the rows of days with no trading are gone. FMP calculates the values from the stocks of the sector on the exchange.
 The functions give the rows as the tables store them, with these rules:
 - There are 11 sectors (SECTORS) and 3 exchanges (EXCHANGES). A pair starts on its first trading day in December 1999
-  (NASDAQ 1999-12-02, NYSE 1999-12-07, AMEX 1999-12-13 to 1999-12-15). Some AMEX pairs have fewer days: AMEX Utilities
-  has 5,062 rows, NYSE Utilities 6,800.
+  (NASDAQ 1999-12-02, NYSE 1999-12-07, AMEX 1999-12-13 to 1999-12-15). Some AMEX pairs have fewer days than the NYSE
+  pair of the same sector.
 - pe is None when FMP gives 0 ("not applicable"): 4,196 rows. FMP gives 500 as its highest P/E: 312 rows are 500.
 - average_change is in percent (1.45 is +1.45 %). The main repo stores a value above 50 or below -50 as None: 16 rows.
 """

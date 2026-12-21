@@ -1,7 +1,7 @@
 """Synthetic stand-ins for the FMP tables of the market schema, so their notebooks can be published without FMP data.
 
-use() points splits() at made-up splits. Each ticker of TICKERS has a made-up 2:1 split on 2000-06-21, a 4:1 split
-on 2020-08-31 and a declared 1:10 reverse split 30 days after today. Nothing here is FMP data, and only the read of
+use() points splits() at made-up splits. Each ticker of TICKERS has a made-up 2:1 split on 2000-03-13, a 4:1 split
+on 2020-06-15 and a declared 1:10 reverse split 30 days after today. Nothing here is FMP data, and only the read of
 the function is replaced: its code runs unchanged.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used.
@@ -20,8 +20,8 @@ TICKERS = ("AAPL", "BRK-B", "MSFT")
 
 
 def _splits() -> list[dict]:
-    return [{"date": dt.date(2000, 6, 21), "numerator": 2, "denominator": 1},
-            {"date": dt.date(2020, 8, 31), "numerator": 4, "denominator": 1},
+    return [{"date": dt.date(2000, 3, 13), "numerator": 2, "denominator": 1},
+            {"date": dt.date(2020, 6, 15), "numerator": 4, "denominator": 1},
             {"date": today_et() + dt.timedelta(30), "numerator": 1, "denominator": 10}]
 
 

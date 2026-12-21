@@ -2,10 +2,10 @@
 
 The coins are whatever crypto.prices holds as <CODE>USD, read from the table on every call. A non-USD price is the USD
 price times forex("USD", quote) that day, or the latest earlier rate when that day has none (crypto trades every day,
-forex not on weekends); quote_date names the rate's day. A day with no rate in the 7 days up to it keeps its row with no
-prices (open and close None) and the call gives a warning: no old rate is carried (USDARS has a hole of 428 days).
-volume_usd is FMP's volume, in US dollars whatever the quote. Rows are served as stored: DOGE's first two bars
-(2017-05-31, 06-01) are FMP placeholders at 0.0001.
+forex not on weekends); quote_date names the rate's day. A day with no rate in the 7 days up to it keeps its row with
+no prices (open and close None) and the call gives a warning: no old rate is carried (a pair can have a hole of more
+than a year). volume_usd is FMP's volume, in US dollars whatever the quote. Rows are served as stored: the first bars
+of a coin can be FMP placeholders with a tiny price.
 """
 from __future__ import annotations
 

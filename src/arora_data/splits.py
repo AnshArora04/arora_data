@@ -3,11 +3,10 @@
 The table holds one row for each ticker and split date: 6,413 rows of 1,775 tickers on 2026-12-19, with dates from
 1930-05-25 to 2026-12-21 (1 declared split after 2026-12-19). splits() gives the rows as the table stores them, with
 these rules:
-- numerator new shares for denominator old shares: AAPL 4:1 on 2020-08-31 is numerator 4, denominator 1. A reverse
-  split has numerator < denominator (1,078 rows, for example BOLD 1:30 on 2026-12-21).
-- FMP also lists some spin-offs as a split with a ratio near 1, for example HON 1011:1000 on 2018-10-28.
-- The date is FMP's split date. 3 rows have a Sunday (for example HON 2018-10-28): the price change is on the next
-  trading day.
+- numerator new shares for denominator old shares: a 4:1 split is numerator 4, denominator 1. A reverse split has
+  numerator < denominator (1,078 rows, for example 1:30).
+- FMP also lists some spin-offs as a split with a ratio near 1, for example 1011:1000.
+- The date is FMP's split date. 3 rows have a Sunday: the price change is on the next trading day.
 - A ticker with no row gives []: the table has no list of the tickers that never split.
 """
 from __future__ import annotations

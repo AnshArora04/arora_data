@@ -8,7 +8,7 @@ The tables on 2026-12-19 (all rows have source 'fmp'):
 - income_statements: 162,655 rows of 3,690 tickers, period ends from 2005-03-31 to 2026-12-03.
 - balance_sheets: 163,124 rows of 3,689 tickers, period ends from 1983-06-30 to 2026-12-03.
 - cash_flow_statements: 164,518 rows of 3,680 tickers, period ends from 1995-12-31 to 2026-12-31. One row is after
-  2026-12-19: HRB annual, fiscal year 2026, period end 2026-12-31, filing date 2026-02-03.
+  2026-12-19 (an annual row with period end 2026-12-31, but a filing date earlier in 2026).
 Most tickers have about 40 to 45 quarters. The most rows of one ticker for one period are 62 (income_statements),
 73 (balance_sheets) and 67 (cash_flow_statements) on 2026-12-20. Each function gives the full history of the ticker.
 
@@ -18,10 +18,10 @@ The functions give the rows as the tables store them, oldest period end first, w
   two tables.
 - The fiscal year of a company can end in a different calendar year. Thus join the three statements on
   (period, period_end_date), not on fiscal_year.
-- A ticker can have two rows with the same key: income_statements has 193 (ticker, period, period_end_date) pairs
-  with two fiscal years (for example AEO annual 2016 and 2017, both on 2017-01-28), and balance_sheets has 2,849
-  (ticker, period, fiscal_year, fiscal_quarter) groups with two period ends (for example ACI annual 2016 on 2017-02-25
-  and 2017-02-28). cash_flow_statements has 2,948 such groups (Coverage, 2026-12-20). The functions give both rows.
+- A ticker can have two rows with the same key: income_statements has 193 (ticker, period, period_end_date) pairs with
+  two fiscal years (2 annual rows on one period end), and balance_sheets has 2,849 (ticker, period, fiscal_year,
+  fiscal_quarter) groups with two period ends (2 dates some days apart). cash_flow_statements has 2,948 such groups
+  (Coverage, 2026-12-20). The functions give both rows.
 - filing_date is None for 10,958 income statements.
 
 With quote (a currency that forex() can price), every amount is in quote: the stored amount times forex(

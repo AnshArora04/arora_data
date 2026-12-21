@@ -2,17 +2,15 @@
 
 The indexes are whatever equity_indexes.prices holds, read from the table on every call. currency names the currency
 an index's members trade in (None for the volatility series). In another currency, a level is the stored level times
-forex(currency, quote) that day, or the latest earlier rate when that day has none; quote_date names the rate's day.
-A day with no rate in the 7 days up to it keeps its row
-with no prices (open and close None) and the call gives a warning: no old rate is carried (USDARS has a hole of
-428 days).
-Rows are served as stored:
-- volume is unreliable: the volatility series, ^RUI, ^RUA, ^RLG, ^RLV, ^W5000, ^SPXEW and ^SP500TR are all zeros,
-  ^MID is partly zeros, ^OEX repeats ^GSPC's volume, and ^IBEX repeats some days' volume;
+forex(currency, quote) that day, or the latest earlier rate when that day has none; quote_date names the rate's day. A
+day with no rate in the 7 days up to it keeps its row with no prices (open and close None) and the call gives a
+warning: no old rate is carried (a pair can have a hole of more than a year). Rows are served as stored:
+- volume is unreliable: the volatility series and some other indexes are all zeros, some are partly zeros, and some
+  repeat the volume of another index or of other days;
 - FMP serves placeholder bars, flat (open = high = low = close) or with zero volume, on weekdays and weekends alike:
-  226 flat zero-volume weekdays (most on ^GSPTSE and 000001.SS), Sundays on ^GSPC and ^N225 in 1932-1956, the Russell
-  indexes on Sat 2025-04-26 and ^TWII on Sun 2026-09-20 (full-history scan, 2026-11-08). ^NSEI's weekend bars are real
-  sessions (Union Budget days, Diwali's Muhurat trading);
+  226 flat zero-volume weekdays, old Sundays of 2 indexes, and single weekend bars of some indexes in 2025 and 2026
+  (full-history scan, 2026-11-08). Some weekend bars are real sessions (for example the Indian budget day and the
+  Diwali session);
 - gaps of over a week are market closures (Golden Week, Lunar New Year, Chuseok), not missing data.
 """
 from __future__ import annotations

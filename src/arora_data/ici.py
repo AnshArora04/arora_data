@@ -11,7 +11,7 @@ call reads the table, thus a series that the main repo adds or removes needs no 
 dataset, name, units, frequency, category, block, fund category and stale flag of each series id. These labels come
 from the latest row of the series.
 
-The dataset on 2026-11-28: "mmf_assets", 18 weekly series from 2026-02-11. An id is "<block>.<category>":
+The dataset on 2026-11-28: "mmf_assets", 18 weekly series. An id is "<block>.<category>":
 - the block is "all" (all funds), "institutional" or "retail";
 - the category is "total", "tax_exempt", "government", "government_treasury_repo", "government_treasury_agency" or
   "prime". "government" is the sum of its 2 parts, and "total" is the sum of "tax_exempt", "government" and "prime".
@@ -27,7 +27,8 @@ The functions give the rows as the table stores them, with these rules:
   Control 2026-12-21). ICI publishes each week 1 or 2 days after the week ends, thus a stale series misses about 7
   releases.
 - ici() does not serve a stale series (operator decision of 2026-12-20). For a stale series it gives no rows and one
-  UserWarning, for example "retail.total: stale: last value 2026-11-04; not served". The table keeps the rows.
+  UserWarning, for example "retail.total: stale: last value 2026-01-07; not served" (a made-up date). The table keeps
+  the rows.
 - The functions do not give the geo column.
 """
 from __future__ import annotations
