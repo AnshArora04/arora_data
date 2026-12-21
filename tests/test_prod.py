@@ -920,6 +920,16 @@ def test_dbnomics_is_the_tables_values_without_the_na_rows():
     assert {(v.series_id, v.units) for v in served} == {("M.U2.N.000000.4D0.ANR", "percent")}
 
 
+def test_dbnomics_rows_have_the_stale_flag_of_dbnomics_series_also_for_an_old_range():
+    stored = sync.dbnomics_series()
+    ids = Counter(s.series_id for s in stored)
+    for flag in (True, False):
+        picked = next(s for s in stored if s.stale is flag and ids[s.series_id] == 1)
+        assert picked.first_date  # a stale flag that is not None needs a value
+        rows = sync.dbnomics(picked.series_id, picked.first_date, picked.first_date)
+        assert rows and {v.stale for v in rows} == {flag}
+
+
 _CENSUS_TABLES = ("indicators.census_asm", "indicators.census_bds", "indicators.census_govs", "indicators.census_intltrade")
 _CENSUS_ROWS = """
 WITH t AS (SELECT 'indicators.census_asm' AS tbl, * FROM indicators.census_asm
