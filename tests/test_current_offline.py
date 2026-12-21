@@ -214,10 +214,23 @@ def test_e3_an_exhibit_named_like_another_type_keeps_its_header_type(db, sec):
     assert [(r.code, r.text) for r in reports() if r.part == "exhibit"] == [("EX-99.1", "Press release")]
 
 
-def test_e3_no_header_at_sec_raises_with_the_accession(db, sec):
+def test_e3_no_header_at_sec_gives_the_items_and_a_warning_with_the_accession(db, sec):
+    # SEC has no header page for some old 8-Ks (AAPL 2008 and 2010, Coverage of 2026-12-20).
     sec.answers[HDR] = [(404, {}, b"")]
-    with pytest.raises(ValueError, match=f"E3 {ACC}: SEC has no filing header .* exhibits=False"):
-        reports()
+    with pytest.warns(UserWarning, match=f"^E3 {ACC}: SEC has no filing header .* no exhibit rows for this filing"):
+        rows = reports()
+    assert [(r.part, r.code) for r in rows] == [("item", "2.02"), ("item", "9.01")]
+    assert [c[0] for c in sec.calls] == [MAIN, HDR]  # no exhibit call
+
+
+def test_a_paper_filing_gives_no_row_and_a_warning_with_the_accession(db, sec):
+    paper = "9999999997-02-037872"  # the form of JPM's paper 10-K/A filings: no document at SEC
+    db[1].append(_row(accession_number=paper, filed_date=dt.date(2026, 11, 5), url=(
+        f"https://www.sec.gov/Archives/edgar/data/0000320193/{paper.replace('-', '')}/{paper}.paper")))
+    with pytest.warns(UserWarning, match=f"^1 paper filings have no document at SEC, thus no row: {paper}$"):
+        rows = reports()
+    assert {r.accession_number for r in rows} == {ACC}
+    assert [c[0] for c in sec.calls] == [MAIN, HDR, EX99]
 
 
 def test_e3_a_header_with_no_document_raises_and_is_not_cached(db, sec):
@@ -300,3 +313,55 @@ def test_to_df_and_the_blocking_copy(db):
     assert df.columns == ["ticker", "accession_number", "form", "filed_date", "part", "code", "title", "text", "chars"]
     assert df["code"].to_list() == ["2.02", "9.01", "EX-99.1"]
     assert sync.current_reports("AAPL", START, END, exhibits=False)[0].code == "2.02"
+
+
+def test_e5_a_stored_link_that_sec_does_not_serve_reads_the_full_submission_text(db, sec):
+    # NVDA 2000-09-28 links to .../0001.txt, an old document name that SEC does not serve now (P4 pilot, F1).
+    txt = f"{FOLDER}/{ACC}.txt"
+    sec.answers[MAIN] = [(404, {}, b"")]
+    sec.answers[txt] = [(200, {}, b"<SEC-DOCUMENT>\nITEM 2.02. RESULTS\na\nItem 9.01 x\nb\nSIGNATURES\nc\n")]
+    assert [(r.code, r.text) for r in reports(exhibits=False)] == [("2.02", "a"), ("9.01", "b")]
+    assert [c[0] for c in sec.calls] == [MAIN, txt]
+
+
+def test_e5_a_filing_with_no_file_at_sec_gives_no_row_and_a_warning(db, sec):
+    sec.answers[MAIN] = [(404, {}, b"")]
+    sec.answers[f"{FOLDER}/{ACC}.txt"] = [(404, {}, b"")]
+    with pytest.warns(UserWarning, match=f"^E5 {ACC}: SEC has no file for this filing"):
+        assert reports() == []
+
+
+def test_e5_a_folder_link_with_no_full_submission_text_is_tried_once(db, sec):
+    txt = f"{FOLDER}/{ACC}.txt"
+    db[1][0] = _row(url=f"{FOLDER}/")
+    sec.answers[txt] = [(404, {}, b"")]
+    with pytest.warns(UserWarning, match=f"^E5 {ACC}: SEC has no file for this filing"):
+        assert reports(exhibits=False) == []
+    assert [c[0] for c in sec.calls] == [txt]
+
+
+def test_e3_a_header_that_stays_busy_gives_the_items_and_a_warning(db, sec):
+    # WMT 2006-06-07: the header page gave 504 on 4 of 4 tries (P4 pilot, F2).
+    sec.answers[HDR] = [(504, {}, b"")] * 4
+    busy = f"^E3 {ACC}: SEC was busy or not reachable for the filing header .* a later call tries again"
+    with pytest.warns(UserWarning, match=busy):
+        rows = reports()
+    assert [(r.part, r.code) for r in rows] == [("item", "2.02"), ("item", "9.01")]
+    assert [c[0] for c in sec.calls] == [MAIN, HDR, HDR, HDR, HDR]
+    assert not _sec._cache_path(HDR, None).exists()
+
+
+@pytest.mark.parametrize("error", [_sec.SecBlocked, _sec.SecError])
+@pytest.mark.parametrize("url", [MAIN, HDR])
+def test_another_sec_error_still_raises(db, sec, monkeypatch, error, url):
+    """Only SecNotFound (404) and SecUnavailable (busy after the retries) become warnings (QA on 5432504)."""
+    real = _sec.get
+
+    async def get(asked, parse, version=None):
+        if asked == url:
+            raise error(f"T0: {asked}")
+        return await real(asked, parse, version)
+
+    monkeypatch.setattr(_sec, "get", get)
+    with pytest.raises(error, match="T0: "):
+        reports()

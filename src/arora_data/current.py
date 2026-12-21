@@ -8,7 +8,9 @@ How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.3 an
 - The filing list comes from filings.filings (as filings() gives it), with its item codes. Thus the items filter
   sends no SEC call.
 - For each filing: one call for the main document (its link is in filings.filings; for a row that links to the
-  filing folder, up to 2000, the full submission text {accession}.txt). With exhibits=True, also one
+  filing folder, up to 2000, the full submission text {accession}.txt). When SEC does not serve the stored link now
+  (an old document name, for example NVDA 2000 .../0001.txt), one more call reads the full submission text; when SEC
+  has neither, the filing gives no row and a warning with the accession. With exhibits=True, also one
   call for the filing header (the index-headers page, for the type of each document) and one for each EX-99 exhibit.
   Each file stays in the disk cache (_sec.py): an SEC filing never changes, thus a second call sends no SEC call.
 
@@ -22,7 +24,11 @@ The functions give the rows as SEC sends them, with these rules:
 - The items come from the "Item n.nn" headings. When the headings do not give the item codes of filings.filings
   (rule E2), the filing gives one row with code None and the full text, and a warning with the accession: no text is
   lost.
-- The type of an exhibit comes from the filing header, not from its file name (rule E3).
+- The type of an exhibit comes from the filing header, not from its file name (rule E3). SEC has no header page for
+  some old 8-Ks (AAPL 2008 and 2010), and it can stay busy after the retries for one (WMT 2006): such a filing gives
+  its item rows only, and the call gives a warning with the accession (nothing is cached: a later call tries again).
+- A paper filing (an accession 9999999997-..., a link to a .paper file) has no document at SEC: it gives no row, and
+  the call gives a warning with the accession.
 - Codes before 2004-08-23 are the old codes "1" to "13", as filed. The function does not change them (rule E4).
 - A filing that a rule refuses raises ValueError with the rule id and the accession, for the whole call.
 """
@@ -141,6 +147,14 @@ def _items(text: str, codes: list[str] | None, where: str) -> list[tuple[str | N
     return [(m[1], m[2] or None, text[m.end():end].strip()) for m, end in zip(found, ends, strict=True)]
 
 
+def _documents(rows: list[dict]) -> list[dict]:
+    """The rows with a document: a paper filing gives no row and a warning with its accession."""
+    if paper := [r["accession_number"] for r in rows if r["url"].endswith(".paper")]:
+        warnings.warn(f"{len(paper)} paper filings have no document at SEC, thus no row: {', '.join(paper)}",
+                      stacklevel=3)
+    return [r for r in rows if not r["url"].endswith(".paper")]
+
+
 def _document(row: dict) -> str:
     """E5: the file name of the main document (the full submission text for a link to the folder)."""
     acc = row["accession_number"]
@@ -150,10 +164,25 @@ def _document(row: dict) -> str:
     return url[3] or f"{acc}.txt"
 
 
+async def _main(row: dict) -> str | None:
+    """E5: the text of the main document. When SEC does not serve the stored link now (an old document name), the
+    full submission text {accession}.txt. None, with a warning, when SEC has neither."""
+    acc, cik = row["accession_number"], row["cik"]
+    for name in dict.fromkeys([_document(row), f"{acc}.txt"]):  # the full submission text once
+        try:
+            return await _sec.get(_sec.archives_url(cik, acc, name), partial(_text, name=name, where=acc))
+        except _sec.SecNotFound:
+            continue
+    warnings.warn(f"E5 {acc}: SEC has no file for this filing (the stored link and the full submission text): no row",
+                  stacklevel=3)
+    return None
+
+
 async def _filing(ticker: str, row: dict, exhibits: bool) -> list[ReportPart]:
-    acc, cik, name = row["accession_number"], row["cik"], _document(row)
+    acc, cik = row["accession_number"], row["cik"]
     base = {"ticker": ticker, "accession_number": acc, "form": row["form"], "filed_date": row["filed_date"]}
-    main = await _sec.get(_sec.archives_url(cik, acc, name), lambda body: _text(body, name, acc))
+    if (main := await _main(row)) is None:
+        return []
     parts = [ReportPart(**base, part="item", code=code, title=title, text=text, chars=len(text))
              for code, title, text in _items(main, row["items"], acc)]
     if not exhibits:
@@ -162,8 +191,13 @@ async def _filing(ticker: str, row: dict, exhibits: bool) -> list[ReportPart]:
         listed = await _sec.get(_sec.archives_url(cik, acc, f"{acc}-index-headers.html"),
                                 lambda body: _exhibits(body, acc))
     except _sec.SecNotFound:
-        raise ValueError(f"E3 {acc}: SEC has no filing header for the exhibit types (older filings); "
-                         "use exhibits=False for these dates") from None
+        warnings.warn(f"E3 {acc}: SEC has no filing header for the exhibit types (older filings): no exhibit rows for "
+                      "this filing", stacklevel=2)
+        return parts
+    except _sec.SecUnavailable:  # T5 or T9 after the retries; nothing is cached
+        warnings.warn(f"E3 {acc}: SEC was busy or not reachable for the filing header (after the retries): no "
+                      "exhibit rows for this filing; a later call tries again", stacklevel=2)
+        return parts
     for kind, file, about in listed:
         text = await _sec.get(_sec.archives_url(cik, acc, file), partial(_text, name=file, where=acc))
         parts.append(ReportPart(**base, part="exhibit", code=kind, title=about, text=text, chars=len(text)))
@@ -183,7 +217,8 @@ async def current_reports(ticker: str, start: dt.date, end: dt.date | None = Non
     The content comes from SEC: set ARORA_SEC_USER_AGENT first (README). The first call takes about 0.1-0.3 s for each
     filing, the next call for the same dates takes no SEC call (the disk cache). A filing that a cleaning rule refuses
     raises ValueError with the rule id and the accession. A filing whose headings are not its item codes gives one
-    row with code None and a warning (rule E2).
+    row with code None and a warning (rule E2). An old 8-K with no header page at SEC gives its items only, and a paper
+    filing gives no row: each gives a warning with the accession.
     """
     end = end or today_et()
     _readers._check_range(start, end)
@@ -194,8 +229,8 @@ async def current_reports(ticker: str, start: dt.date, end: dt.date | None = Non
             raise ValueError(f"items {items!r}: give a list of item codes, for example ['2.02', '9.01']")
         asked = {c.strip() for c in items}
     company = await industry.industry(ticker)
-    rows = [r for r in await filings._filings(company.ticker, start, end, _FORMS)
-            if asked is None or asked & set(r["items"] or [])]
+    rows = _documents([r for r in await filings._filings(company.ticker, start, end, _FORMS)
+                       if asked is None or asked & set(r["items"] or [])])
 
     # 4 = the open calls of _sec: no filing waits in a thread, thus after a refusal no more call starts (Q5).
     gate = asyncio.Semaphore(4)
