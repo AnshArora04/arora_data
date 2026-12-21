@@ -1,5 +1,5 @@
-"""ofr() and ofr_series(): lookup by id or name, gaps and labels, the ended flag and no rows for an ended series, with
-the database faked."""
+"""ofr() and ofr_series(): lookup by id or name, gaps and labels, the ended and stale flags and no rows for an ended or
+stale series, with the database faked."""
 import asyncio
 import warnings
 from datetime import timedelta
@@ -112,12 +112,12 @@ def test_start_after_end_raises_before_any_read(db):
     assert db == []
 
 
-def test_ofr_series_gives_each_series_with_its_ended_flag(db):
+def test_ofr_series_gives_each_series_with_its_ended_and_stale_flags(db):
     listed = asyncio.run(ofr.ofr_series())
-    assert [(s.series_id, s.ended) for s in listed] == [
-        ("OFR_FSI", False), ("OFR_FSI_EQUITY_VALUATION", False), ("REPO-DVP_AR_OO-P", False), (NYPD, True),
-        (EMPTY, False)]
-    assert [s.model_dump(exclude={"ended"}) for s in listed] == [s.model_dump() for s in STORED]
+    assert [(s.series_id, s.ended, s.stale) for s in listed] == [
+        ("OFR_FSI", False, False), ("OFR_FSI_EQUITY_VALUATION", False, False), ("REPO-DVP_AR_OO-P", False, False),
+        (NYPD, True, True), (EMPTY, False, None)]
+    assert [s.model_dump(exclude={"ended", "stale"}) for s in listed] == [s.model_dump() for s in STORED]
 
 
 @pytest.mark.parametrize(("days", "ended"), [(0, False), (120, False), (121, True)])
@@ -136,3 +136,39 @@ def test_a_fresh_series_and_a_series_with_no_value_give_no_warning(db):
     assert [v.value for v in warned("OFR_FSI")[0]] == [Decimal("2.14"), Decimal("2.421"), Decimal("2.297")]
     assert warned("OFR_FSI")[1] == [] and warned(EMPTY) == ([], [])
     assert db[-1] == ("indicators.ofr", EMPTY, D1, D3, STFM)
+
+
+# A sparse weekly series (OFR leaves out a value below its disclosure threshold): on prod 2026-12-21 its last value is
+# 2026-10-07. 72 days is not ended, but it is after the shared deadline (the end of the next week + 45 days).
+SPARSE, SPARSE_LATEST = "NYPD-PD_SB_AG_TOT-A", date(2026, 10, 7)
+SPARSE_DEADLINE = date(2026, 11, 28)
+
+
+@pytest.fixture
+def sparse(db, monkeypatch):
+    weekly = _readers.IndicatorSeries(series_id=SPARSE, dataset=STFM, name="Primary dealer securities borrowed: agency",
+                                      units="USD millions", frequency="weekly", category="nypd",
+                                      first_date=date(2015, 1, 28), latest_date=SPARSE_LATEST)
+
+    async def stored(sql):
+        db.append("series")
+        return [*STORED, weekly]
+
+    monkeypatch.setattr(ofr._readers, "_indicator_series", stored)
+    VALUES[SPARSE] = [(SPARSE_LATEST, "5")]
+    yield db
+    del VALUES[SPARSE]
+
+
+@pytest.mark.parametrize(("today", "stale"), [(SPARSE_DEADLINE, False), (SPARSE_DEADLINE + timedelta(days=1), True)])
+def test_a_stale_series_that_is_not_ended_gives_no_rows_and_one_warning(sparse, monkeypatch, today, stale):
+    assert _readers._deadline(SPARSE_LATEST, "weekly", SPARSE) == SPARSE_DEADLINE
+    monkeypatch.setattr(ofr, "today_et", lambda: today)
+    (listed,) = [s for s in asyncio.run(ofr.ofr_series()) if s.series_id == SPARSE]
+    assert (listed.ended, listed.stale) == (False, stale)
+    rows, caught = warned(SPARSE, SPARSE_LATEST, SPARSE_LATEST)
+    if stale:
+        assert (rows, caught) == ([], [f"{SPARSE}: stale: last value 2026-10-07; not served"])
+        assert ("indicators.ofr", SPARSE, SPARSE_LATEST, SPARSE_LATEST, STFM) not in sparse
+    else:
+        assert ([v.value for v in rows], caught) == ([Decimal("5")], [])

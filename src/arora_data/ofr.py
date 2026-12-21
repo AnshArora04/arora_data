@@ -2,7 +2,7 @@
 Stress Index. Source: Office of Financial Research (OFR), US Treasury, via indicators.ofr.
 
 The series are the series that indicators.ofr holds. The main repo's ofr_* sources write them. Each call reads the
-table. ofr_series() gives the dataset, name, units, frequency, category and ended flag of each series id. These
+table. ofr_series() gives the dataset, name, units, frequency, category, ended and stale flags of each series id. These
 labels come from the latest row of the series. The names are the OFR names. The ids are the OFR mnemonics, for
 example "REPO-TRI_AR_OO-P" (tri-party repo average rate, overnight). The stress index ids start with OFR_FSI.
 
@@ -35,6 +35,13 @@ The functions give the rows as the table stores them, with these rules:
   UserWarning, for example "NYPD-PD_RP_ABS_GE30-A: ended: last value 2021-12-29; not served". The table keeps the
   rows. On 2026-12-20, 193 of the 442 short-term funding series had ended (101 nypd and 92 repo series), for example
   NYPD-PD_RP_ABS_GE30-A (last value 2021-12-29) and REPO-DVP_AR_B27-F (last value 2026-06-30).
+- A series that is not ended is stale by the shared rule of the indicator modules (_readers._deadline, Control
+  2026-12-21): today (US/Eastern) is after the end of the period AFTER its latest period with a value plus a release
+  lag (daily 10 business days, weekly 45 days, monthly 90 days). ofr() does not serve a stale series either: no rows
+  and one UserWarning with "stale". A series with no value, or with another frequency, has stale None and is served.
+  A sparse series (OFR leaves out a value below its disclosure threshold) is hidden while it is stale, and served
+  again on the day OFR gives it a new value. On 2026-12-21, 7 series are stale but not ended, for example
+  NYPD-PD_SB_AG_TOT-A (last value 2026-10-07; no value from 2019-06-19 to 2023-09-27, then values again).
 - fnyr and tyld are the OFR copies. nyfed() gives the reference rates from the New York Fed. treasury() gives the
   yields from Treasury.
 """
@@ -93,9 +100,10 @@ _ENDED_DAYS = 120
 
 
 class OfrSeries(_readers.IndicatorSeries):
-    """One stored OFR series, with whether it has no value in the last 120 days."""
+    """One stored OFR series, with whether it has no value in the last 120 days (ended) and the shared stale flag."""
 
     ended: bool
+    stale: bool | None
 
 
 OfrValue = _readers.IndicatorValue
@@ -105,10 +113,12 @@ async def ofr_series() -> list[OfrSeries]:
     """Each OFR series by id, with its dataset, name, units, frequency, category and ended flag. It does not include
     the Hedge Fund Monitor. Source: Office of Financial Research, via indicators.ofr.
 
-    ended is True when today (US/Eastern) is more than 120 days after the latest date with a value.
+    ended is True when today (US/Eastern) is more than 120 days after the latest date with a value. stale is
+    _readers._overdue on today (the module text gives the rule).
     """
     today = today_et()
-    return [OfrSeries(**s.model_dump(), ended=s.latest_date is not None and (today - s.latest_date).days > _ENDED_DAYS)
+    return [OfrSeries(**s.model_dump(), ended=s.latest_date is not None and (today - s.latest_date).days > _ENDED_DAYS,
+                      stale=_readers._overdue(s.latest_date, s.frequency, today, s.series_id))
             for s in await _readers._indicator_series(_SERIES_SQL)]
 
 
@@ -121,14 +131,17 @@ async def ofr(series: str, start: dt.date, end: dt.date | None = None) -> list[O
     series, raises ValueError.
 
     An ended series gives no rows and one UserWarning that names the series and its last date with a value. A series
-    is ended when today (US/Eastern) is more than 120 days after that date. The table keeps the rows.
+    is ended when today (US/Eastern) is more than 120 days after that date. A stale series (the module text) also
+    gives no rows and one UserWarning. The table keeps the rows.
     """
-    # As _readers._indicator, but an ended series gives no rows.
+    # As _readers._indicator, but an ended or stale series gives no rows.
     end = end or today_et()
     _readers._check_range(start, end)
     picked = _readers._resolve(series, await ofr_series(), _HINT)
     if picked.ended:
         return _readers._hidden(picked.series_id, picked.latest_date, "ended")
+    if picked.stale:
+        return _readers._hidden(picked.series_id, picked.latest_date, "stale")
     values = await _readers._read_values(_TABLE, picked.series_id, start, end, picked.dataset)
     return [OfrValue(series_id=picked.series_id, name=picked.name, date=v.date, value=v.value, units=picked.units)
             for v in values if v.value is not None]

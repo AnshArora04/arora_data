@@ -463,6 +463,10 @@ MUTATIONS = [
     ("ofr.py", '_hidden(picked.series_id, picked.latest_date, "ended")',
      '_hidden(picked.series_id, picked.first_date, "ended")'),
     ("ofr.py", 'picked.latest_date, "ended")', 'picked.latest_date, "stale")'),
+    ("ofr.py", "    if picked.stale:\n", "    if False:\n"),
+    ("ofr.py", 'picked.latest_date, "stale")', 'picked.latest_date, "ended")'),
+    ("ofr.py", "_overdue(s.latest_date, s.frequency, today,", "_overdue(s.latest_date, \"daily\", today,"),
+    ("ofr.py", "stale=_readers._overdue(s.latest_date,", "stale=None and _readers._overdue(s.latest_date,"),
     # _readers._hidden: no rows and one UserWarning on every call, for each module above and below.
     ("_readers.py", 'warnings.warn_explicit(f"{series_id}: {why}: last value {last_date}; not served", '
                     'UserWarning, __file__, 0)',

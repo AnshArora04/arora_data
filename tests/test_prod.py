@@ -744,7 +744,8 @@ def test_ofr_series_is_every_series_with_its_latest_labels_and_value_dates():
     for r in query(_OFR_LATEST_SQL):
         first, latest = dates.get(r["series_id"], (None, None))
         expected.append(ofr.OfrSeries(**dict(r), first_date=first, latest_date=latest,
-                                      ended=latest is not None and today_et() - latest > timedelta(days=120)))
+                                      ended=latest is not None and today_et() - latest > timedelta(days=120),
+                                      stale=_readers._overdue(latest, r["frequency"], today_et(), r["series_id"])))
     stored = sync.ofr_series()
     assert len(stored) >= 5 and stored == expected
     # DVP's first stored day, 2018-05-07, has no value.
@@ -791,6 +792,18 @@ def test_ofr_gives_no_rows_for_an_ended_series_and_the_rows_of_a_fresh_one():
     assert not fresh.ended
     rows, caught = warned(sync.ofr, "OFR_FSI", fresh.latest_date)
     assert caught == [] and [v.date for v in rows] == [fresh.latest_date]
+
+
+def test_ofr_hides_a_stale_series_that_is_not_ended():
+    # Shared stale rule (Control 2026-12-21). On 2026-12-21: 7 sparse series, for example NYPD-PD_SB_AG_TOT-A.
+    stored = sync.ofr_series()
+    assert all(s.stale for s in stored if s.ended)  # 120 days is after every deadline of these frequencies
+    hidden = [s for s in stored if s.stale and not s.ended]
+    for s in hidden[:2]:
+        assert warned(sync.ofr, s.series_id, date(1990, 1, 1)) == (
+            [], [f"{s.series_id}: stale: last value {s.latest_date}; not served"])
+    served = [s for s in stored if s.stale is False]
+    assert len(served) >= 200 and {s.category for s in served} >= {"repo", "fnyr", "tyld", "fsi", "nypd", "mmf"}
 
 
 def test_ofr_dvp_gaps_and_negative_days_are_the_ones_the_docstring_names():
