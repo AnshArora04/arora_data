@@ -130,8 +130,9 @@ MUTATIONS = [
     ("_fxconv.py", "day - r.date > max_carry", "day - r.date >= max_carry"),
     # fx carry 7 (operator decision 2026-12-20)
     ("_fxconv.py", "MAX_CARRY = dt.timedelta(days=7)", "MAX_CARRY = dt.timedelta(days=8)"),
-    ("_fxconv.py", "    if bars and bars[0].date <= start:\n", "    if True:\n"),
+    ("_fxconv.py", "    if bars and bars[0].date <= start or", "    if True or"),
     ("_fxconv.py", "bars[0].date <= start", "bars[0].date < start"),
+    ("_fxconv.py", " or start - FX_LOOKBACK <= _FIRST:  # no rate", ":  # no rate"),
     ("_fxconv.py", "    return older[-1:] + bars  # only", "    return bars  # only"),
     ("_fxconv.py", "max_carry: dt.timedelta | None = MAX_CARRY", "max_carry: dt.timedelta | None = None"),
     ("_fxconv.py", "if gaps := sum(r.close is None for r in rows):", "if False:"),

@@ -160,3 +160,17 @@ def test_a_rate_carries_7_days_and_a_longer_gap_gives_no_prices_and_a_warning(db
 def test_a_quote_with_no_rate_in_the_range_skips_every_day(db, monkeypatch):
     monkeypatch.setitem(DATA["forex.prices"], "EURUSD", [bar(MON + timedelta(days=30), "1.25")])
     assert run("BTC", "EUR") == []
+
+
+def test_a_quote_from_1900_reads_the_rates_once_and_raises_nothing(db, monkeypatch):
+    # QA on 5754674: start 1900-01-01 ("all history") made the older read end before 1900-01-01.
+    calls = []
+    real = fx.forex
+
+    async def counted(base, quote, start, end):
+        calls.append((start, end))
+        return await real(base, quote, start, end)
+
+    monkeypatch.setattr(fx, "forex", counted)
+    rows = run("BTC", "EUR", start=date(1900, 1, 1))
+    assert [r.date for r in rows] == [FRI, SAT, SUN, MON] and calls == [(date(1899, 12, 18), MON)]

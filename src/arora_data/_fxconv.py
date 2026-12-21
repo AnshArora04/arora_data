@@ -64,7 +64,7 @@ async def _window(currency: str, quote: str, start: dt.date, end: dt.date) -> li
     """The rates of the read window, with the latest older rate first when the window does not reach start. Thus a
     day in a hole (a gap) is not taken for a day before the first rate of the pair."""
     bars = await forex.forex(currency, quote, start - FX_LOOKBACK, end)
-    if bars and bars[0].date <= start:
+    if bars and bars[0].date <= start or start - FX_LOOKBACK <= _FIRST:  # no rate is older than _FIRST
         return bars
     # shortcut: this reads the older history of the pair (only for a window in a hole or before the first rate).
     older = await forex.forex(currency, quote, _FIRST, start - FX_LOOKBACK - dt.timedelta(days=1))
