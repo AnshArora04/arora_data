@@ -24,6 +24,8 @@ The functions give the rows as the table stores them, with these rules:
 - The ICI file holds only the latest 20 weeks, and the main repo does not load revisions to older weeks.
 - stale is True when today (US/Eastern) is more than 14 days after the latest date with a value. ICI publishes each week
   1 or 2 days after the week ends, thus a stale series misses at least one release.
+- ici() does not serve a stale series (operator decision of 2026-12-20). For a stale series it gives no rows and one
+  UserWarning, for example "retail.total: stale: last value 2026-11-04; not served". The table keeps the rows.
 - The functions do not give the geo column.
 """
 from __future__ import annotations
@@ -95,11 +97,14 @@ async def ici(series: str, start: dt.date, end: dt.date | None = None) -> list[I
     Source: Investment Company Institute (ICI). ICI data is for internal use only: do not publish the values.
 
     series is the id or the name of a series from ici_series(), for example "retail.total" or "all.prime" (any case).
-    The function does not give weeks with no value. An unknown series raises ValueError.
+    The function does not give weeks with no value. An unknown series raises ValueError. A stale series gives no rows
+    and one UserWarning that names the series and its last date with a value. The table keeps the rows.
     """
     end = end or today_et()
     _readers._check_range(start, end)
     picked = _readers._resolve(series, await ici_series(), _HINT)
+    if picked.stale:
+        return _readers._hidden(picked.series_id, picked.latest_date, "stale")
     values = await _readers._read_values("indicators.ici", picked.series_id, start, end, picked.dataset)
     return [IciValue(series_id=picked.series_id, name=picked.name, date=v.date, value=v.value, units=picked.units)
             for v in values if v.value is not None]

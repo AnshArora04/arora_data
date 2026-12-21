@@ -40,6 +40,9 @@ The functions give the rows as the table stores them, with these rules:
 - stale is True when today (US/Eastern) is more than 21 days after the latest report date. The table gets the data of a
   holiday week only on the Friday after the release, thus 21 days means that at least 2 reports are missing. A
   contract that the CFTC no longer reports is stale too.
+- cftc_cot() does not serve a stale contract (operator decision of 2026-12-20). For a stale contract it gives no rows
+  and one UserWarning, for example "001601: stale: last value 1997-12-30; not served". The table keeps the rows.
+  cftc_cot_series() still gives each contract with its stale flag.
 - The main repo reads the latest 180 days again each week, thus a revision in that window replaces the earlier value.
 """
 from __future__ import annotations
@@ -144,7 +147,8 @@ async def cftc_cot(contract: str, start: dt.date, end: dt.date | None = None,
 
     contract is a CFTC contract market code from cftc_cot_series(), for example "001602" (any case and spacing).
     dataset (for example "cot_disaggregated_futures") picks the report when the code is in more than one dataset. An
-    unknown code, or a code of more than one dataset without dataset, raises ValueError.
+    unknown code, or a code of more than one dataset without dataset, raises ValueError. A stale contract gives no rows
+    and one UserWarning that names the contract and its latest report date. The table keeps the rows.
     """
     end = end or today_et()
     _readers._check_range(start, end)
@@ -157,5 +161,7 @@ async def cftc_cot(contract: str, start: dt.date, end: dt.date | None = None,
         raise ValueError(f"{contract!r} is a contract of {len(found)} datasets: give dataset=, one of "
                          f"{', '.join(s.dataset for s in found)}")
     picked = found[0]
+    if picked.stale:
+        return _readers._hidden(picked.contract, picked.latest_date, "stale")
     rows = await _positions(picked.dataset, picked.contract, start, end)
     return [CftcCotPosition(contract=picked.contract, dataset=picked.dataset, **r) for r in rows]

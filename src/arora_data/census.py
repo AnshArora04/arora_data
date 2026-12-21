@@ -38,6 +38,9 @@ The functions give the rows as the tables store them, with these rules:
 - stale is True when today (US/Eastern) is after the latest date with a value plus 2 periods of the series' frequency
   plus the publication days of its dataset (_readers._stale): 120 days, and 850 days (2 years plus 120 days) for
   census/bds. For a series of an ended survey (_ENDED), ended is True and stale is None.
+- census() does not serve an ended or a stale series (operator decision of 2026-12-20). For such a series it gives no
+  rows and one UserWarning, for example "VALADD: ended: last value 2021-01-01; not served". The tables keep the rows.
+  census_series() still gives each series with its flags.
 - The functions do not give the geo column.
 """
 from __future__ import annotations
@@ -146,6 +149,9 @@ async def census(series: str, start: dt.date, end: dt.date | None = None,
     (any case). dataset (for example "census/asm") picks the series when its id or name is in more than one dataset.
     The function does not give periods with no value. An unknown series, or a series of more than one dataset
     without dataset, raises ValueError.
+
+    An ended or a stale series gives no rows and one UserWarning that names the series, "ended" or "stale", and its
+    last date with a value. The tables keep the rows.
     """
     end = end or today_et()
     _readers._check_range(start, end)
@@ -157,6 +163,8 @@ async def census(series: str, start: dt.date, end: dt.date | None = None,
         raise ValueError(f"{series!r} is a series of {len(datasets)} datasets: give dataset=, one of "
                          f"{', '.join(datasets)}")
     picked = _readers._resolve(series, stored, _HINT)
+    if picked.ended or picked.stale:
+        return _readers._hidden(picked.series_id, picked.latest_date, "ended" if picked.ended else "stale")
     values = await _readers._read_values(picked.table, picked.series_id, start, end, picked.dataset)
     return [CensusValue(series_id=picked.series_id, name=picked.name, date=v.date, value=v.value, units=picked.units)
             for v in values if v.value is not None]

@@ -1,7 +1,9 @@
 """census() and census_series(): lookup by id or name, the dataset argument for an id in two datasets, the filters,
-the table of each series, the stale flag, and gaps, with the database faked."""
+the table of each series, the ended and stale flags, no rows for an ended or a stale series, and gaps, with the
+database faked."""
 import asyncio
 import re
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -9,7 +11,8 @@ import pytest
 
 from arora_data import _readers, census
 
-# The ids, tables, datasets, labels and dates are prod values of 2026-11-27. The NULL value is a test case.
+# The ids, tables, datasets, labels and dates are prod values of 2026-11-27. The NULL value is a test case. On TODAY,
+# the ASM series are ended, the BDS EMP (latest 2022) is stale, and PP0001 and the trade series are served.
 ASM, BDS, EXPORTS, IMPORTS = "census/asm", "census/bds", "census/intltrade_exports_enduse", "census/intltrade_imports_enduse"
 GOVS = "census/govs_pension"
 TODAY = date(2026, 11, 27)
@@ -27,6 +30,8 @@ STORED = [
         date(2002, 1, 1), date(2021, 1, 1)),
     row("bds", "EMP", BDS, "Number of employees", "count", "annual", "Business Dynamics",
         date(1978, 1, 1), date(2022, 1, 1)),
+    row("govs", "PP0001", GOVS, "Total contributions", "USD millions", "annual", "Public Pensions",
+        date(2012, 1, 1), date(2025, 1, 1)),
     row("intltrade", "0", EXPORTS, "Exports: Foods, feeds & beverages", "USD millions", "monthly",
         "International Trade", date(2013, 1, 1), date(2026, 9, 1)),
     row("intltrade", "0", IMPORTS, "Imports: Foods, feeds & beverages", "USD millions", "monthly",
@@ -36,6 +41,7 @@ Y1, Y2, Y3 = date(2019, 1, 1), date(2020, 1, 1), date(2021, 1, 1)
 M1, M2, M3 = date(2026, 7, 1), date(2026, 8, 1), date(2026, 9, 1)
 VALUES = {
     ("indicators.census_asm", "VALADD"): [(Y1, "2601937.299"), (Y2, None), (Y3, "2866714.637")],
+    ("indicators.census_govs", "PP0001"): [(Y1, "201377.6"), (Y2, None), (Y3, "230456.1")],
     ("indicators.census_asm", "EMP"): [(Y3, "11000000")],
     ("indicators.census_bds", "EMP"): [(Y3, "130000000")],
     ("indicators.census_intltrade", "0"): [(M1, "17607.785291"), (M2, "17969.301781"), (M3, "17121.334174")],
@@ -69,15 +75,35 @@ def listed(**filters):
     return asyncio.run(census.census_series(**filters))
 
 
+def warned(name, dataset=None):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, dataset=dataset)
+    return rows, [str(w.message) for w in caught]
+
+
 def test_by_id_oldest_first_from_the_series_table_with_nulls_left_out(db):
-    assert [(v.series_id, v.name, v.date, v.value, v.units) for v in run("VALADD")] == [
-        ("VALADD", "Value added", Y1, Decimal("2601937.299"), "USD millions"),
-        ("VALADD", "Value added", Y3, Decimal("2866714.637"), "USD millions")]
-    assert db == ["series", ("indicators.census_asm", "VALADD", Y1, Y3, ASM)]
+    assert warned("PP0001") == ([
+        census.CensusValue(series_id="PP0001", name="Total contributions", date=Y1, value=Decimal("201377.6"),
+                           units="USD millions"),
+        census.CensusValue(series_id="PP0001", name="Total contributions", date=Y3, value=Decimal("230456.1"),
+                           units="USD millions")], [])
+    assert db == ["series", ("indicators.census_govs", "PP0001", Y1, Y3, GOVS)]
 
 
 def test_an_id_or_name_in_any_case_and_spacing_is_the_same_series(db):
-    assert run(" valadd ") == run("VALUE   added") == run("VALADD")
+    assert run(" pp0001 ") == run("TOTAL   contributions") == run("PP0001")
+
+
+def test_an_ended_or_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
+    # VALADD and the BDS EMP have stored values in the range.
+    assert warned("VALADD") == ([], ["VALADD: ended: last value 2021-01-01; not served"])
+    assert warned("emp", dataset=BDS) == ([], ["EMP: stale: last value 2022-01-01; not served"])
+    assert warned("EMP", dataset=ASM) == ([], ["EMP: ended: last value 2021-01-01; not served"])
+    assert db == ["series"] * 3
+    # census_series() still gives them with their flags.
+    assert [(s.series_id, s.ended, s.stale) for s in listed() if s.ended or s.stale] == [
+        ("EMP", True, None), ("VALADD", True, None), ("EMP", False, True)]
 
 
 @pytest.mark.parametrize("name", ["EMP", "number of employees"])
@@ -86,10 +112,9 @@ def test_an_id_or_name_of_two_datasets_needs_the_dataset(db, name):
                                          "census/asm, census/bds$"):
         run(name)
     assert db == ["series"]
-    assert [v.value for v in run(name, dataset=BDS)] == [Decimal("130000000")]
-    assert db[-1] == ("indicators.census_bds", "EMP", Y1, Y3, BDS)
-    assert [v.value for v in run(name, dataset=ASM)] == [Decimal("11000000")]
-    assert db[-1] == ("indicators.census_asm", "EMP", Y1, Y3, ASM)
+    # dataset= picks one of the 2 series. Both are not served on TODAY, thus the warning shows which one it picked.
+    assert warned(name, dataset=BDS) == ([], ["EMP: stale: last value 2022-01-01; not served"])
+    assert warned(name, dataset=ASM) == ([], ["EMP: ended: last value 2021-01-01; not served"])
 
 
 def test_an_end_use_code_reads_the_trade_table_in_the_given_dataset(db):
@@ -118,14 +143,15 @@ def test_start_after_end_raises_before_any_read(db):
 
 
 def test_the_end_defaults_to_today_eastern(db):
-    asyncio.run(census.census("VALADD", Y1))
-    assert db[-1] == ("indicators.census_asm", "VALADD", Y1, TODAY, ASM)
+    asyncio.run(census.census("PP0001", Y1))
+    assert db[-1] == ("indicators.census_govs", "PP0001", Y1, TODAY, GOVS)
 
 
 def test_census_series_gives_every_series_with_its_table_and_ended_and_stale_flags(db):
     assert [(s.table, s.dataset, s.series_id, s.ended, s.stale) for s in listed()] == [
         ("indicators.census_asm", ASM, "EMP", True, None), ("indicators.census_asm", ASM, "VALADD", True, None),
-        ("indicators.census_bds", BDS, "EMP", False, True), ("indicators.census_intltrade", EXPORTS, "0", False, False),
+        ("indicators.census_bds", BDS, "EMP", False, True), ("indicators.census_govs", GOVS, "PP0001", False, False),
+        ("indicators.census_intltrade", EXPORTS, "0", False, False),
         ("indicators.census_intltrade", IMPORTS, "0", False, False)]
     assert [s.model_dump(exclude={"ended", "stale"}) for s in listed()] == STORED
 

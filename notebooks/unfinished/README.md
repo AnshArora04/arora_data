@@ -34,7 +34,8 @@ Coverage report: `reports/coverage_2026-11-27/dbnomics.md`. Plan row: DBN-ADD.
 
 The table holds 62 series and 36,602 rows. They are equal to DBnomics. But on 2026-11-27, 53 of the 62 series are
 stale, because DBnomics stopped its reads of the OECD, Eurostat, the BIS and the World Bank. `dbnomics_series()`
-gives a `stale` flag for each series, and `dbnomics()` gives it on each row (operator decision of 2026-12-20).
+gives a `stale` flag for each series, and `dbnomics()` gives no rows and one warning for a stale series (operator
+decision of 2026-12-20, "Replace + hide").
 
 **1. Desired coverage** (the report's gaps that DBnomics has now, ranks 1 to 6):
 
@@ -48,7 +49,7 @@ gives a `stale` flag for each series, and `dbnomics()` gives it on each row (ope
 
 The report also asked for a decision on the 53 stale series: keep them with the stale flag, or move them to direct
 sources. [x] Decided by the operator in writing, 2026-12-05: the 53 stale series stay in `dbnomics()` with the
-stale flag.
+stale flag. Replaced by the operator on 2026-12-20: `dbnomics()` does not serve a stale series.
 
 **2. Backend clean** (findings of the report):
 
@@ -86,7 +87,8 @@ the Census API (Coverage proof: `reports/coverage_2026-11-29/census_proof.md`). 
 year of the API. Their `stale` is False: the BDS gives year Y about 2 years after Y ends, thus `census_series()` allows
 850 days (2 years plus 120 days) for its publication, and 120 days for the other datasets (BDS-STALE, 2026-12-01).
 Before this fix, the 120 days made all 17 BDS series stale. The ASM ended upstream with 2021: `census_series()` gives
-`ended=True` for its series.
+`ended=True` for its series. `census()` gives no rows and one warning for an ended or a stale series (operator,
+2026-12-20).
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 10):
 
@@ -153,7 +155,8 @@ On 2026-11-27 the table held 18 weekly series and 684 rows, from 2026-02-11 to 2
 the 17 weeks that were also in the operator's ICI file, all 306 values were equal. After the 2026-11-29 load, the
 table holds 756 rows in 42 weeks, from 2026-02-11 to 2026-11-24 (prod, 2026-12-05). On 2026-12-05 the ICI file has
 20 weeks (360 values), and all of them are equal to the table. The 22 older weeks (396 values) are no longer in the
-ICI file, thus nobody can prove them now.
+ICI file, thus nobody can prove them now. `ici()` gives no rows and one warning for a stale series (operator,
+2026-12-20).
 
 **Licence.** ICI data is for internal use only (the operator, 2026-11-27). The notebook, the tests and the docs show
 synthetic data only (`notebooks/_synthetic.py`). An internal run with `ARORA_REAL_DATA=1` reads prod. Do not commit
@@ -216,7 +219,8 @@ report (663 contracts, from 2006-06-13), to 2026-11-17. The values that Coverage
 On 2026-12-11 it also holds the TFF report and the futures-and-options combined reports (legacy, disaggregated and
 TFF), from 2026-11-10 only, to 2026-12-01: 6 datasets. Coverage has not compared these new rows.
 The table holds no contract name, so the functions use the CFTC contract code only. CFTC data is in the public
-domain, thus the notebook shows real values.
+domain, thus the notebook shows real values. `cftc_cot()` gives no rows and one warning for a stale contract
+(operator, 2026-12-20).
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 8):
 

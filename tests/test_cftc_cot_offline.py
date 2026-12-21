@@ -1,7 +1,8 @@
 """cftc_cot() and cftc_cot_series(): lookup by contract code, the dataset argument for a code in two datasets, the
-filter, the stale flag, and the rows of each trader group, with the database faked."""
+filter, the stale flag, no rows for a stale contract, and the rows of each trader group, with the database faked."""
 import asyncio
 import re
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -38,6 +39,7 @@ POSITIONS = {
                          position(T1, "total", open_interest=Decimal("900"), rept_long=Decimal("800")),
                          position(T2, "noncommercial", Decimal("10"), Decimal("20"), Decimal("30"))],
     (LEGACY, "13874A"): [position(T1, "total", open_interest=Decimal("5"))],
+    (LEGACY, "00160F"): [position(T1, "total", open_interest=Decimal("7"))],
 }
 
 
@@ -111,8 +113,19 @@ def test_start_after_end_raises_before_any_read(db):
 
 
 def test_the_end_defaults_to_today_eastern(db):
-    asyncio.run(cftc_cot.cftc_cot("001601", T1))
-    assert db[-1] == (LEGACY, "001601", T1, TODAY)
+    asyncio.run(cftc_cot.cftc_cot("13874A", T1))
+    assert db[-1] == (LEGACY, "13874A", T1, TODAY)
+
+
+def test_a_stale_contract_gives_no_rows_and_one_warning_without_a_read(db):
+    # 00160F has a stored row in the range, but its latest report is from 2022.
+    with warnings.catch_warnings(record=True) as caught:
+        assert run("00160f") == []
+    assert [str(w.message) for w in caught] == ["00160F: stale: last value 2022-02-22; not served"]
+    assert db == ["series"]
+    with warnings.catch_warnings(record=True) as caught:
+        assert run("13874A")
+    assert caught == []
 
 
 def test_cftc_cot_series_gives_each_contract_with_its_dates_and_stale_flag(db):

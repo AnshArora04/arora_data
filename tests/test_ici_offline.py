@@ -1,6 +1,7 @@
-"""ici() and ici_series(): lookup by id or name, the 2 parts of an id, the filters, the stale flag, and gaps, with the
-database faked."""
+"""ici() and ici_series(): lookup by id or name, the 2 parts of an id, the filters, the stale flag, no rows for a stale
+series, and gaps, with the database faked."""
 import asyncio
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -26,7 +27,8 @@ STORED = [
     row("retail.total", "Retail — Total", W1),
     row("retail.flows", "Retail — Flows", None, dataset="mmf_flows", frequency="monthly"),
 ]
-VALUES = {"retail.total": [(W1, "111"), (W2, None), (W3, "333")]}
+# On TODAY, all.prime is served and retail.total (latest W1) is stale.
+VALUES = {"all.prime": [(W1, "111"), (W2, None), (W3, "333")], "retail.total": [(W1, "444")]}
 
 
 @pytest.fixture
@@ -56,15 +58,32 @@ def listed(**filters):
     return asyncio.run(ici.ici_series(**filters))
 
 
+def warned(name):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name)
+    return rows, [str(w.message) for w in caught]
+
+
 def test_by_id_oldest_first_from_the_ici_table_with_nulls_left_out(db):
-    assert [(v.series_id, v.name, v.date, v.value, v.units) for v in run("retail.total")] == [
-        ("retail.total", "MMF total net assets — Retail — Total", W1, Decimal("111"), "USD millions"),
-        ("retail.total", "MMF total net assets — Retail — Total", W3, Decimal("333"), "USD millions")]
-    assert db == ["series", ("indicators.ici", "retail.total", W1, W3, "mmf_assets")]
+    rows, caught = warned("all.prime")
+    assert [(v.series_id, v.name, v.date, v.value, v.units) for v in rows] == [
+        ("all.prime", "MMF total net assets — All funds — Prime", W1, Decimal("111"), "USD millions"),
+        ("all.prime", "MMF total net assets — All funds — Prime", W3, Decimal("333"), "USD millions")]
+    assert caught == []
+    assert db == ["series", ("indicators.ici", "all.prime", W1, W3, "mmf_assets")]
 
 
 def test_an_id_or_name_in_any_case_and_spacing_is_the_same_series(db):
-    assert run(" RETAIL.Total ") == run("mmf total net assets —  retail — total") == run("retail.total")
+    assert run(" ALL.Prime ") == run("mmf total net assets —  all funds — prime") == run("all.prime")
+
+
+def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
+    # retail.total has a stored value in the range, but its latest value is 24 days old.
+    assert warned("retail.total") == ([], ["retail.total: stale: last value 2026-11-04; not served"])
+    assert db == ["series"]
+    # ici_series() still gives it with its flag.
+    assert [s.series_id for s in listed() if s.stale] == ["institutional.government_treasury_repo", "retail.total"]
 
 
 @pytest.mark.parametrize("bad", ["retail", "total", "", None, 5])
@@ -81,8 +100,8 @@ def test_start_after_end_raises_before_any_read(db):
 
 
 def test_the_end_defaults_to_today_eastern(db):
-    asyncio.run(ici.ici("retail.total", W1))
-    assert db[-1] == ("indicators.ici", "retail.total", W1, TODAY, "mmf_assets")
+    asyncio.run(ici.ici("all.prime", W1))
+    assert db[-1] == ("indicators.ici", "all.prime", W1, TODAY, "mmf_assets")
 
 
 def test_ici_series_gives_every_series_with_the_parts_of_its_id_and_its_stale_flag(db):

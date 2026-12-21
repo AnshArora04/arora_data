@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import warnings
 from collections import Counter
 from datetime import date, time, timedelta
 from decimal import Context, Decimal
@@ -39,6 +40,13 @@ def query(sql, *args):
 
 def live_tables(schema):
     return {r["name"] for r in query(catalog._LIST_TABLES_SQL, schema)}
+
+
+def warned(fn, *args, **kwargs):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = fn(*args, **kwargs)
+    return rows, [str(w.message) for w in caught]
 
 
 def test_session_is_readonly_user_in_read_only_transaction():
@@ -693,9 +701,11 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 def test_ofr_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_OFR_DATES_SQL)}
     # A series with no value on any day has no dates (7 on 2026-11-25, for example NYPD-PD_SB_TOT-A).
-    expected = [ofr.OfrSeries(**dict(r), first_date=dates.get(r["series_id"], (None, None))[0],
-                              latest_date=dates.get(r["series_id"], (None, None))[1])
-                for r in query(_OFR_LATEST_SQL)]
+    expected = []
+    for r in query(_OFR_LATEST_SQL):
+        first, latest = dates.get(r["series_id"], (None, None))
+        expected.append(ofr.OfrSeries(**dict(r), first_date=first, latest_date=latest,
+                                      ended=latest is not None and today_et() - latest > timedelta(days=120)))
     stored = sync.ofr_series()
     assert len(stored) >= 5 and stored == expected
     # DVP's first stored day, 2018-05-07, has no value.
@@ -727,6 +737,21 @@ def test_ofr_is_the_tables_values_with_its_gaps_left_out():
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert {(v.series_id, v.units) for v in served} == {("REPO-DVP_AR_OO-P", "percent")}
     assert sync.ofr("repo-dvp_ar_oo-p", start, end) == served
+
+
+def test_ofr_gives_no_rows_for_an_ended_series_and_the_rows_of_a_fresh_one():
+    stored = sync.ofr_series()
+    old = next(s for s in stored if s.ended)
+    assert old.latest_date and today_et() - old.latest_date > timedelta(days=120)
+    # The table keeps the rows of the ended series, but ofr() does not give them.
+    assert query("SELECT count(*) AS n FROM indicators.ofr WHERE provider = 'ofr' AND dataset = $1 AND series_id = $2"
+                 " AND value IS NOT NULL", old.dataset, old.series_id)[0]["n"] > 0
+    assert warned(sync.ofr, old.series_id, date(1990, 1, 1)) == (
+        [], [f"{old.series_id}: ended: last value {old.latest_date}; not served"])
+    fresh = next(s for s in stored if s.series_id == "OFR_FSI")
+    assert not fresh.ended
+    rows, caught = warned(sync.ofr, "OFR_FSI", fresh.latest_date)
+    assert caught == [] and [v.date for v in rows] == [fresh.latest_date]
 
 
 def test_ofr_dvp_gaps_and_negative_days_are_the_ones_the_docstring_names():
@@ -920,14 +945,17 @@ def test_dbnomics_is_the_tables_values_without_the_na_rows():
     assert {(v.series_id, v.units) for v in served} == {("M.U2.N.000000.4D0.ANR", "percent")}
 
 
-def test_dbnomics_rows_have_the_stale_flag_of_dbnomics_series_also_for_an_old_range():
+def test_dbnomics_gives_no_rows_for_a_stale_series_also_for_an_old_range_and_the_rows_of_a_fresh_one():
     stored = sync.dbnomics_series()
     ids = Counter(s.series_id for s in stored)
-    for flag in (True, False):
-        picked = next(s for s in stored if s.stale is flag and ids[s.series_id] == 1)
-        assert picked.first_date  # a stale flag that is not None needs a value
-        rows = sync.dbnomics(picked.series_id, picked.first_date, picked.first_date)
-        assert rows and {v.stale for v in rows} == {flag}
+    stale = next(s for s in stored if s.stale is True and ids[s.series_id] == 1)
+    assert stale.first_date  # the table keeps its rows
+    assert warned(sync.dbnomics, stale.series_id, stale.first_date, stale.first_date) == (
+        [], [f"{stale.series_id}: stale: last value {stale.latest_date}; not served"])
+    fresh = next(s for s in stored if s.stale is False and ids[s.series_id] == 1)
+    rows, caught = warned(sync.dbnomics, fresh.series_id, fresh.first_date, fresh.first_date)
+    assert caught == [] and [v.date for v in rows] == [fresh.first_date]
+    assert "stale" not in rows[0].model_dump()
 
 
 _CENSUS_TABLES = ("indicators.census_asm", "indicators.census_bds", "indicators.census_govs", "indicators.census_intltrade")
@@ -982,6 +1010,18 @@ def test_census_is_the_tables_values_and_a_shared_id_needs_the_dataset():
         (r["date"], r["value"]) for r in trade]
 
 
+def test_census_gives_no_rows_for_an_ended_or_a_stale_series():
+    stored = sync.census_series()
+    ended = next(s for s in stored if s.ended)
+    assert ended.dataset == "census/asm" and ended.stale is None
+    assert warned(sync.census, ended.series_id, date(1990, 1, 1), dataset=ended.dataset) == (
+        [], [f"{ended.series_id}: ended: last value {ended.latest_date}; not served"])
+    # On 2026-12-20 no Census series is stale. The offline tests cover the stale case.
+    for s in [s for s in stored if s.stale][:1]:
+        assert warned(sync.census, s.series_id, date(1990, 1, 1), dataset=s.dataset) == (
+            [], [f"{s.series_id}: stale: last value {s.latest_date}; not served"])
+
+
 # ICI: these tests compare the functions with the table, and keep no ICI value in the repo.
 _ICI_ROWS = """
 SELECT DISTINCT ON (dataset, series_id) series_id, dataset, series_name AS name, units, frequency, category,
@@ -1003,15 +1043,24 @@ def test_ici_series_is_every_series_of_the_table_with_its_labels_value_dates_id_
         sync.ici_series(dataset="mmf_flows")
 
 
-def test_ici_is_the_tables_values_by_id_or_name():
-    start, end = today_et() - timedelta(days=365), today_et()
+def test_ici_is_the_tables_values_by_id_or_name_and_no_rows_when_stale(monkeypatch):
+    # The main repo loads ICI by hand, thus the test sets today to the latest week: the series is fresh then.
+    latest = next(s.latest_date for s in sync.ici_series() if s.series_id == "retail.total")
+    assert latest is not None
+    monkeypatch.setattr(ici, "today_et", lambda: latest)
+    start, end = latest - timedelta(days=365), latest
     rows = query("SELECT date, value FROM indicators.ici WHERE provider = 'ici' AND dataset = 'mmf_assets'"
                  " AND series_id = 'retail.total' AND date BETWEEN $1 AND $2 ORDER BY date", start, end)
     assert rows, "indicators.ici has no retail.total value in the last year"
-    served = sync.ici("retail.total", start, end)
+    served, caught = warned(sync.ici, "retail.total", start, end)
+    assert caught == []
     assert [(v.date, v.value, v.units) for v in served] == [(r["date"], r["value"], "USD millions") for r in rows
                                                             if r["value"] is not None]
     assert sync.ici("MMF total net assets — Retail — Total", start, end) == served
+    # 15 days after the latest week, the same series is stale: no rows, and the table keeps them.
+    monkeypatch.setattr(ici, "today_et", lambda: latest + timedelta(days=15))
+    assert warned(sync.ici, "retail.total", start, end) == (
+        [], [f"retail.total: stale: last value {latest}; not served"])
 
 
 # CFTC: the trader groups that the main repo's parser writes for each report.
@@ -1063,6 +1112,16 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
         assert {p.group for p in served} == groups
     with pytest.raises(ValueError, match=r"^'001602' is a contract of \d+ datasets: give dataset="):
         sync.cftc_cot("001602", start, end)
+
+
+def test_cftc_cot_gives_no_rows_for_a_stale_contract():
+    stale = next(s for s in sync.cftc_cot_series("cot_legacy_futures") if s.stale)
+    # The table keeps its rows, but cftc_cot() does not give them.
+    rows = query("SELECT count(*) AS n FROM panels.snapshots WHERE provider = 'cftc' AND dataset = $1"
+                 " AND entity_id = $2 AND as_of_date = $3", stale.dataset, stale.contract, stale.latest_date)
+    assert rows[0]["n"] > 0
+    assert warned(sync.cftc_cot, stale.contract, stale.first_date, dataset=stale.dataset) == (
+        [], [f"{stale.contract}: stale: last value {stale.latest_date}; not served"])
 
 
 # filings: indexed reads only on the 3.5M rows (2026-12-10), and never the raw_text column.

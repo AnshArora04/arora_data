@@ -2,9 +2,9 @@
 Stress Index. Source: Office of Financial Research (OFR), US Treasury, via indicators.ofr.
 
 The series are the series that indicators.ofr holds. The main repo's ofr_* sources write them. Each call reads the
-table. ofr_series() gives the dataset, name, units, frequency and category of each series id. These labels come from
-the latest row of the series. The names are the OFR names. The ids are the OFR mnemonics, for example
-"REPO-TRI_AR_OO-P" (tri-party repo average rate, overnight). The stress index ids start with OFR_FSI.
+table. ofr_series() gives the dataset, name, units, frequency, category and ended flag of each series id. These
+labels come from the latest row of the series. The names are the OFR names. The ids are the OFR mnemonics, for
+example "REPO-TRI_AR_OO-P" (tri-party repo average rate, overnight). The stress index ids start with OFR_FSI.
 
 The category is the OFR dataset of the series:
 - ofr/short_term_funding has repo (DVP, GCF and tri-party repo rates and volumes, daily) and mmf (money market fund
@@ -29,6 +29,12 @@ The functions give the rows as the table stores them, with these rules:
   values.
 - The table also holds the Hedge Fund Monitor (dataset ofr/hedge_fund_monitor). The functions do not give it until
   a person checks the terms of its SEC, CFTC, Fed and FICC sources.
+- A series is ended when today (US/Eastern) is more than 120 days after its latest date with a value. A series with
+  no value on any day is not ended. ofr_series() gives the ended flag of each series.
+- ofr() does not serve an ended series (operator decision of 2026-12-20). For an ended series it gives no rows and one
+  UserWarning, for example "NYPD-PD_RP_ABS_GE30-A: ended: last value 2021-12-29; not served". The table keeps the
+  rows. On 2026-12-20, 193 of the 442 short-term funding series had ended (101 nypd and 92 repo series), for example
+  NYPD-PD_RP_ABS_GE30-A (last value 2021-12-29) and REPO-DVP_AR_B27-F (last value 2026-06-30).
 - fnyr and tyld are the OFR copies. nyfed() gives the reference rates from the New York Fed. treasury() gives the
   yields from Treasury.
 """
@@ -37,6 +43,7 @@ from __future__ import annotations
 import datetime as dt
 
 from arora_data import _readers
+from arora_data.dates import today_et
 
 # OFR asks for credit when a person copies its data. Use the OFR citation: Office of Financial Research, "OFR
 # Short-term Funding Monitor," refreshed daily, https://www.financialresearch.gov/short-term-funding-monitor/
@@ -82,14 +89,27 @@ SELECT s.series_id, s.dataset, l.series_name AS name, l.units, l.frequency, l.ca
 _HINT = "OFR series: use an id or name from ofr_series(), such as OFR_FSI or 'OFR Financial Stress Index'"
 
 
-OfrSeries = _readers.IndicatorSeries
+_ENDED_DAYS = 120
+
+
+class OfrSeries(_readers.IndicatorSeries):
+    """One stored OFR series, with whether it has no value in the last 120 days."""
+
+    ended: bool
+
+
 OfrValue = _readers.IndicatorValue
 
 
 async def ofr_series() -> list[OfrSeries]:
-    """Each OFR series by id, with its dataset, name, units, frequency and category. It does not include the Hedge
-    Fund Monitor. Source: Office of Financial Research, via indicators.ofr."""
-    return await _readers._indicator_series(_SERIES_SQL)
+    """Each OFR series by id, with its dataset, name, units, frequency, category and ended flag. It does not include
+    the Hedge Fund Monitor. Source: Office of Financial Research, via indicators.ofr.
+
+    ended is True when today (US/Eastern) is more than 120 days after the latest date with a value.
+    """
+    today = today_et()
+    return [OfrSeries(**s.model_dump(), ended=s.latest_date is not None and (today - s.latest_date).days > _ENDED_DAYS)
+            for s in await _readers._indicator_series(_SERIES_SQL)]
 
 
 async def ofr(series: str, start: dt.date, end: dt.date | None = None) -> list[OfrValue]:
@@ -99,5 +119,16 @@ async def ofr(series: str, start: dt.date, end: dt.date | None = None) -> list[O
     series is the id or the name of a series from ofr_series(), for example "REPO-TRI_AR_OO-P" or "ofr financial
     stress index" (any case). The function does not give days with no value. An unknown series, or a name of two
     series, raises ValueError.
+
+    An ended series gives no rows and one UserWarning that names the series and its last date with a value. A series
+    is ended when today (US/Eastern) is more than 120 days after that date. The table keeps the rows.
     """
-    return await _readers._indicator(_TABLE, ofr_series, _HINT, series, start, end)
+    # As _readers._indicator, but an ended series gives no rows.
+    end = end or today_et()
+    _readers._check_range(start, end)
+    picked = _readers._resolve(series, await ofr_series(), _HINT)
+    if picked.ended:
+        return _readers._hidden(picked.series_id, picked.latest_date, "ended")
+    values = await _readers._read_values(_TABLE, picked.series_id, start, end, picked.dataset)
+    return [OfrValue(series_id=picked.series_id, name=picked.name, date=v.date, value=v.value, units=picked.units)
+            for v in values if v.value is not None]

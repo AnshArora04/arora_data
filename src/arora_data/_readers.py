@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -216,6 +217,14 @@ def _stale(latest: dt.date | None, frequency: str | None, today: dt.date,
     months, days = _PERIOD[frequency]
     deadline = _add_months(latest, 2 * months) + dt.timedelta(days=2 * days + publication_days)
     return today > deadline
+
+
+def _hidden(series_id: str, last_date: dt.date | None, why: str) -> list:
+    """No rows, and one UserWarning that names the series, why ("stale" or "ended") and its last date with a value.
+    The value function of a module gives this for a series that it does not serve. The table keeps the rows."""
+    # No registry, so it is not deduplicated: warnings.warn shows a warning once per calling line.
+    warnings.warn_explicit(f"{series_id}: {why}: last value {last_date}; not served", UserWarning, __file__, 0)
+    return []
 
 
 async def _indicator(table: str, list_series, hint: str, series: str, start: date, end: date | None) -> list[IndicatorValue]:

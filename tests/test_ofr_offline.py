@@ -1,5 +1,8 @@
-"""ofr() and ofr_series(): lookup by id or name, gaps and labels, with the database faked."""
+"""ofr() and ofr_series(): lookup by id or name, gaps and labels, the ended flag and no rows for an ended series, with
+the database faked."""
 import asyncio
+import warnings
+from datetime import timedelta
 from datetime import date
 from decimal import Decimal
 
@@ -8,22 +11,29 @@ import pytest
 from arora_data import _readers, ofr
 
 # These rows are the rows of the OFR-FULL dry run (feature/ofr-full @ 64ea8d6), with the OFR names, units and datasets.
+# The latest dates are the prod dates of 2026-12-20: NYPD-PD_RP_ABS_GE30-A ended on 2021-12-29, and NYPD-PD_SB_TOT-A
+# has no value on any day.
 STFM, FSI = "ofr/short_term_funding", "ofr/financial_stress_index"
+TODAY, LATEST = date(2026, 12, 18), date(2026, 12, 16)
+NYPD, EMPTY = "NYPD-PD_RP_ABS_GE30-A", "NYPD-PD_SB_TOT-A"
 
 
-def series(series_id, dataset, name, units, category, first, latest):
-    return ofr.OfrSeries(series_id=series_id, dataset=dataset, name=name, units=units, frequency="daily",
-                         category=category, first_date=first, latest_date=latest)
+def series(series_id, dataset, name, units, category, first, latest: date | None = LATEST):
+    return _readers.IndicatorSeries(series_id=series_id, dataset=dataset, name=name, units=units, frequency="daily",
+                                    category=category, first_date=first, latest_date=latest)
 
 
 STORED = [
-    series("OFR_FSI", FSI, "OFR Financial Stress Index", "index", "fsi", date(2000, 1, 3), date(2000, 1, 5)),
-    series("OFR_FSI_EQUITY_VALUATION", FSI, "OFR FSI: equity valuation", "index", "fsi",
-           date(2000, 1, 3), date(2000, 1, 5)),
+    series("OFR_FSI", FSI, "OFR Financial Stress Index", "index", "fsi", date(2000, 1, 3)),
+    series("OFR_FSI_EQUITY_VALUATION", FSI, "OFR FSI: equity valuation", "index", "fsi", date(2000, 1, 3)),
     series("REPO-DVP_AR_OO-P", STFM, "DVP Service Average Rate: Overnight/Open (Preliminary)", "percent", "repo",
-           date(2018, 5, 8), date(2018, 5, 9)),
+           date(2018, 5, 8)),
+    series(NYPD, STFM, "Primary dealer repo: ABS, 30 days or more", "USD millions", "nypd", date(2015, 1, 7),
+           date(2021, 12, 29)),
+    series(EMPTY, STFM, "Primary dealer securities borrowed: total", "USD millions", "nypd", None, None),
 ]
 VALUES = {
+    NYPD: [(date(2000, 1, 5), "12")],
     "OFR_FSI": [(date(2000, 1, 3), "2.14"), (date(2000, 1, 4), "2.421"), (date(2000, 1, 5), "2.297")],
     "OFR_FSI_EQUITY_VALUATION": [(date(2000, 1, 3), "-0.051"), (date(2000, 1, 4), "0.079"), (date(2000, 1, 5), "0.08")],
     # 2018-05-07 is the first DVP day. It has no value, thus the table has NULL.
@@ -37,8 +47,9 @@ R1, R2, R3 = date(2018, 5, 7), date(2018, 5, 8), date(2018, 5, 9)
 def db(monkeypatch):
     reads = []
 
-    async def stored():
+    async def stored(sql):
         reads.append("series")
+        assert sql is ofr._SERIES_SQL
         return STORED
 
     async def read_values(table, key, start, end, dataset=None):
@@ -46,13 +57,21 @@ def db(monkeypatch):
         return [_readers.Value(date=d, value=None if v is None else Decimal(v), units="Old Units", frequency="daily")
                 for d, v in VALUES.get(key, []) if start <= d <= end]
 
-    monkeypatch.setattr(ofr, "ofr_series", stored)
+    monkeypatch.setattr(ofr._readers, "_indicator_series", stored)
     monkeypatch.setattr(ofr._readers, "_read_values", read_values)
+    monkeypatch.setattr(ofr, "today_et", lambda: TODAY)
     return reads
 
 
 def run(name, start=D1, end=D3):
     return asyncio.run(ofr.ofr(name, start, end))
+
+
+def warned(name, start=D1, end=D3):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, start, end)
+    return rows, [str(w.message) for w in caught]
 
 
 def test_by_id_oldest_first_with_name_and_latest_units(db):
@@ -75,9 +94,9 @@ def test_negative_values_are_kept(db):
 
 
 def test_the_range_reaches_the_read_and_end_defaults_to_today_eastern(db, monkeypatch):
-    monkeypatch.setattr(ofr._readers, "today_et", lambda: date(2000, 1, 4))
-    assert [v.date for v in asyncio.run(ofr.ofr("OFR_FSI", date(2000, 1, 4)))] == [date(2000, 1, 4)]
-    assert db[-1] == ("indicators.ofr", "OFR_FSI", date(2000, 1, 4), date(2000, 1, 4), FSI)
+    monkeypatch.setattr(ofr, "today_et", lambda: date(2000, 1, 4))
+    assert [v.date for v in asyncio.run(ofr.ofr("OFR_FSI", D1))] == [D1, date(2000, 1, 4)]
+    assert db[-1] == ("indicators.ofr", "OFR_FSI", D1, date(2000, 1, 4), FSI)
 
 
 @pytest.mark.parametrize("bad", ["sofr", "", "OFR FSI", "DVP Repo — Avg Rate, Overnight", None, 5])
@@ -91,3 +110,29 @@ def test_start_after_end_raises_before_any_read(db):
     with pytest.raises(ValueError, match="start must be on or before end"):
         run("OFR_FSI", D3, D1)
     assert db == []
+
+
+def test_ofr_series_gives_each_series_with_its_ended_flag(db):
+    listed = asyncio.run(ofr.ofr_series())
+    assert [(s.series_id, s.ended) for s in listed] == [
+        ("OFR_FSI", False), ("OFR_FSI_EQUITY_VALUATION", False), ("REPO-DVP_AR_OO-P", False), (NYPD, True),
+        (EMPTY, False)]
+    assert [s.model_dump(exclude={"ended"}) for s in listed] == [s.model_dump() for s in STORED]
+
+
+@pytest.mark.parametrize(("days", "ended"), [(0, False), (120, False), (121, True)])
+def test_a_series_is_ended_from_121_days_after_its_latest_value(db, monkeypatch, days, ended):
+    monkeypatch.setattr(ofr, "today_et", lambda: LATEST + timedelta(days=days))
+    assert {s.series_id: s.ended for s in asyncio.run(ofr.ofr_series())}["OFR_FSI"] is ended
+
+
+def test_an_ended_series_gives_no_rows_and_one_warning_without_a_read(db):
+    # NYPD has a stored value in the range, but its latest value is old.
+    assert warned(NYPD) == ([], ["NYPD-PD_RP_ABS_GE30-A: ended: last value 2021-12-29; not served"])
+    assert db == ["series"]
+
+
+def test_a_fresh_series_and_a_series_with_no_value_give_no_warning(db):
+    assert [v.value for v in warned("OFR_FSI")[0]] == [Decimal("2.14"), Decimal("2.421"), Decimal("2.297")]
+    assert warned("OFR_FSI")[1] == [] and warned(EMPTY) == ([], [])
+    assert db[-1] == ("indicators.ofr", EMPTY, D1, D3, STFM)

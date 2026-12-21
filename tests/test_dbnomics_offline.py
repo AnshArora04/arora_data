@@ -1,7 +1,8 @@
-"""dbnomics() and dbnomics_series(): lookup by id or name, the filters, the country and stale rules, and gaps, with
-the database faked."""
+"""dbnomics() and dbnomics_series(): lookup by id or name, the filters, the country and stale rules, no rows for a
+stale series, and gaps, with the database faked."""
 import asyncio
 import re
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -10,10 +11,11 @@ import pytest
 from arora_data import _readers, dbnomics
 
 # The ids, datasets and dates are prod values of 2026-11-27, and the names are shortened. The NULL value and the
-# weekly series are test cases.
+# weekly series are test cases. TODAY is the last fresh day of US_CLI (2026-05-01 + 2 months + 120 days), thus US_CLI
+# is served and EA_RATE and the WDI series are stale.
 CLI, HICP, CBPOL, WDI = "OECD/DSD_STES@DF_CLI", "ECB/HICP", "BIS/WS_CBPOL", "WB/WDI"
 US_CLI, EA_HICP, EA_RATE = "USA.M.LI.IX._Z.AA.IX._Z.H", "M.U2.N.000000.4D0.ANR", "M.XM"
-TODAY = date(2026, 11, 27)
+TODAY = date(2026, 10, 29)
 
 
 def series(series_id, dataset, name, units, frequency, category, first, latest):
@@ -33,7 +35,7 @@ STORED = [
     series("X.W", "NEW/WEEKLY", None, None, "weekly", None, None, None),
 ]
 M1, M2, M3 = date(2026, 3, 1), date(2026, 4, 1), date(2026, 5, 1)
-VALUES = {US_CLI: [(M1, "100.21"), (M2, None), (M3, "100.35")]}
+VALUES = {US_CLI: [(M1, "100.21"), (M2, None), (M3, "100.35")], EA_RATE: [(M1, "2.15"), (M3, "2.15")]}
 
 
 @pytest.fixture
@@ -64,6 +66,13 @@ def listed(**filters):
     return asyncio.run(dbnomics.dbnomics_series(**filters))
 
 
+def warned(name, start=M1, end=M3):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, start, end)
+    return rows, [str(w.message) for w in caught]
+
+
 def test_by_id_oldest_first_with_name_and_latest_units_and_nulls_left_out(db):
     assert [(v.series_id, v.date, v.value, v.units) for v in run(US_CLI)] == [
         (US_CLI, M1, Decimal("100.21"), "index"), (US_CLI, M3, Decimal("100.35"), "index")]
@@ -91,7 +100,7 @@ def test_start_after_end_raises_before_any_read(db):
 def test_dbnomics_series_gives_every_stored_series_with_its_country_and_stale_flag(db):
     assert [(s.series_id, s.country, s.stale) for s in listed()] == [
         ("A-NY.GDP.MKTP.KD.ZG-WLD", "WLD", True), (EA_HICP, "U2", False), (EA_RATE, "XM", True),
-        (US_CLI, "USA", True), ("X.W", None, None)]
+        (US_CLI, "USA", False), ("X.W", None, None)]
     assert [s.model_dump(exclude={"country", "stale"}) for s in listed()] == [s.model_dump() for s in STORED]
 
 
@@ -147,28 +156,40 @@ def test_stale_is_none_without_a_value_or_a_known_frequency():
     assert _readers._stale(date(2026, 1, 1), None, TODAY) is None
 
 
-def test_each_row_has_the_stale_flag_of_its_series_and_the_rows_are_otherwise_the_same(db, monkeypatch):
-    # On TODAY, US_CLI (latest 2026-05-01) is stale and EA_HICP (latest 2026-09-01) is fresh.
-    monkeypatch.setitem(VALUES, EA_HICP, [(M1, "2.6"), (M2, None), (M3, "3.2")])
-    cli, hicp = run(US_CLI), run(EA_HICP)
-    assert [v.stale for v in cli] == [True, True] and [v.stale for v in hicp] == [False, False]
-    assert [v.model_dump(exclude={"stale"}) for v in cli + hicp] == [
-        _readers.IndicatorValue(series_id=i, name=s.name, date=d, value=Decimal(x), units=s.units).model_dump()
-        for i, s in ((US_CLI, STORED[3]), (EA_HICP, STORED[1])) for d, x in VALUES[i] if x is not None]
-    # A range that ends long before today has the same flag.
-    assert [v.stale for v in run(US_CLI, M1, M1)] == [True]
+def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
+    # EA_RATE has stored values in the range, but its latest value (2025-06-01) is old.
+    assert warned(EA_RATE) == ([], ["M.XM: stale: last value 2025-06-01; not served"])
+    assert db == ["series"]
+    # A range that ends long before today is not served either.
+    assert warned(EA_RATE, date(1999, 1, 1), date(1999, 1, 1)) == (
+        [], ["M.XM: stale: last value 2025-06-01; not served"])
+    # Each call warns with a UserWarning, also the same call again: warnings.warn would show it once per line.
+    with warnings.catch_warnings(record=True) as caught:
+        run(EA_RATE)
+        run(EA_RATE)
+    assert [w.category for w in caught] == [UserWarning] * 2
+    # dbnomics_series() still gives the stale series.
+    assert [s.series_id for s in listed() if s.stale] == ["A-NY.GDP.MKTP.KD.ZG-WLD", EA_RATE]
 
 
-def test_a_row_of_a_series_with_an_unknown_frequency_has_stale_none(db, monkeypatch):
-    semi = series("S.X", "NEW/SEMI", "Semiannual – test", "index", "semiannual", None, M1, M3)
+def test_a_fresh_series_gives_its_rows_with_no_warning_and_no_stale_field(db):
+    rows, caught = warned(US_CLI)
+    assert caught == []
+    assert rows == [_readers.IndicatorValue(series_id=US_CLI, name=STORED[3].name, date=d, value=Decimal(x),
+                                            units="index") for d, x in ((M1, "100.21"), (M3, "100.35"))]
+    assert "stale" not in rows[0].model_dump()
+
+
+def test_a_series_with_an_unknown_frequency_has_stale_none_and_is_served(db, monkeypatch):
+    semi = series("S.X", "NEW/SEMI", "Semiannual – test", "index", "semiannual", None, M1, date(2001, 1, 1))
 
     async def stored(sql):
         return [*STORED, semi]
 
     monkeypatch.setattr(dbnomics._readers, "_indicator_series", stored)
     monkeypatch.setitem(VALUES, "S.X", [(M1, "1.5"), (M3, "1.7")])
-    assert [(v.series_id, v.value, v.stale) for v in run("S.X")] == [("S.X", Decimal("1.5"), None),
-                                                                      ("S.X", Decimal("1.7"), None)]
+    assert [s.stale for s in listed() if s.series_id == "S.X"] == [None]
+    assert [(v.series_id, v.value) for v in warned("S.X")[0]] == [("S.X", Decimal("1.5")), ("S.X", Decimal("1.7"))]
 
 
 def test_end_is_today_by_default(db):
