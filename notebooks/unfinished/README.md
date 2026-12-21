@@ -6,8 +6,9 @@ notebook is in the folder of the prod schema of its table: `indicators/` (census
 (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and `ownership/`
 (institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe, sector_performance,
 valuation and enterprise_values), `fundamentals/` (the statements, statements_as_reported, the ratios and key metrics,
-financial_growth, owner_earnings and revenue_segments) and `sec_content/` (insider_trades, company_facts,
-current_reports and report_sections, the functions that read the content of SEC filings at call time).
+financial_growth, owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers and the other 13
+reference functions) and `sec_content/` (insider_trades, company_facts, current_reports and report_sections, the
+functions that read the content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -987,6 +988,257 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 
 **4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
 the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## company_profiles(): reference/function_company_profiles.ipynb
+
+3,892 rows on 2026-12-20: each active ticker of reference.tickers and 260 inactive tickers. quote (integration wave
+3): price, market_cap and last_dividend in another currency at the rate of as_of.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/company_profiles_proof.md` (PASS,
+2026-12-20). D1 (the row count text) is in the docstring. Gap G1 (1 field).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3. The notebook has no
+quote cell yet: its synthetic data has no forex pair.
+
+**5. Human check:**
+
+## stock_peers(): reference/function_stock_peers.ipynb
+
+41,708 rows of 3,512 tickers on 2026-12-19. By default only the peers of the newest read; all_reads=True gives every
+row (operator decision of 2026-12-20).
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_peers_proof.md` (PASS, 2026-12-20).
+The old peer rows (35 % of the rows) are measured; the operator's decision is in the function.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## actively_trading(): reference/function_actively_trading.ipynb
+
+75,665 symbols on 2026-12-19, from 2026-06-17.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/actively_trading_proof.md` (PASS,
+2026-12-20). Note N1 (the reach of the table).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## stock_list(): reference/function_stock_list.ipynb
+
+97,135 symbols on 2026-12-19.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_list_proof.md` (PASS, 2026-12-20). 0
+data gaps against the FMP list.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## etf_list(): reference/function_etf_list.ipynb
+
+17,738 ETFs on 2026-12-19.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/etf_list_proof.md` (PASS, 2026-12-20). Note
+N1: 62 old rows, some are not ETFs.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## delisted_companies(): reference/function_delisted_companies.ipynb
+
+13,183 rows on 2026-12-20, delisting dates from 2002-01-31.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/delisted_companies_proof.md` (PASS,
+2026-12-20). G1 (each weekly read stops at 60 pages, so the old years are not complete) and G2 (1,314 inactive
+universe tickers with no row). The old company_name count is corrected.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## symbol_changes(): reference/function_symbol_changes.ipynb
+
+From 2026-02-19.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/symbol_changes_proof.md` (PASS,
+2026-12-20). G1: the history starts on 2026-02-19 (the job sends no limit). G2: 4 active tickers still have their old
+symbol.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## index_constituents(): reference/function_index_constituents.ipynb
+
+sp500, nasdaq and dowjones members with their periods.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/index_constituents_proof.md` (PASS,
+2026-12-20). The 3 known findings are confirmed. N1 (one ticker, two companies) is in the docstring; N2 (the Dow with
+29 members in 2 years).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## company_notes(): reference/function_company_notes.ipynb
+
+2,862 rows of 895 tickers on 2026-12-19.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/company_notes_proof.md` (PASS, 2026-12-20).
+D1 (most rows are not notes: 926 of 2,862 are debt) is in the docstring and the README. The old rows stay (389 rows).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## employee_counts(): reference/function_employee_counts.ipynb
+
+57,236 rows of 3,381 tickers on 2026-12-20, from 1993.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/employee_counts_proof.md` (PASS,
+2026-12-20). D1 (0 means no count, 2,574 rows) and D2 (jumps of 10 times) are in the docstring. D1 for Backend: store
+0 as None.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## executive_compensation(): reference/function_executive_compensation.ipynb
+
+About 415,000 rows of 2,949 tickers on 2026-12-20.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
+2026-12-20) and `reports/coverage_2026-12-20/reproof_executive_compensation.md` (PASS: D1, the duplicate rows, is
+fixed). The old text is removed from the docstring, the README and the notebook.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## mergers_acquisitions(): reference/function_mergers_acquisitions.ipynb
+
+5,038 rows on 2026-12-20, filing dates from 1994.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/mergers_acquisitions_proof.md` (PASS,
+2026-12-20). G1: the FMP feed is thin (cash deals are not in it); the docstring says so. N1 (the order ties) is fixed:
+id is the last ORDER BY column.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## share_float(): reference/function_share_float.ipynb
+
+One row for each weekly FMP read since 2026-06.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
+and `reports/coverage_2026-12-20/reproof_share_float.md` (PASS: G1 is fixed for the universe, 15 stale active tickers
+are explained). The BRK-B float is still FMP's error.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## dcf_valuations(): reference/function_dcf_valuations.ipynb
+
+From 2026-04-11, one row for each weekly read.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/dcf_valuations_proof.md` (PASS,
+2026-12-20). reported_currency NULL is confirmed. N1 (negative dcf values) is in the docstring; N2 (180 active tickers
+with no value).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## financial_scores(): reference/function_financial_scores.ipynb
+
+From 2026-04-11, one row for each weekly read.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_scores_proof.md` (PASS,
+2026-12-20). G1: reported_currency is NULL (a parser gap, for Backend). G2: 277 active tickers have no row.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
+the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
 
 **5. Human check:**
 
