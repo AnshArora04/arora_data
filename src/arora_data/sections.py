@@ -8,7 +8,8 @@ the SEC. arora_data has no affiliation with the SEC, and the SEC does not endors
 How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.4 and 3; scope: answer Q8):
 - The filing list comes from filings.filings (as filings() gives it), for the form that the call asks.
 - For each filing: one call for the main document (its link is in filings.filings, checked as in current_reports(),
-  rule E5). An item that says that it is incorporated by reference from the annual report (Exhibit 13) adds 2 calls:
+  rule E5; the full submission text when SEC does not serve the stored link now, and no row and a warning when SEC
+  has neither). An item that says that it is incorporated by reference from the annual report (Exhibit 13) adds 2 calls:
   the filing header and the EX-13 (rule S3). Each file stays in the disk cache (_sec.py).
 - The text is the text of current_reports() (rule E1: no title, script, style or hidden XBRL block). A .txt document
   (the filings before about 2001) is read as text, with the same heading rules (rule S5).
@@ -45,6 +46,8 @@ _SCOPE: dict[str, list[tuple[str | None, str]]] = {
     "10-K": [(None, "1"), (None, "1A"), (None, "1C"), (None, "7"), (None, "7A")],
     "10-Q": [("I", "2"), ("II", "1A")]}
 _FORMS = {"10-K": "10-K", "10-K/A": "10-K", "10-Q": "10-Q", "10-Q/A": "10-Q"}
+# The stored forms of each asked form: a 10-K405 (until 2003) is a 10-K with the Item 405 box. 10-KT is not read.
+_READ = {"10-K": ["10-K", "10-K405"]}
 _ITEM = re.compile(r"^item\s+(\d{1,2}[a-c]?)\b[\s.:—–-]*(.*)$", re.IGNORECASE | re.MULTILINE)
 _PART = re.compile(r"^part\s+(i{1,3}|iv)\b", re.IGNORECASE | re.MULTILINE)
 _SIGNATURE = re.compile(r"^signatures?\b", re.IGNORECASE | re.MULTILINE)
@@ -121,8 +124,9 @@ async def _ex13(cik: str, acc: str) -> str:
 
 
 async def _filing(ticker: str, row: dict, kind: str, asked: set[tuple[str | None, str]]) -> list[ReportSection]:
-    acc, cik, name = row["accession_number"], row["cik"], current._document(row)
-    text = await _sec.get(_sec.archives_url(cik, acc, name), partial(current._text, name=name, where=acc))
+    acc, cik = row["accession_number"], row["cik"]
+    if (text := await current._main(row)) is None:  # E5: the stored link, else the full submission text
+        return []
     found = [f for f in _split(text, kind, acc) if (f[0], f[1]) in asked]
     if missing := sorted(asked - {(f[0], f[1]) for f in found}, key=lambda s: (s[0] or "", _order(s[1]))):
         warnings.warn(f"{acc}: the {row['form']} has no heading for "
@@ -144,7 +148,9 @@ async def report_sections(ticker: str, start: dt.date, end: dt.date | None = Non
     US/Eastern), oldest filing first. Source: SEC EDGAR, at call time.
 
     ticker is a ticker of a company at SEC, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B").
-    form is "10-K" (the default), "10-K/A", "10-Q" or "10-Q/A" (any case); "10-K" does not give "10-K/A".
+    form is "10-K" (the default), "10-K/A", "10-Q" or "10-Q/A" (any case); "10-K" does not give "10-K/A". "10-K" also
+    gives the 10-K405 filings (the 10-K with the Item 405 box, until 2003; the row form is "10-K405"). A transition
+    report (10-KT) is not read.
     sections keeps these items: for a 10-K "1" (business), "1A" (risk factors), "1C" (cybersecurity), "7" (MD&A) and
     "7A" (market risk); for a 10-Q "2" (Part I, MD&A) and "1A" (Part II, risk factors). The default is all of them.
     An unknown ticker, form or section raises ValueError.
@@ -169,7 +175,7 @@ async def report_sections(ticker: str, start: dt.date, end: dt.date | None = Non
             raise ValueError(f"sections {sections!r}: for a {kind} use a list of {', '.join(scope)}")
         asked = {scope[s.strip().upper()] for s in sections}
     company = await industry.industry(ticker)
-    rows = await filings._filings(company.ticker, start, end, [picked])
+    rows = current._documents(await filings._filings(company.ticker, start, end, _READ.get(picked, [picked])))
     for row in rows:  # E5 for each filing before any SEC call
         current._document(row)
 

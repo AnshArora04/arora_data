@@ -96,7 +96,7 @@ def test_a_10k_gives_the_five_sections_of_its_body_with_one_call(db, sec):
     assert rows[1].text.endswith("Apple Inc. | 2026 Form 10-K | 19")  # to Item 1B: the page footer stays
     assert rows[2].text.endswith("Item 1A of this Form 10-K under the heading “Risk Factors.”")  # to Item 2
     assert rows[4].text.endswith("Apple Inc. | 2026 Form 10-K | 30")  # to Item 8
-    assert db[0] == [("industry", "AAPL"), ("filings", "AAPL", START, END, ["10-K"])]
+    assert db[0] == [("industry", "AAPL"), ("filings", "AAPL", START, END, ["10-K", "10-K405"])]
 
 
 def test_s1_the_table_of_contents_is_not_a_section(db):
@@ -136,7 +136,7 @@ def test_an_unknown_ticker_and_bad_dates_raise(db):
 
 def test_the_end_defaults_to_today(db):
     asyncio.run(sections.report_sections("AAPL", START))
-    assert db[0][-1] == ("filings", "AAPL", START, dt.date(2026, 12, 18), ["10-K"])
+    assert db[0][-1] == ("filings", "AAPL", START, dt.date(2026, 12, 18), ["10-K", "10-K405"])
 
 
 def test_a_section_that_the_report_does_not_have_gives_a_warning_and_no_row(db, sec):
@@ -326,3 +326,35 @@ def test_to_df_and_the_blocking_copy(db):
                           "title", "text", "chars"]
     assert df["chars"].to_list() == [2_675]
     assert sync.report_sections("AAPL", START, END, sections=["7a"])[0].item == "7A"
+
+
+def test_a_10k405_is_read_with_form_10k_and_keeps_its_form(db, sec):
+    db[1][0] = _row(form="10-K405")  # the 10-K with the Item 405 box, used until 2003
+    rows = report()
+    assert {r.form for r in rows} == {"10-K405"} and [r.item for r in rows] == ["1", "1A", "1C", "7", "7A"]
+    assert [r.item for r in report(form="10-K/A")] == []  # 10-K/A reads the amendments only
+
+
+def test_a_paper_filing_gives_no_row_and_a_warning_with_the_accession(db, sec):
+    paper = "9999999997-02-037872"  # JPM's paper 10-K/A of 2002-06-28: no document at SEC
+    db[1].append(_row(accession_number=paper, form="10-K", filed_date=dt.date(2026, 11, 20), url=(
+        f"https://www.sec.gov/Archives/edgar/data/0000320193/{paper.replace('-', '')}/{paper}.paper")))
+    with pytest.warns(UserWarning, match=f"^1 paper filings have no document at SEC, thus no row: {paper}$"):
+        rows = report()
+    assert {r.accession_number for r in rows} == {ACC} and [c[0] for c in sec.calls] == [MAIN]
+
+
+def test_e5_a_stored_link_that_sec_does_not_serve_reads_the_full_submission_text(db, sec):
+    txt = f"{FOLDER}/{ACC}.txt"
+    sec.answers[MAIN] = [(404, {}, b"")]
+    sec.answers[txt] = [(200, {}, b"Item 1A. Risk Factors\nRisks.\nItem 2. Properties\nA campus.\n")]
+    assert [(r.item, r.text) for r in report(sections=["1A"])] == [("1A", "Risks.")]
+    assert [c[0] for c in sec.calls] == [MAIN, txt]
+
+
+def test_e5_a_filing_with_no_file_at_sec_gives_no_row_and_a_warning(db, sec):
+    sec.answers[MAIN] = [(404, {}, b"")]
+    sec.answers[f"{FOLDER}/{ACC}.txt"] = [(404, {}, b"")]
+    with pytest.warns(UserWarning, match=f"^E5 {ACC}: SEC has no file for this filing") as caught:
+        assert report() == []
+    assert len(caught) == 1  # no "no heading" warning: the filing has no text at all
