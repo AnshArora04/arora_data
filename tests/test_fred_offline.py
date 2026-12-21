@@ -1,5 +1,7 @@
 """fred() and fred_series(): lookup by id or name, gaps and labels, with the database faked."""
 import asyncio
+import contextlib
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -10,9 +12,9 @@ from arora_data import _readers, fred as fr
 D1, D2, D3 = date(2026, 11, 6), date(2026, 11, 9), date(2026, 11, 10)
 
 
-def series(series_id, name, units="Percent"):
+def series(series_id, name, units="Percent", latest=D3, stale=False):
     return fr.FredSeries(series_id=series_id, name=name, units=units, frequency="daily", category="Rates",
-                         first_date=D1, latest_date=D3)
+                         first_date=D1, latest_date=latest, stale=stale)
 
 
 STORED = [
@@ -22,11 +24,13 @@ STORED = [
     series("TWIN2", "Same Name"),
     series("PCE", "Personal Consumption Expenditures", "Billions of Dollars"),
     series("XPCE", "pce"),  # a name that is another series' id
+    series("DSWP10", "10-Year Swap Rate", latest=date(2016, 10, 11), stale=True),  # FRED stopped it in 2016
 ]
 VALUES = {
     "DFF": [(D1, "3.88"), (D2, "3.87"), (D3, "3.86")],
     # D2 is a holiday: FRED's "." gap, stored as NULL. The row's own units are older than the latest label.
     "DFII10": [(D1, "1.71"), (D2, None), (D3, "1.69")],
+    "DSWP10": [(D1, "3.10")],  # not a real value: a hidden series must not reach it
 }
 
 
@@ -115,3 +119,60 @@ def test_start_after_end_raises_before_any_read(db):
 
 def test_fred_series_is_the_stored_list(db):
     assert asyncio.run(fr.fred_series()) == STORED
+
+
+def warned(name, start=D1, end=D3):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, start, end)
+    return rows, [str(w.message) for w in caught]
+
+
+def test_a_stale_series_gives_no_rows_and_one_warning(db):
+    assert warned("DSWP10") == ([], ["DSWP10: stale: last value 2016-10-11; not served"])
+    # The guessed read runs alongside the list; its rows are not served, and there is no second read.
+    assert db == ["series", ("macro.observations", "DSWP10", D1, D3, None)]
+    assert warned("10-year swap rate") == ([], ["DSWP10: stale: last value 2016-10-11; not served"])
+    assert db[2:] == ["series", ("macro.observations", "10-YEAR SWAP RATE", D1, D3, None)]
+
+
+def test_a_fresh_series_gives_its_rows_and_no_warning(db):
+    rows, caught = warned("DFF")
+    assert [v.date for v in rows] == [D1, D2, D3] and caught == []
+
+
+def test_fred_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
+    @contextlib.asynccontextmanager
+    async def connection():
+        yield "conn"
+
+    async def fetch(conn, sql):
+        assert (conn, sql) == ("conn", fr._SERIES_SQL)
+        return [s.model_dump(exclude={"stale"}) for s in STORED]
+
+    monkeypatch.setattr(fr, "connection", connection)
+    monkeypatch.setattr(fr, "fetch", fetch)
+    # Tuesday 2026-11-24 is the last fresh day of a daily series with its latest day 2026-11-10: 10 business days.
+    monkeypatch.setattr(fr, "today_et", lambda: date(2026, 11, 24))
+    assert asyncio.run(fr.fred_series()) == STORED
+    monkeypatch.setattr(fr, "today_et", lambda: date(2026, 11, 25))
+    assert all(s.stale for s in asyncio.run(fr.fred_series()))
+
+
+def test_wrmfns_has_a_release_lag_of_60_days_in_place_of_45(monkeypatch):
+    wrmfns = series("WRMFNS", "Retail Money Market Funds (Fed H.6)", "Billions of Dollars", latest=date(2026, 11, 2))
+
+    @contextlib.asynccontextmanager
+    async def connection():
+        yield "conn"
+
+    async def fetch(conn, sql):
+        return [{**wrmfns.model_dump(exclude={"stale"}), "frequency": "weekly"}]
+
+    monkeypatch.setattr(fr, "connection", connection)
+    monkeypatch.setattr(fr, "fetch", fetch)
+    # 2027-01-01 is 60 days after the week of 2026-11-02 (the Fed H.6 is a monthly release).
+    monkeypatch.setattr(fr, "today_et", lambda: date(2027, 1, 1))
+    assert [s.stale for s in asyncio.run(fr.fred_series())] == [False]
+    monkeypatch.setattr(fr, "today_et", lambda: date(2027, 1, 2))
+    assert [s.stale for s in asyncio.run(fr.fred_series())] == [True]

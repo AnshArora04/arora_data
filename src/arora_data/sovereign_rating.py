@@ -13,6 +13,9 @@ terms forbid the republication of its ratings, and PRS sells its scores, thus th
 show only made-up ones.
 Known source issue: in the 2026-07-01 edition Barbados's Moody's rating is typed as Belarus's in his file (a
 different rating in 2026-04-01), so it carries Belarus's values: a default spread of 0.1750, crp 0.2720 and erp 0.3140.
+
+When the newest stored edition is more than 15 months old (by its edition date, today in US/Eastern), the function
+gives no rows and one UserWarning, for any on (operator decision of 2026-12-20). The table keeps the rows.
 """
 from __future__ import annotations
 

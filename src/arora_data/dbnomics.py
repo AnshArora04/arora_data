@@ -21,8 +21,11 @@ The functions give the rows as the table stores them, with these rules:
   example "USA" (OECD), "DE" or "XM" (BIS, XM is the euro area), "EA20" (Eurostat, AMECO), "U2" or "I10" (ECB, the
   euro area) and "WLD" (World Bank, the world). It can be a group, for example "G7" or "OECD". For an ECB exchange
   rate it is the currency ("EUR"). A dataset that _AREA does not name gives None. The geo column of the table is NULL.
-- stale is True when today (US/Eastern) is after the latest date with a value plus 2 periods of the series' frequency
-  plus 120 days (_readers._stale). The 120 days allow for the time from the end of a period to its publication. Many
+- stale is True when today (US/Eastern) is after the end of the latest period with a value plus a margin
+  (_readers._overdue, Control 2026-12-20): daily 10 business days (Monday to Friday), weekly 45 days, monthly 90
+  days, quarterly 120 days, annual 18 months. A monthly, quarterly or annual value has the first day of its period,
+  thus the end is the last day of its month, quarter or year. The margin allows for the publication. The ECB series
+  Q.U2._T.N._TR.TVAL.4D0.TB.N.IX and Q.U2.EUR.4F.CR.DCGDPG.RO have 180 days (_readers._RELEASE_LAG). Many
   series stop at DBnomics when DBnomics stops its reads of a provider (on 2026-11-27: OECD, Eurostat, BIS and the World
   Bank). stale is None for a series with no value or with a frequency that is not daily, weekly, monthly, quarterly or
   annual. dbnomics_series() gives stale for each series.
@@ -112,7 +115,7 @@ async def dbnomics_series(dataset: str | None = None, frequency: str | None = No
     today = today_et()
     stored: list[_readers.IndicatorSeries] = [
         DbnomicsSeries(**s.model_dump(), country=_country(s.dataset, s.series_id),
-                       stale=_readers._stale(s.latest_date, s.frequency, today))
+                       stale=_readers._overdue(s.latest_date, s.frequency, today, s.series_id))
         for s in await _readers._indicator_series(_SERIES_SQL)]
     # _select gives back items it got, thus each is a DbnomicsSeries. No PEP 695 generic: requires-python is >=3.11.
     return cast(list[DbnomicsSeries], _readers._select(stored, "DBnomics", dataset, frequency))
@@ -127,8 +130,8 @@ async def dbnomics(series: str, start: dt.date, end: dt.date | None = None) -> l
     ValueError.
 
     A stale series gives no rows and one UserWarning that names the series and its last date with a value. stale is
-    True when today (US/Eastern) is after that date plus 2 periods of the frequency plus 120 days. The range of the
-    call does not change this. The table keeps the rows.
+    True when today (US/Eastern) is after the end of that period plus the margin of the frequency (the module
+    docstring). The range of the call does not change this. The table keeps the rows.
     """
     # As _readers._indicator, but a stale series gives no rows.
     end = end or today_et()

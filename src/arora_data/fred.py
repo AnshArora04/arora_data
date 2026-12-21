@@ -17,6 +17,17 @@ fred_series() maps each series id to its name, units, frequency and category, ta
 
 Most FRED series are in the public domain. The owners of 27 series (for example the ICE BofA bond indexes, S&P
 CoreLogic Case-Shiller and the University of Michigan surveys) hold their copyright: their terms apply to the values.
+
+A series is stale when today (US/Eastern) is after the end of its latest period with a value plus a margin
+(_readers._overdue, Control 2026-12-20): daily 10 business days (Monday to Friday), weekly 45 days, monthly 90 days,
+quarterly 120 days, annual 18 months. The end of a period: a daily or weekly value is the day itself (FRED dates a
+week at its last day, for example ICSA on a Saturday); a monthly, quarterly or annual value has the first day of its
+period, thus the end is the last day of its month, quarter or year. FYOINT (annual) is dated at its fiscal year end
+(09-30): the rule takes 12-31 of that year, thus it gives FYOINT 3 more months. A series with another frequency has
+stale None and is served. WRMFNS has a release lag of 60 days in place of 45 (_readers._RELEASE_LAG: the Fed H.6 is a
+monthly release). fred_series() gives the stale flag of each series. fred() does not serve a stale series
+(operator decision of 2026-12-20): it gives no rows and one UserWarning, for example "DFF: stale: last value
+2026-06-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 
@@ -52,7 +63,7 @@ SELECT s.series_id, l.series_name AS name, l.units, l.frequency, l.category, f.d
 
 
 class FredSeries(_Row):
-    """One stored series. The dates are its first and latest with a value."""
+    """One stored series. The dates are its first and latest with a value. stale is _readers._overdue on today."""
 
     series_id: str
     name: str | None
@@ -61,6 +72,7 @@ class FredSeries(_Row):
     category: str | None
     first_date: dt.date | None
     latest_date: dt.date | None
+    stale: bool | None
 
 
 class FredValue(_Row):
@@ -77,10 +89,13 @@ _HINT = "FRED series: use an id or name from fred_series(), such as DFF or 'Effe
 
 
 async def fred_series() -> list[FredSeries]:
-    """Every stored FRED series by id, with its name, units, frequency and category. Source: FRED, via
+    """Every stored FRED series by id, with its name, units, frequency, category and stale flag. Source: FRED, via
     macro.observations."""
+    today = today_et()
     async with connection() as conn:
-        return [FredSeries(**dict(r)) for r in await fetch(conn, _SERIES_SQL)]
+        return [FredSeries(**dict(r), stale=_readers._overdue(r["latest_date"], r["frequency"], today,
+                                                       r["series_id"]))
+                for r in await fetch(conn, _SERIES_SQL)]
 
 
 async def fred(series: str, start: dt.date, end: dt.date | None = None) -> list[FredValue]:
@@ -88,6 +103,9 @@ async def fred(series: str, start: dt.date, end: dt.date | None = None) -> list[
 
     series is a stored series' id or name from fred_series(), such as "DFF" or "effective fed funds rate" (any case).
     Dates with no value are left out. An unknown series, or a name two series share, raises ValueError.
+
+    A stale series gives no rows and one UserWarning that names the series and its last date with a value. The table
+    keeps the rows.
     """
     end = end or today_et()
     _readers._check_range(start, end)
@@ -95,6 +113,8 @@ async def fred(series: str, start: dt.date, end: dt.date | None = None) -> list[
     guess = _readers._key(series).upper() if isinstance(series, str) else ""
     stored, values = await asyncio.gather(fred_series(), _readers._read_values(_TABLE, guess, start, end))
     picked = _readers._resolve(series, stored, _HINT)
+    if picked.stale:  # the guess read ran alongside the list; its rows are not served
+        return _readers._hidden(picked.series_id, picked.latest_date, "stale")
     if picked.series_id != guess:
         values = await _readers._read_values(_TABLE, picked.series_id, start, end)
     return [FredValue(series_id=picked.series_id, name=picked.name, date=v.date, value=v.value, units=picked.units)

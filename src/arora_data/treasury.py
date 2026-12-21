@@ -5,6 +5,10 @@ with no value that day is left out. Rows are served as stored:
 - tenors start or pause with Treasury's own history: 1M from 2001-07-31, 2M from 2018-10-16, 20Y from 1993-10-01,
   and no 30Y between 2002-02-15 and 2006-02-09;
 - 2010-10-11 (Columbus Day) has no values, so it never appears.
+
+The table is stale when its newest day is more than 10 business days (Monday to Friday) before today in US/Eastern.
+Then treasury() and treasury_curve() do not serve it (operator decision of 2026-12-20): they give no rows and one
+UserWarning, for example "treasury: stale: last value 2026-06-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 
@@ -26,6 +30,10 @@ TENORS: dict[str, str] = {
 }
 _BY_COLUMN = {column.upper(): tenor for tenor, column in TENORS.items()}
 
+# The newest stored day, by the date index.
+_NEWEST_SQL = "SELECT max(date) AS date FROM macro.treasury_rates"
+_STALE_BUSINESS_DAYS = 10
+
 _SQL = """
 SELECT date, month1, month2, month3, month6, year1, year2, year3, year5, year7, year10, year20, year30
   FROM macro.treasury_rates
@@ -43,7 +51,11 @@ class TreasuryRate(_Row):
 
 
 async def _rows(start: dt.date, end: dt.date) -> list:
+    """The stored days from start to end, or none and one warning when the table is stale (the module docstring)."""
     async with connection() as conn:
+        newest = (await fetch(conn, _NEWEST_SQL))[0]["date"]
+        if newest is not None and _readers._business_days(newest, today_et()) > _STALE_BUSINESS_DAYS:
+            return _readers._hidden("treasury", newest, "stale")
         return await fetch(conn, _SQL, start, end)
 
 
@@ -61,6 +73,7 @@ async def treasury(start: dt.date, end: dt.date | None = None, tenor: str | None
 
     tenor is one of TENORS, such as "10Y" or "3M" (any case), or its column name, such as "year10". None or "ALL"
     gives every tenor, ordered by maturity then date; one tenor is ordered by date. A bad tenor raises ValueError.
+    When the newest stored day is more than 10 business days before today, it gives no rows and one UserWarning.
     """
     end = end or today_et()
     _readers._check_range(start, end)

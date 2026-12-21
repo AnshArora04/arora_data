@@ -11,6 +11,9 @@ Each row has his two measures, as he published them and never recomputed, in fra
 country_risk_premium() scales each by the edition's volatility multiplier.
 Known source issue: in the 2026-07-01 edition Barbados's Moody's rating is typed as Belarus's in his file, so it
 carries Belarus's values (default_spread 0.1750).
+
+When the newest stored edition is more than 15 months old (by its edition date, today in US/Eastern), the function
+gives no rows and one UserWarning, for any on (operator decision of 2026-12-20). The table keeps the rows.
 """
 from __future__ import annotations
 

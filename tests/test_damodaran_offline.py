@@ -1,11 +1,13 @@
 """The shared Damodaran read: edition in force, its revision, and one country, with the database faked."""
 import asyncio
+import warnings
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
 
 from arora_data import _damodaran as dm, damodaran_editions as de
+from arora_data import country_risk_premium, equity_risk_premium, sovereign_rating, sovereign_spread
 
 JUL25, JAN26, APR26 = date(2025, 7, 1), date(2026, 1, 1), date(2026, 4, 1)
 
@@ -103,3 +105,24 @@ def test_a_code_or_name_in_any_case_and_spacing_is_the_one_row_values_unchanged(
 def test_an_unknown_country_raises_naming_the_edition(db, bad):
     with pytest.raises(ValueError, match=r"is not a stored country in Damodaran's 2026-01-01 edition: use an ISO alpha-3"):
         run(bad)
+
+
+@pytest.mark.parametrize("function", [
+    sovereign_rating.sovereign_rating, sovereign_spread.sovereign_spread, country_risk_premium.country_risk_premium,
+    equity_risk_premium.equity_risk_premium])
+def test_no_rows_and_one_warning_when_the_newest_edition_is_more_than_15_months_old(db, monkeypatch, function):
+    def call(today, on=None):
+        monkeypatch.setattr(dm, "today_et", lambda: today)
+        with warnings.catch_warnings(record=True) as caught:
+            rows = asyncio.run(function("USA", on))
+        return [r.entity_code for r in rows], [str(w.message) for w in caught]
+
+    # The newest edition is 2026-04-01: 2027-07-01 is 15 months after it, the last day that is served.
+    assert call(date(2027, 7, 1)) == (["USA"], [])
+    # The rule uses the newest edition, not the edition that on picks: 2027-04-02 is 15 months and 1 day after JAN26.
+    assert call(date(2027, 4, 2), on=JAN26) == (["USA"], [])
+    db.clear()
+    stale = ([], ["Damodaran: stale: last value 2026-04-01; not served"])
+    assert call(date(2027, 7, 2)) == stale
+    assert call(date(2027, 7, 2), on=JAN26) == stale  # an earlier on does not change it
+    assert db == ["editions", "editions"]  # no row read

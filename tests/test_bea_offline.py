@@ -1,5 +1,6 @@
 """bea() and bea_series(): lookup by id or name, gaps and labels, with the database faked."""
 import asyncio
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -10,19 +11,21 @@ from arora_data import _readers, bea as be
 Q1, Q2, Q3, Q4 = date(2025, 1, 1), date(2025, 4, 1), date(2025, 7, 1), date(2025, 10, 1)
 
 
-def series(series_id, name, dataset, units="USD millions"):
+def series(series_id, name, dataset, units="USD millions", latest=Q4, stale=False):
     return be.BeaSeries(series_id=series_id, dataset=dataset, name=name, units=units, frequency="quarterly",
-                        category="National Accounts", first_date=Q1, latest_date=Q4)
+                        category="National Accounts", first_date=Q1, latest_date=latest, stale=stale)
 
 
 STORED = [
     series("A191RC", "Gross domestic product", "bea/nipa_t10105"),
     series("A191RL", "Real GDP, percent change (annual rate)", "bea/nipa_t10101", "percent change, annual rate"),
+    series("A006RC", "Gross private domestic investment", "bea/nipa_t10105", latest=Q1, stale=True),
 ]
 VALUES = {
     # Q3 is a gap, stored as NULL. The rows' own units are older than the latest label.
     ("bea/nipa_t10105", "A191RC"): [(Q1, "29962047"), (Q2, "30353902"), (Q3, None), (Q4, "31098027")],
     ("bea/nipa_t10101", "A191RL"): [(Q1, "-0.5"), (Q2, "3.8")],
+    ("bea/nipa_t10105", "A006RC"): [(Q1, "5301011")],
 }
 
 
@@ -84,3 +87,33 @@ def test_start_after_end_raises_before_any_read(db):
 
 def test_bea_series_is_the_stored_list(db):
     assert asyncio.run(be.bea_series()) == STORED
+
+
+def warned(name, start=Q1, end=Q4):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, start, end)
+    return rows, [str(w.message) for w in caught]
+
+
+def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
+    assert warned("A006RC") == ([], ["A006RC: stale: last value 2025-01-01; not served"])
+    assert db == ["series"]
+
+
+def test_a_fresh_series_gives_its_rows_and_no_warning(db):
+    rows, caught = warned("A191RC")
+    assert [v.date for v in rows] == [Q1, Q2, Q4] and caught == []
+
+
+def test_bea_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
+    async def stored(sql):
+        assert sql is be._SERIES_SQL
+        return [_readers.IndicatorSeries(**s.model_dump(exclude={"stale"})) for s in STORED]
+
+    monkeypatch.setattr(_readers, "_indicator_series", stored)
+    # 2026-04-30 is the last fresh day of a quarterly series with its latest quarter 2025-Q4: 2025-12-31 + 120 days.
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 30))
+    assert asyncio.run(be.bea_series()) == STORED
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 5, 1))
+    assert [s.stale for s in asyncio.run(be.bea_series())] == [True, True, True]

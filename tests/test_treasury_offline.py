@@ -1,11 +1,13 @@
 """treasury() tenors, ALL and missing values, with the database faked."""
 import asyncio
+import contextlib
+import warnings
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
-from arora_data import treasury as tr
+from arora_data import _readers, treasury as tr
 
 D1, D2, D3 = date(2026, 11, 4), date(2026, 11, 5), date(2026, 11, 6)
 COLUMNS = list(tr.TENORS.values())
@@ -73,3 +75,64 @@ def test_start_after_end_rejected(db):
     with pytest.raises(ValueError, match="start must be on or before end"):
         run(start=D3, end=D1)
     assert db == []
+
+
+@pytest.fixture
+def table(monkeypatch):
+    """The real _rows with the database faked: the newest stored day is D3 (a Friday), and the rows are ROWS."""
+    reads = []
+
+    @contextlib.asynccontextmanager
+    async def connection():
+        yield "conn"
+
+    async def fetch(conn, sql, *args):
+        reads.append(sql)
+        if sql is tr._NEWEST_SQL:
+            return [{"date": max((r["date"] for r in ROWS), default=None)}]
+        assert sql is tr._SQL
+        return [r for r in ROWS if args[0] <= r["date"] <= args[1]]
+
+    monkeypatch.setattr(tr, "connection", connection)
+    monkeypatch.setattr(tr, "fetch", fetch)
+    return reads
+
+
+def warned(today, monkeypatch, tenor: str | None = "10Y"):
+    """The rows of one call on today and the text of each warning that it gave."""
+    monkeypatch.setattr(tr, "today_et", lambda: today)
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(tenor)
+    return rows, [str(w.message) for w in caught]
+
+
+def test_the_table_is_served_up_to_10_business_days_after_its_newest_day(table, monkeypatch):
+    # D3 is Friday 2026-11-06: Friday 2026-11-20 is 10 business days after it, and the weekend after it too.
+    rows, caught = warned(date(2026, 11, 22), monkeypatch)
+    assert [r.date for r in rows] == [D1, D3] and caught == []
+    assert table == [tr._NEWEST_SQL, tr._SQL]
+
+
+def test_a_stale_table_gives_no_rows_and_one_warning_without_a_row_read(table, monkeypatch):
+    # Monday 2026-11-23 is 11 business days after D3.
+    assert warned(date(2026, 11, 23), monkeypatch) == ([], ["treasury: stale: last value 2026-11-06; not served"])
+    assert warned(date(2026, 11, 23), monkeypatch, None) == ([], ["treasury: stale: last value 2026-11-06; not served"])
+    assert table == [tr._NEWEST_SQL] * 2
+
+
+def test_an_empty_table_gives_no_rows_and_no_warning(table, monkeypatch):
+    monkeypatch.setitem(globals(), "ROWS", [])
+    assert warned(date(2026, 11, 23), monkeypatch) == ([], [])
+    assert table == [tr._NEWEST_SQL, tr._SQL]
+
+
+@pytest.mark.parametrize("after, to, count", [
+    (date(2026, 11, 6), date(2026, 11, 6), 0),    # the same day
+    (date(2026, 11, 6), date(2026, 11, 8), 0),    # Friday to Sunday
+    (date(2026, 11, 6), date(2026, 11, 9), 1),    # Friday to Monday
+    (date(2026, 11, 6), date(2026, 11, 20), 10),  # 2 weeks
+    (date(2026, 11, 7), date(2026, 11, 23), 11),  # Saturday to Monday 2 weeks later
+    (date(2026, 11, 4), date(2026, 11, 24), 14),  # Wednesday to Tuesday 3 weeks later: 2 + 5 + 5 + 2
+])
+def test_business_days_count_monday_to_friday_after_the_first_day_up_to_the_last(after, to, count):
+    assert _readers._business_days(after, to) == count

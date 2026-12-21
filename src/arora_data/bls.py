@@ -9,6 +9,12 @@ is 4.4%). Rows are served as stored, except gaps:
   LNS14000000 and CUUR0000SA0, because of the shutdown;
 - the main repo re-reads BLS's recent months every weekday, so revised values replace earlier ones;
 - not here: seasonally adjusted CPI is fred("CPIAUCSL"), and U-6 unemployment is fred("U6RATE").
+
+A series is stale when today (US/Eastern) is after the last day of its latest month with a value plus 90 days
+(_readers._overdue, Control 2026-12-20; the rule has margins for the other frequencies too). A series with an
+unknown frequency has stale None and is served. bls_series() gives the stale flag of each series. bls() does not
+serve a stale series (operator decision of 2026-12-20): it gives no rows and one UserWarning, for example
+"LNS14000000: stale: last value 2025-01-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 
@@ -33,14 +39,14 @@ SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_dat
 _HINT = "BLS series: use an id or name from bls_series(), such as LNS14000000 or 'Unemployment rate (SA)'"
 
 
-BlsSeries = _readers.IndicatorSeries
+BlsSeries = _readers.StaleSeries
 BlsValue = _readers.IndicatorValue
 
 
 async def bls_series() -> list[BlsSeries]:
-    """Every stored BLS series by id, with its name, units, frequency and category. Source: BLS, via
+    """Every stored BLS series by id, with its name, units, frequency, category and stale flag. Source: BLS, via
     indicators.bls."""
-    return await _readers._indicator_series(_SERIES_SQL)
+    return await _readers._stale_series(_SERIES_SQL)
 
 
 async def bls(series: str, start: dt.date, end: dt.date | None = None) -> list[BlsValue]:
@@ -48,5 +54,8 @@ async def bls(series: str, start: dt.date, end: dt.date | None = None) -> list[B
 
     series is a stored series' id or name from bls_series(), such as "LNS14000000" or "unemployment rate (sa)" (any
     case). Months with no value are left out. An unknown series, or a name two series share, raises ValueError.
+
+    A stale series gives no rows and one UserWarning that names the series and its last date with a value. The table
+    keeps the rows.
     """
     return await _readers._indicator(_TABLE, bls_series, _HINT, series, start, end)

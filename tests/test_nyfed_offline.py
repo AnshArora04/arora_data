@@ -1,5 +1,6 @@
 """nyfed() and nyfed_series(): lookup by id or name, gaps and labels, with the database faked."""
 import asyncio
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -11,20 +12,23 @@ D1, D2, D3, D4 = date(2026, 4, 1), date(2026, 4, 2), date(2026, 4, 3), date(2026
 W1, W2 = date(2014, 5, 14), date(2014, 5, 21)
 
 
-def series(series_id, name, units, dataset, frequency):
+def series(series_id, name, units, dataset, frequency, latest=D4, stale=False):
     return ny.NyfedSeries(series_id=series_id, dataset=dataset, name=name, units=units, frequency=frequency,
-                          category="Money Markets — Rates", first_date=D1, latest_date=D4)
+                          category="Money Markets — Rates", first_date=D1, latest_date=latest, stale=stale)
 
 
 STORED = [
     series("sofr", "Secured Overnight Financing Rate (SOFR)", "percent", "nyfed/reference_rates", "daily"),
     series("frn", "SOMA floating-rate notes", "USD millions", "nyfed/soma_summary", "weekly"),
+    series("effr", "Effective Federal Funds Rate (EFFR)", "percent", "nyfed/reference_rates", "daily",
+           latest=date(2025, 12, 31), stale=True),
 ]
 VALUES = {
     # Good Friday 2026-04-03 has no SOFR row; the rows' own units are older than the latest label.
     ("nyfed/reference_rates", "sofr"): [(D1, "4.35"), (D2, "4.33"), (D4, "4.31")],
     # The Fed held no floating-rate notes before 2014-05-21: stored as NULL.
     ("nyfed/soma_summary", "frn"): [(W1, None), (W2, "1250.5")],
+    ("nyfed/reference_rates", "effr"): [(D1, "4.33")],
 }
 
 
@@ -81,3 +85,34 @@ def test_start_after_end_raises_before_any_read(db):
     with pytest.raises(ValueError, match="start must be on or before end"):
         run("sofr", D4, D1)
     assert db == []
+
+
+def warned(name, start=D1, end=D4):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, start, end)
+    return rows, [str(w.message) for w in caught]
+
+
+def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
+    assert warned("effr") == ([], ["effr: stale: last value 2025-12-31; not served"])
+    assert db == ["series"]
+
+
+def test_a_fresh_series_gives_its_rows_and_no_warning(db):
+    rows, caught = warned("sofr")
+    assert [v.date for v in rows] == [D1, D2, D4] and caught == []
+
+
+def test_nyfed_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
+    async def stored(sql):
+        assert sql is ny._SERIES_SQL
+        return [_readers.IndicatorSeries(**s.model_dump(exclude={"stale"})) for s in STORED]
+
+    monkeypatch.setattr(_readers, "_indicator_series", stored)
+    # Monday 2026-04-20 is the last fresh day of the daily sofr (latest Monday 2026-04-06): 10 business days. The weekly
+    # frn (latest 2026-04-06) is fresh until 2026-05-21 (45 days).
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 20))
+    assert asyncio.run(ny.nyfed_series()) == STORED
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 4, 21))
+    assert [s.stale for s in asyncio.run(ny.nyfed_series())] == [True, False, True]

@@ -131,7 +131,7 @@ def test_fred_mode_makes_up_usrec_blocks_the_other_copyrighted_series_and_reads_
 
     async def fred_series():
         return [FredSeries(series_id=s, name=s, units=None, frequency=None, category=None, first_date=None,
-                           latest_date=None) for s in ("BAA", "DFF", "USREC")]
+                           latest_date=None, stale=None) for s in ("BAA", "DFF", "USREC")]
 
     monkeypatch.setattr(_synthetic, "_READ_VALUES", read_values)
     monkeypatch.setattr(fred, "fred_series", fred_series)

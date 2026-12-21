@@ -11,11 +11,11 @@ import pytest
 from arora_data import _readers, dbnomics
 
 # The ids, datasets and dates are prod values of 2026-11-27, and the names are shortened. The NULL value and the
-# weekly series are test cases. TODAY is the last fresh day of US_CLI (2026-05-01 + 2 months + 120 days), thus US_CLI
-# is served and EA_RATE and the WDI series are stale.
+# weekly series are test cases. TODAY is the last fresh day of US_CLI (latest month 2026-05: 2026-05-31 + 90 days,
+# _readers._overdue), thus US_CLI is served and EA_RATE and the WDI series are stale.
 CLI, HICP, CBPOL, WDI = "OECD/DSD_STES@DF_CLI", "ECB/HICP", "BIS/WS_CBPOL", "WB/WDI"
 US_CLI, EA_HICP, EA_RATE = "USA.M.LI.IX._Z.AA.IX._Z.H", "M.U2.N.000000.4D0.ANR", "M.XM"
-TODAY = date(2026, 10, 29)
+TODAY = date(2026, 8, 29)
 
 
 def series(series_id, dataset, name, units, frequency, category, first, latest):
@@ -137,6 +137,7 @@ def test_country_is_the_area_code_at_its_place_in_the_series_code(dataset, serie
     assert dbnomics._country(dataset, series_id) == country
 
 
+# _readers._stale is the old rule, which census keeps; dbnomics uses _readers._overdue (test_readers_offline.py).
 @pytest.mark.parametrize("frequency, latest, last_fresh_day", [
     ("monthly", date(2026, 5, 1), date(2026, 10, 29)),   # 2026-07-01 + 120 days
     ("quarterly", date(2026, 4, 1), date(2027, 1, 29)),  # 2026-10-01 + 120 days
@@ -195,3 +196,22 @@ def test_a_series_with_an_unknown_frequency_has_stale_none_and_is_served(db, mon
 def test_end_is_today_by_default(db):
     assert [v.date for v in asyncio.run(dbnomics.dbnomics(US_CLI, M1))] == [M1, M3]
     assert db == ["series", ("indicators.dbnomics", US_CLI, M1, TODAY, CLI)]
+
+
+def test_an_ecb_series_with_a_release_lag_is_served_for_180_days_after_its_quarter(db, monkeypatch):
+    resr = series("Q.U2._T.N._TR.TVAL.4D0.TB.N.IX", "ECB/RESR", "Quarterly – Euro area – Residential property",
+                  "index", "quarterly", None, date(2000, 1, 1), date(2026, 4, 1))
+
+    async def stored(sql):
+        return [*STORED, resr]
+
+    monkeypatch.setattr(dbnomics._readers, "_indicator_series", stored)
+    monkeypatch.setitem(VALUES, resr.series_id, [(date(2026, 4, 1), "101.2")])
+    # 2026-12-27 is 180 days after the end of Q2 2026 (2026-06-30), the last fresh day.
+    monkeypatch.setattr(dbnomics, "today_et", lambda: date(2026, 12, 27))
+    assert [s.stale for s in listed() if s.series_id == resr.series_id] == [False]
+    rows, caught = warned(resr.series_id, date(2026, 1, 1), date(2026, 12, 27))
+    assert [(v.date, v.value) for v in rows] == [(date(2026, 4, 1), Decimal("101.2"))] and caught == []
+    monkeypatch.setattr(dbnomics, "today_et", lambda: date(2026, 12, 28))
+    assert warned(resr.series_id, date(2026, 1, 1), date(2026, 12, 28)) == (
+        [], [f"{resr.series_id}: stale: last value 2026-04-01; not served"])

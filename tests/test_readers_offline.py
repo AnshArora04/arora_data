@@ -116,3 +116,48 @@ def test_read_gives_each_row_as_a_dict_and_sends_the_args(conn, monkeypatch):
     assert rows == [{"ticker": "AAPL", "n": 0}, {"ticker": "AAPL", "n": 1}]
     assert all(type(r) is dict for r in rows)
     assert (conn.sql, conn.args) == ("SELECT $1, $2", ("AAPL", 3))
+
+
+@pytest.mark.parametrize("frequency, latest, last_fresh_day", [
+    ("daily", date(2026, 11, 6), date(2026, 11, 22)),       # Friday: 10 business days end on Friday 11-20
+    ("weekly", date(2026, 11, 4), date(2026, 12, 19)),      # the stored day ends its week: + 45 days
+    ("monthly", date(2026, 10, 1), date(2027, 1, 29)),      # 2026-10-31 + 90 days
+    ("monthly", date(2026, 10, 15), date(2027, 1, 29)),     # any day of the month has the same end
+    ("monthly", date(2028, 2, 1), date(2028, 5, 29)),       # 2028-02-29 (a leap year) + 90 days
+    ("quarterly", date(2026, 7, 1), date(2027, 1, 28)),     # 2026-09-30 + 120 days
+    ("quarterly", date(2026, 8, 1), date(2027, 1, 28)),     # a month inside the quarter has the same end
+    ("quarterly", date(2026, 10, 1), date(2027, 4, 30)),    # 2026-12-31 + 120 days
+    ("annual", date(2025, 1, 1), date(2027, 6, 30)),        # 2025-12-31 + 18 months
+    ("annual", date(2025, 9, 30), date(2027, 6, 30)),       # a fiscal year end (FRED FYOINT): 12-31 of that year
+])
+def test_overdue_is_true_from_the_day_after_the_period_end_plus_its_margin(frequency, latest, last_fresh_day):
+    assert _readers._overdue(latest, frequency, last_fresh_day) is False
+    assert _readers._overdue(latest, frequency, date.fromordinal(last_fresh_day.toordinal() + 1)) is True
+
+
+@pytest.mark.parametrize("latest, frequency", [(None, "monthly"), (date(2026, 1, 1), "point_in_time"),
+                                               (date(2026, 1, 1), None), (date(2026, 1, 1), "semiannual")])
+def test_overdue_is_none_without_a_value_or_a_known_frequency(latest, frequency):
+    assert _readers._overdue(latest, frequency, date(2030, 1, 1)) is None
+
+
+@pytest.mark.parametrize("frequency, latest, end", [
+    ("daily", date(2026, 11, 6), date(2026, 11, 6)), ("weekly", date(2026, 11, 4), date(2026, 11, 4)),
+    ("monthly", date(2026, 2, 10), date(2026, 2, 28)), ("monthly", date(2026, 12, 1), date(2026, 12, 31)),
+    ("quarterly", date(2026, 1, 1), date(2026, 3, 31)), ("quarterly", date(2026, 6, 1), date(2026, 6, 30)),
+    ("quarterly", date(2026, 11, 15), date(2026, 12, 31)), ("annual", date(2026, 1, 1), date(2026, 12, 31)),
+])
+def test_period_end_is_the_last_day_of_the_period_of_the_stored_date(frequency, latest, end):
+    assert _readers._period_end(latest, frequency) == end
+
+
+@pytest.mark.parametrize("series_id, frequency, latest, last_fresh_day", [
+    ("WRMFNS", "weekly", date(2026, 11, 2), date(2027, 1, 1)),                            # + 60 days, not 45
+    ("Q.U2._T.N._TR.TVAL.4D0.TB.N.IX", "quarterly", date(2026, 4, 1), date(2026, 12, 27)),  # 2026-06-30 + 180 days
+    ("Q.U2.EUR.4F.CR.DCGDPG.RO", "quarterly", date(2026, 4, 1), date(2026, 12, 27)),        # the same
+])
+def test_a_series_with_a_release_lag_has_its_own_margin(series_id, frequency, latest, last_fresh_day):
+    after = date.fromordinal(last_fresh_day.toordinal() + 1)
+    assert _readers._overdue(latest, frequency, last_fresh_day, series_id) is False
+    assert _readers._overdue(latest, frequency, after, series_id) is True
+    assert _readers._overdue(latest, frequency, last_fresh_day) is True  # without the id: the margin of its frequency

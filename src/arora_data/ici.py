@@ -22,8 +22,9 @@ The functions give the rows as the table stores them, with these rules:
 - The date of a value is the last day of its ICI week. This is usually a Wednesday, but a holiday week can end on a
   Tuesday. The functions do not move a date to a fixed weekday.
 - The ICI file holds only the latest 20 weeks, and the main repo does not load revisions to older weeks.
-- stale is True when today (US/Eastern) is more than 14 days after the latest date with a value. ICI publishes each week
-  1 or 2 days after the week ends, thus a stale series misses at least one release.
+- stale is True when today (US/Eastern) is more than 45 days after the latest date with a value (the last day of its
+  week), the weekly margin of the shared rule (_readers._overdue, Control 2026-12-20). ICI publishes each week 1 or 2
+  days after the week ends, thus a stale series misses about 6 releases.
 - ici() does not serve a stale series (operator decision of 2026-12-20). For a stale series it gives no rows and one
   UserWarning, for example "retail.total: stale: last value 2026-11-04; not served". The table keeps the rows.
 - The functions do not give the geo column.
@@ -53,7 +54,6 @@ WINDOW w AS (PARTITION BY dataset, series_id)
  ORDER BY dataset, series_id, date DESC
 """
 
-_STALE_DAYS = 14
 
 _HINT = "ICI series: use an id or name from ici_series(), such as retail.total or all.prime"
 
@@ -86,7 +86,7 @@ async def ici_series(dataset: str | None = None, frequency: str | None = None) -
     for r in await _stored():
         block, _, fund_category = r["series_id"].partition(".")
         latest = r["latest_date"]
-        stale = None if latest is None else (today - latest).days > _STALE_DAYS
+        stale = _readers._overdue(latest, r["frequency"], today)
         stored.append(IciSeries(**r, block=block, fund_category=fund_category, stale=stale))
     # _select gives back items it got, thus each is an IciSeries. No PEP 695 generic: requires-python is >=3.11.
     return cast(list[IciSeries], _readers._select(stored, "ICI", dataset, frequency))

@@ -21,6 +21,10 @@ Methods:
 - nss: a Nelson-Siegel-Svensson curve fitted to each day's flat_forward zero rates at the stored tenors, by least
   squares over a grid of its two decay times. Needs 6 tenors that day, and works in float (numpy). Warns: a fit misses
   the stored tenors; at the 10Y by 2 bp on a typical day and up to 27 bp (1990-2026), so it is not for looking up.
+
+When the newest stored day of the table is more than 10 business days before today (US/Eastern), treasury_curve()
+gives no rows and one UserWarning, as treasury() does (operator decision of 2026-12-20). A method with a warning also
+gives its MethodWarning.
 """
 from __future__ import annotations
 
@@ -378,6 +382,7 @@ async def treasury_curve(maturity: str, start: dt.date, end: dt.date | None = No
 
     maturity is months or years from 1M to 30Y, such as "18M", "4Y" or "2.5Y" (any case). method is one of METHODS;
     a method with a warning there emits it as a MethodWarning on every call. A bad maturity or method raises ValueError.
+    When the newest stored day is more than 10 business days before today, it gives no rows and one UserWarning.
     """
     end = end or today_et()
     _readers._check_range(start, end)

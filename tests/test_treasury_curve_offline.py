@@ -1,5 +1,6 @@
 """treasury_curve() methods, nodes, gaps and input checks, with the database faked."""
 import asyncio
+import contextlib
 import math
 import re
 import warnings
@@ -271,3 +272,24 @@ def test_bad_method_or_start_after_end_rejected_before_any_read(db):
     with pytest.raises(ValueError, match="start must be on or before end"):
         run("4Y", start=D3, end=D1)
     assert db[1] == []
+
+
+@pytest.mark.parametrize("today, points, caught", [
+    # D3 is Friday 2026-11-06: Sunday 2026-11-22 is 10 business days after it, Monday 2026-11-23 is 11.
+    (date(2026, 11, 22), [D1, D3], []),
+    (date(2026, 11, 23), [], ["treasury: stale: last value 2026-11-06; not served"]),
+])
+def test_a_stale_table_gives_no_points_and_one_warning(monkeypatch, today, points, caught):
+    @contextlib.asynccontextmanager
+    async def connection():
+        yield "conn"
+
+    async def fetch(conn, sql, *args):
+        return [{"date": D3}] if sql is tr._NEWEST_SQL else [r for r in ROWS if args[0] <= r["date"] <= args[1]]
+
+    monkeypatch.setattr(tr, "connection", connection)
+    monkeypatch.setattr(tr, "fetch", fetch)
+    monkeypatch.setattr(tr, "today_et", lambda: today)
+    with warnings.catch_warnings(record=True) as seen:
+        assert [p.date for p in asyncio.run(tc.treasury_curve("4Y", D1, D3))] == points
+    assert [str(w.message) for w in seen] == caught

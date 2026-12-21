@@ -15,6 +15,13 @@ latest row. Ids are the New York Fed's own, lowercase: "sofr", "total". Rows are
   (the Fed held no floating-rate notes before then), and "agencies" from 2003-12-24 to 2008-09-17;
 - the main repo re-reads both on every run, so a revised value replaces the earlier one;
 - not here: EFFR's longer history is fred("DFF").
+
+A series is stale when today (US/Eastern) is after its latest date with a value plus a margin (_readers._overdue,
+Control 2026-12-20): 10 business days (Monday to Friday) for a daily rate, 45 days for a weekly SOMA summary (its
+date is the as-of day); the rule has margins for the other frequencies too. A series with an unknown frequency has
+stale None and is served. nyfed_series() gives the stale flag of each series. nyfed() does not serve a stale series
+(operator decision of 2026-12-20): it gives no rows and one UserWarning, for example "sofr: stale: last value
+2026-06-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 
@@ -39,14 +46,14 @@ SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_dat
 _HINT = "New York Fed series: use an id or name from nyfed_series(), such as sofr or 'SOMA total holdings (par)'"
 
 
-NyfedSeries = _readers.IndicatorSeries
+NyfedSeries = _readers.StaleSeries
 NyfedValue = _readers.IndicatorValue
 
 
 async def nyfed_series() -> list[NyfedSeries]:
-    """Every stored New York Fed series by id, with its dataset, name, units, frequency and category. Source:
-    Federal Reserve Bank of New York, via indicators.nyfed."""
-    return await _readers._indicator_series(_SERIES_SQL)
+    """Every stored New York Fed series by id, with its dataset, name, units, frequency, category and stale flag.
+    Source: Federal Reserve Bank of New York, via indicators.nyfed."""
+    return await _readers._stale_series(_SERIES_SQL)
 
 
 async def nyfed(series: str, start: dt.date, end: dt.date | None = None) -> list[NyfedValue]:
@@ -55,5 +62,8 @@ async def nyfed(series: str, start: dt.date, end: dt.date | None = None) -> list
 
     series is a stored series' id or name from nyfed_series(), such as "sofr" or "soma total holdings (par)" (any
     case). Periods with no value are left out. An unknown series, or a name two series share, raises ValueError.
+
+    A stale series gives no rows and one UserWarning that names the series and its last date with a value. The table
+    keeps the rows.
     """
     return await _readers._indicator(_TABLE, nyfed_series, _HINT, series, start, end)

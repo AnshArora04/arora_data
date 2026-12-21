@@ -11,7 +11,7 @@ from arora_data import _readers, ici
 
 # The ids, names and labels are the labels of indicators.ici. ICI data can't be published, thus every date and value
 # here is made up.
-TODAY = date(2026, 11, 28)
+TODAY = date(2026, 12, 26)
 W1, W2, W3 = date(2026, 11, 4), date(2026, 11, 11), date(2026, 11, 14)
 
 
@@ -79,11 +79,11 @@ def test_an_id_or_name_in_any_case_and_spacing_is_the_same_series(db):
 
 
 def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
-    # retail.total has a stored value in the range, but its latest value is 24 days old.
+    # retail.total has a stored value in the range, but its latest value is 52 days old.
     assert warned("retail.total") == ([], ["retail.total: stale: last value 2026-11-04; not served"])
     assert db == ["series"]
     # ici_series() still gives it with its flag.
-    assert [s.series_id for s in listed() if s.stale] == ["institutional.government_treasury_repo", "retail.total"]
+    assert [s.series_id for s in listed() if s.stale] == ["retail.total"]
 
 
 @pytest.mark.parametrize("bad", ["retail", "total", "", None, 5])
@@ -104,12 +104,14 @@ def test_the_end_defaults_to_today_eastern(db):
     assert db[-1] == ("indicators.ici", "all.prime", W1, TODAY, "mmf_assets")
 
 
-def test_ici_series_gives_every_series_with_the_parts_of_its_id_and_its_stale_flag(db):
-    # Today is 14 days after W3 and 17 days after W2: stale starts after 14 days.
+def test_ici_series_gives_every_series_with_the_parts_of_its_id_and_its_stale_flag(db, monkeypatch):
+    # Today is 45 days after W2 (its last fresh day) and 52 days after W1: stale starts after 45 days.
     assert [(s.series_id, s.block, s.fund_category, s.stale) for s in listed()] == [
         ("all.prime", "all", "prime", False), ("institutional.government_treasury_repo", "institutional",
-                                               "government_treasury_repo", True),
+                                               "government_treasury_repo", False),
         ("retail.total", "retail", "total", True), ("retail.flows", "retail", "flows", None)]
+    monkeypatch.setattr(ici, "today_et", lambda: date(2026, 12, 27))
+    assert [s.stale for s in listed()] == [False, True, True, None]
     assert [s.model_dump(exclude={"block", "fund_category", "stale"}) for s in listed()] == STORED
 
 

@@ -35,7 +35,9 @@ Coverage report: `reports/coverage_2026-11-27/dbnomics.md`. Plan row: DBN-ADD.
 The table holds 62 series and 36,602 rows. They are equal to DBnomics. But on 2026-11-27, 53 of the 62 series are
 stale, because DBnomics stopped its reads of the OECD, Eurostat, the BIS and the World Bank. `dbnomics_series()`
 gives a `stale` flag for each series, and `dbnomics()` gives no rows and one warning for a stale series (operator
-decision of 2026-12-20, "Replace + hide").
+decision of 2026-12-20, "Replace + hide"). From 2026-12-20 `dbnomics_series()` uses the shared rule of Control: stale
+after the end of the latest period plus 10 business days (daily), 45 days (weekly), 90 days (monthly), 120 days
+(quarterly) or 18 months (annual). On 2026-12-20 that hides 55 of the 68 series (53 with the old rule).
 
 **1. Desired coverage** (the report's gaps that DBnomics has now, ranks 1 to 6):
 
@@ -88,7 +90,8 @@ year of the API. Their `stale` is False: the BDS gives year Y about 2 years afte
 850 days (2 years plus 120 days) for its publication, and 120 days for the other datasets (BDS-STALE, 2026-12-01).
 Before this fix, the 120 days made all 17 BDS series stale. The ASM ended upstream with 2021: `census_series()` gives
 `ended=True` for its series. `census()` gives no rows and one warning for an ended or a stale series (operator,
-2026-12-20).
+2026-12-20). Census keeps this rule: the shared rule of the other modules (18 months after 12-31 for an annual series)
+would hide the 17 BDS series, which are live (Control, 2026-12-20).
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 10):
 
@@ -156,7 +159,7 @@ the 17 weeks that were also in the operator's ICI file, all 306 values were equa
 table holds 756 rows in 42 weeks, from 2026-02-11 to 2026-11-24 (prod, 2026-12-05). On 2026-12-05 the ICI file has
 20 weeks (360 values), and all of them are equal to the table. The 22 older weeks (396 values) are no longer in the
 ICI file, thus nobody can prove them now. `ici()` gives no rows and one warning for a stale series (operator,
-2026-12-20).
+2026-12-20). A series is stale 45 days after its latest week (the shared rule of Control, 2026-12-20; 14 days before).
 
 **Licence.** ICI data is for internal use only (the operator, 2026-11-27). The notebook, the tests and the docs show
 synthetic data only (`notebooks/_synthetic.py`). An internal run with `ARORA_REAL_DATA=1` reads prod. Do not commit
@@ -864,3 +867,7 @@ for gaps 10 and 11 (2026-12-09): 95 series in 38 datasets, the forecast months o
 table. test_prod pins the counts and the forecast months.
 
 **5. Human check:** [x] OK, operator, 2026-12-11 (main 29890e8, simple notebook)
+
+`usda_series()` gives a `stale` flag, and `usda()` gives no rows and one warning for a stale series (operator,
+2026-12-20). The rule: 18 months after 12-31 for an annual series, 90 days after the month end for a monthly series.
+On 2026-12-20 only the wheat yield September forecast (1990 to 1999) is stale.

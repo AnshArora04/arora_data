@@ -3,6 +3,10 @@ edition's rows, and find one country. Source: Aswath Damodaran, NYU Stern, via m
 
 Private: apps call sovereign_rating(), sovereign_spread(), country_risk_premium() and equity_risk_premium().
 Values are his, as published and never recomputed, in fractions (0.0442 is 4.42%).
+
+The data is stale when today (US/Eastern) is more than 15 months after the newest stored edition date. Then the 4
+functions give no rows and one UserWarning, for example "Damodaran: stale: last value 2025-07-01; not served", for any
+on, country and revision (operator decision of 2026-12-20). The table keeps the rows.
 """
 from __future__ import annotations
 
@@ -13,6 +17,8 @@ from arora_data import _readers, damodaran_editions as _editions
 from arora_data._db import connection, fetch
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
+
+_STALE_MONTHS = 15
 
 _ROWS_SQL = """
 SELECT edition_date, revision, entity_code, published_name, entity_type, region, moodys_rating, basis, prs_score,
@@ -68,8 +74,13 @@ async def _fetch_rows(edition_date: dt.date, revision: int) -> list[_CountryRisk
 
 
 async def _rows(country: str | None, on: dt.date | None, revision: int | None) -> list[_CountryRisk]:
-    """Every row of the edition in force on on (default: today in US/Eastern), or the one row for country."""
-    picked = _pick(await _editions.damodaran_editions(), on or today_et(), revision)
+    """Every row of the edition in force on on (default: today in US/Eastern), or the one row for country. No rows and
+    one warning when the data is stale (the module docstring)."""
+    editions, today = await _editions.damodaran_editions(), today_et()
+    picked = _pick(editions, on or today, revision)
+    newest = max(e.edition_date for e in editions)  # _pick raised when there is no edition
+    if today > _readers._add_months(newest, _STALE_MONTHS):
+        return _readers._hidden("Damodaran", newest, "stale")
     rows = await _fetch_rows(picked.edition_date, picked.revision)
     if country is None:
         return rows

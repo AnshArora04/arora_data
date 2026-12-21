@@ -13,6 +13,13 @@ taken from the series' latest row. Rows are served as stored:
   replaces the earlier value;
 - a NULL value would be a real gap and is left out, never filled; none are stored today;
 - not here: monthly nominal and real PCE are fred("PCE") and fred("PCEC96").
+
+A series is stale when today (US/Eastern) is after the end of its latest period with a value plus a margin
+(_readers._overdue, Control 2026-12-20): 90 days for a monthly series (after the last day of the month) and 120 days
+for a quarterly series (after the last day of the quarter); the rule has margins for the other frequencies too. A
+series with an unknown frequency has stale None and is served. bea_series() gives the stale flag of each series. bea()
+does not serve a stale series (operator decision of 2026-12-20): it gives no rows and one UserWarning, for example
+"A191RC: stale: last value 2025-01-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 
@@ -37,14 +44,14 @@ SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_dat
 _HINT = "BEA series: use an id or name from bea_series(), such as A191RC or 'Gross domestic product'"
 
 
-BeaSeries = _readers.IndicatorSeries
+BeaSeries = _readers.StaleSeries
 BeaValue = _readers.IndicatorValue
 
 
 async def bea_series() -> list[BeaSeries]:
-    """Every stored BEA series by id, with its dataset, name, units, frequency and category. Source: BEA, via
-    indicators.bea."""
-    return await _readers._indicator_series(_SERIES_SQL)
+    """Every stored BEA series by id, with its dataset, name, units, frequency, category and stale flag. Source: BEA,
+    via indicators.bea."""
+    return await _readers._stale_series(_SERIES_SQL)
 
 
 async def bea(series: str, start: dt.date, end: dt.date | None = None) -> list[BeaValue]:
@@ -52,5 +59,8 @@ async def bea(series: str, start: dt.date, end: dt.date | None = None) -> list[B
 
     series is a stored series' id or name from bea_series(), such as "A191RC" or "gross domestic product" (any case).
     Periods with no value are left out. An unknown series, or a name two series share, raises ValueError.
+
+    A stale series gives no rows and one UserWarning that names the series and its last date with a value. The table
+    keeps the rows.
     """
     return await _readers._indicator(_TABLE, bea_series, _HINT, series, start, end)

@@ -9,6 +9,9 @@ Each row has his two estimates, as he published them and never recomputed, in fr
   times the same multiplier. NULL where no CDS trades.
 Known source issue: in the 2026-07-01 edition Barbados's Moody's rating is typed as Belarus's in his file, so it
 carries Belarus's values (crp 0.2720). Rows are stored as he published them.
+
+When the newest stored edition is more than 15 months old (by its edition date, today in US/Eastern), the function
+gives no rows and one UserWarning, for any on (operator decision of 2026-12-20). The table keeps the rows.
 """
 from __future__ import annotations
 

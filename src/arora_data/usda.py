@@ -54,10 +54,20 @@ The functions give the rows as the table stores them, with these rules:
 - A NULL value is a year with no NASS value. The functions do not give these years, and do not fill them.
 - The functions do not give the geo column.
 - The main repo can add more series, datasets and frequencies. The functions read them with no change here.
+- stale is True when today (US/Eastern) is after the end of the latest period with a value plus a margin
+  (_readers._overdue, Control 2026-12-20): 18 months after 12-31 of the year for an annual series (also a
+  marketing-year price and a forecast), and 90 days after the last day of the month for a monthly series.
+  usda_series() gives the stale flag of each series. A point_in_time series has stale None, because its survey
+  dates are not one fixed period.
+- usda() does not serve a stale series (operator decision of 2026-12-20). For a stale series it gives no rows and
+  one UserWarning, for example "WHEAT - YIELD, MEASURED IN BU / ACRE | SEP FORECAST: stale: last value 1999-01-01;
+  not served". The table keeps the rows. A series with stale None is served. On 2026-12-20 that SEP forecast is
+  the only stale series (NASS gave it only for 1990 to 1999).
 """
 from __future__ import annotations
 
 import datetime as dt
+from typing import cast
 
 from arora_data import _readers
 
@@ -83,18 +93,20 @@ SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_dat
 _HINT = "USDA series: use an id or name from usda_series(), such as 'Corn price received'"
 
 
-UsdaSeries = _readers.IndicatorSeries
+UsdaSeries = _readers.StaleSeries
 UsdaValue = _readers.IndicatorValue
 
 
 async def usda_series(dataset: str | None = None, frequency: str | None = None) -> list[UsdaSeries]:
-    """Each USDA NASS series by id, with its dataset, name, units, frequency and category. Source: USDA NASS Quick
-    Stats, via indicators.usda.
+    """Each USDA NASS series by id, with its dataset, name, units, frequency, category and stale flag. Source: USDA
+    NASS Quick Stats, via indicators.usda.
 
     dataset (for example "usda/corn") and frequency ("annual", "monthly" or "point_in_time" on 2026-12-04) keep only
     the series that have that value. A value that no stored series has raises ValueError.
     """
-    return _readers._select(await _readers._indicator_series(_SERIES_SQL), "USDA", dataset, frequency)
+    stored: list[_readers.IndicatorSeries] = [*await _readers._stale_series(_SERIES_SQL)]
+    # _select gives back items it got, thus each is a UsdaSeries.
+    return cast(list[UsdaSeries], _readers._select(stored, "USDA", dataset, frequency))
 
 
 async def usda(series: str, start: dt.date, end: dt.date | None = None) -> list[UsdaValue]:
@@ -104,6 +116,7 @@ async def usda(series: str, start: dt.date, end: dt.date | None = None) -> list[
     series is the id or the name of a series from usda_series(), for example "CORN, GRAIN - PRICE RECEIVED, MEASURED
     IN $ / BU" or "corn price received" (any case). An annual value has the first day of its year, and a monthly or
     point_in_time value the first day of its month. The function does not give periods with no value. An unknown
-    series, or a name of two series, raises ValueError.
+    series, or a name of two series, raises ValueError. A stale series gives no rows and one UserWarning that names the
+    series and its last date with a value. The table keeps the rows.
     """
     return await _readers._indicator(_TABLE, usda_series, _HINT, series, start, end)

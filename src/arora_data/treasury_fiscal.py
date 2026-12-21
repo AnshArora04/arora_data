@@ -14,6 +14,13 @@ dataset, name, units, frequency and category, taken from the series' latest row.
   2011-02-01 (3 cents). Treasury restated 2025-08-04: its first total for that day was $10 billion below the parts;
 - the main repo re-reads the whole history on every run, so a revised value replaces the earlier one;
 - not here: quarterly total public debt is fred("GFDEBTN").
+
+A series is stale when today (US/Eastern) is more than 10 business days (Monday to Friday) after its latest day
+with a value (_readers._overdue, Control 2026-12-20; the rule has margins for the other frequencies too). A series
+with an unknown frequency has stale None and is served. treasury_fiscal_series() gives the stale flag of each
+series. treasury_fiscal()
+does not serve a stale series (operator decision of 2026-12-20): it gives no rows and one UserWarning, for example
+"tot_pub_debt_out_amt: stale: last value 2026-06-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 
@@ -40,14 +47,14 @@ _HINT = ("US Treasury fiscal series: use an id or name from treasury_fiscal_seri
          "or 'Debt Held by the Public'")
 
 
-TreasuryFiscalSeries = _readers.IndicatorSeries
+TreasuryFiscalSeries = _readers.StaleSeries
 TreasuryFiscalValue = _readers.IndicatorValue
 
 
 async def treasury_fiscal_series() -> list[TreasuryFiscalSeries]:
-    """Every stored US Treasury fiscal series by id, with its dataset, name, units, frequency and category. Source:
-    US Treasury Fiscal Data, via indicators.treasury_fiscal."""
-    return await _readers._indicator_series(_SERIES_SQL)
+    """Every stored US Treasury fiscal series by id, with its dataset, name, units, frequency, category and stale
+    flag. Source: US Treasury Fiscal Data, via indicators.treasury_fiscal."""
+    return await _readers._stale_series(_SERIES_SQL)
 
 
 async def treasury_fiscal(series: str, start: dt.date, end: dt.date | None = None) -> list[TreasuryFiscalValue]:
@@ -57,5 +64,8 @@ async def treasury_fiscal(series: str, start: dt.date, end: dt.date | None = Non
     series is a stored series' id or name from treasury_fiscal_series(), such as "tot_pub_debt_out_amt" or "debt
     held by the public" (any case). Days with no value are left out. An unknown series, or a name two series share,
     raises ValueError.
+
+    A stale series gives no rows and one UserWarning that names the series and its last date with a value. The table
+    keeps the rows.
     """
     return await _readers._indicator(_TABLE, treasury_fiscal_series, _HINT, series, start, end)

@@ -405,7 +405,9 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_fred_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_FRED_DATES_SQL)}
-    expected = [fred.FredSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1])
+    expected = [fred.FredSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
+                                stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"], today_et(),
+                                                        r["series_id"]))
                 for r in query(_FRED_LATEST_SQL)]
     stored = sync.fred_series()
     assert len(stored) > 100 and stored == expected
@@ -574,7 +576,8 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_bls_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_BLS_DATES_SQL)}
-    expected = [bls.BlsSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1])
+    expected = [bls.BlsSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
+                                stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"], today_et()))
                 for r in query(_BLS_LATEST_SQL)]
     stored = sync.bls_series()
     assert len(stored) >= 5 and stored == expected
@@ -604,7 +607,8 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_bea_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_BEA_DATES_SQL)}
-    expected = [bea.BeaSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1])
+    expected = [bea.BeaSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
+                                stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"], today_et()))
                 for r in query(_BEA_LATEST_SQL)]
     stored = sync.bea_series()
     assert len(stored) >= 21 and stored == expected
@@ -634,7 +638,8 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_nyfed_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_NYFED_DATES_SQL)}
-    expected = [nyfed.NyfedSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1])
+    expected = [nyfed.NyfedSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
+                                  stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"], today_et()))
                 for r in query(_NYFED_LATEST_SQL)]
     stored = sync.nyfed_series()
     assert len(stored) >= 13 and stored == expected
@@ -673,7 +678,9 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 def test_treasury_fiscal_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_TREASURY_FISCAL_DATES_SQL)}
     expected = [treasury_fiscal.TreasuryFiscalSeries(**dict(r), first_date=dates[r["series_id"]][0],
-                                                     latest_date=dates[r["series_id"]][1])
+                                                     latest_date=dates[r["series_id"]][1],
+                                                     stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"],
+                                                                           today_et()))
                 for r in query(_TREASURY_FISCAL_LATEST_SQL)]
     stored = sync.treasury_fiscal_series()
     assert len(stored) >= 3 and stored == expected
@@ -800,7 +807,9 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 def test_eia_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_EIA_DATES_SQL)}
     expected = [eia.EiaSeries(**dict(r), first_date=dates.get(r["series_id"], (None, None))[0],
-                              latest_date=dates.get(r["series_id"], (None, None))[1])
+                              latest_date=dates.get(r["series_id"], (None, None))[1],
+                              stale=_readers._overdue(dates.get(r["series_id"], (None, None))[1], r["frequency"],
+                                                    today_et()))
                 for r in query(_EIA_LATEST_SQL)]
     stored = sync.eia_series()
     assert stored == expected
@@ -847,13 +856,24 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 def test_usda_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_USDA_DATES_SQL)}
     expected = [usda.UsdaSeries(**dict(r), first_date=dates.get(r["series_id"], (None, None))[0],
-                                latest_date=dates.get(r["series_id"], (None, None))[1])
+                                latest_date=dates.get(r["series_id"], (None, None))[1],
+                                stale=_readers._overdue(dates.get(r["series_id"], (None, None))[1], r["frequency"],
+                                                      today_et()))
                 for r in query(_USDA_LATEST_SQL)]
     stored = sync.usda_series()
     assert stored == expected
     assert len(stored) >= 19 and {s.dataset for s in stored} >= {
         "usda/corn", "usda/soybeans", "usda/wheat", "usda/cotton", "usda/cattle", "usda/hogs", "usda/milk"}
     assert all(s.name and _readers._resolve(s.name, stored, usda._HINT) is s for s in stored)
+
+
+def test_usda_does_not_serve_the_stale_wheat_yield_sep_forecast():
+    # NASS gave the wheat yield SEP forecast only for 1990 to 1999: the one stale USDA series on 2026-12-20.
+    old = "WHEAT - YIELD, MEASURED IN BU / ACRE | SEP FORECAST"
+    assert [s.stale for s in sync.usda_series() if s.series_id == old] == [True]
+    with warnings.catch_warnings(record=True) as caught:
+        assert sync.usda(old, date(1990, 1, 1)) == []
+    assert [str(w.message) for w in caught] == [f"{old}: stale: last value 1999-01-01; not served"]
 
 
 def test_usda_series_filters_give_the_series_the_table_holds_for_each_dataset_and_frequency():
@@ -936,7 +956,7 @@ def test_dbnomics_series_is_every_series_with_its_latest_labels_value_dates_coun
         first, latest = dates.get((r["dataset"], r["series_id"]), (None, None))
         expected.append(dbnomics.DbnomicsSeries(
             **dict(r), first_date=first, latest_date=latest, country=dbnomics._country(r["dataset"], r["series_id"]),
-            stale=_readers._stale(latest, r["frequency"], today_et())))
+            stale=_readers._overdue(latest, r["frequency"], today_et(), r["series_id"])))
     stored = sync.dbnomics_series()
     assert stored == expected
     # Each dataset has a country rule, thus a new dataset fails here until _AREA names it.
@@ -1054,7 +1074,8 @@ SELECT DISTINCT ON (dataset, series_id) series_id, dataset, series_name AS name,
 
 def test_ici_series_is_every_series_of_the_table_with_its_labels_value_dates_id_parts_and_stale_flag():
     expected = [ici.IciSeries(**dict(r), block=r["series_id"].split(".")[0], fund_category=r["series_id"].split(".")[1],
-                              stale=(today_et() - r["latest_date"]).days > 14) for r in query(_ICI_ROWS)]
+                              stale=_readers._overdue(r["latest_date"], r["frequency"], today_et()))
+                for r in query(_ICI_ROWS)]
     stored = sync.ici_series()
     assert stored == expected
     assert {s.block for s in stored} == {"all", "institutional", "retail"}
@@ -1077,8 +1098,8 @@ def test_ici_is_the_tables_values_by_id_or_name_and_no_rows_when_stale(monkeypat
     assert [(v.date, v.value, v.units) for v in served] == [(r["date"], r["value"], "USD millions") for r in rows
                                                             if r["value"] is not None]
     assert sync.ici("MMF total net assets — Retail — Total", start, end) == served
-    # 15 days after the latest week, the same series is stale: no rows, and the table keeps them.
-    monkeypatch.setattr(ici, "today_et", lambda: latest + timedelta(days=15))
+    # 46 days after the latest week, the same series is stale: no rows, and the table keeps them.
+    monkeypatch.setattr(ici, "today_et", lambda: latest + timedelta(days=46))
     assert warned(sync.ici, "retail.total", start, end) == (
         [], [f"retail.total: stale: last value {latest}; not served"])
 

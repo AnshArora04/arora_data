@@ -2,6 +2,7 @@
 faked."""
 import asyncio
 import re
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -19,8 +20,8 @@ CORN_MONTHLY = "CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU|MONTHLY"
 
 
 def series(series_id, dataset, name, units, frequency, category, first, latest):
-    return usda.UsdaSeries(series_id=series_id, dataset=dataset, name=name, units=units, frequency=frequency,
-                           category=category, first_date=first, latest_date=latest)
+    return _readers.IndicatorSeries(series_id=series_id, dataset=dataset, name=name, units=units,
+                                    frequency=frequency, category=category, first_date=first, latest_date=latest)
 
 
 STORED = [
@@ -33,6 +34,15 @@ STORED = [
     series(HOG_INVENTORY, HOGS, "Hog inventory", "HEAD", "annual", "Agriculture — Livestock",
            date(2024, 1, 1), date(2025, 1, 1)),
 ]
+# Not in STORED: the one stale series on prod on 2026-12-20 (NASS gave it for 1990 to 1999), stale from 2001-07-01
+# (1999-12-31 + 18 months), and a point_in_time series with an old latest date, which has stale None.
+OLD_ID = "WHEAT - YIELD, MEASURED IN BU / ACRE | SEP FORECAST"
+OLD = series(OLD_ID, "usda/wheat_yield_forecast", "Wheat yield forecast (Sep)", "BU/ACRE", "annual",
+             "Agriculture — Crops", date(1990, 1, 1), date(1999, 1, 1))
+PIT_ID = "HOGS - INVENTORY | POINT IN TIME"
+PIT = series(PIT_ID, "usda/hogs_inventory", "Hog inventory, survey dates", "HEAD", "point_in_time",
+             "Agriculture — Livestock", date(1866, 1, 1), date(1990, 12, 1))
+TODAY = date(2026, 12, 20)
 Y1, Y2, Y3 = date(2023, 1, 1), date(2024, 1, 1), date(2025, 1, 1)
 VALUES = {
     CORN_PRICE: [(Y1, "5.95"), (Y2, None), (Y3, "4.29")],
@@ -56,6 +66,7 @@ def db(monkeypatch):
 
     monkeypatch.setattr(usda._readers, "_indicator_series", stored)
     monkeypatch.setattr(usda._readers, "_read_values", read_values)
+    monkeypatch.setattr(usda._readers, "today_et", lambda: TODAY)
     return reads
 
 
@@ -120,3 +131,36 @@ def test_usda_series_keeps_one_dataset_or_one_frequency_or_both(db):
 def test_usda_series_raises_for_a_value_no_stored_series_has(db, filters, message):
     with pytest.raises(ValueError, match="^" + re.escape(message)):
         asyncio.run(usda.usda_series(**filters))
+
+
+def warned(name, start=Y1, end=Y3):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, start, end)
+    return rows, [str(w.message) for w in caught]
+
+
+def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db, monkeypatch):
+    monkeypatch.setitem(globals(), "STORED", [*STORED, OLD])
+    monkeypatch.setitem(VALUES, OLD_ID, [(date(1999, 1, 1), "42.3")])
+    assert warned(OLD_ID, date(1990, 1, 1)) == ([], [f"{OLD_ID}: stale: last value 1999-01-01; not served"])
+    assert db == ["series"]
+
+
+def test_a_fresh_series_and_a_series_with_stale_none_give_their_rows_and_no_warning(db, monkeypatch):
+    rows, caught = warned(CORN_PRICE)
+    assert [v.date for v in rows] == [Y1, Y3] and caught == []
+    monkeypatch.setitem(globals(), "STORED", [*STORED, PIT])
+    monkeypatch.setitem(VALUES, PIT_ID, [(date(1990, 12, 1), "53788000")])
+    assert [s.stale for s in asyncio.run(usda.usda_series()) if s.series_id == PIT_ID] == [None]
+    rows, caught = warned(PIT_ID, date(1990, 1, 1))
+    assert [(v.date, v.value) for v in rows] == [(date(1990, 12, 1), Decimal("53788000"))] and caught == []
+
+
+def test_usda_series_gives_the_stale_flag_on_today_eastern(db, monkeypatch):
+    monkeypatch.setitem(globals(), "STORED", [*STORED, OLD, PIT])
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2001, 6, 30))
+    assert asyncio.run(usda.usda_series()) == [
+        usda.UsdaSeries(**s.model_dump(), stale=None if s is PIT else False) for s in STORED]
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2001, 7, 1))
+    assert [s.series_id for s in asyncio.run(usda.usda_series()) if s.stale] == [OLD_ID]

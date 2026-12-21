@@ -201,6 +201,7 @@ def _select(stored: list[IndicatorSeries], label: str, dataset: str | None, freq
 # The length of one period: (months, days).
 _PERIOD = {"daily": (0, 1), "weekly": (0, 7), "monthly": (1, 0), "quarterly": (3, 0), "annual": (12, 0)}
 _PUBLICATION_DAYS = 120
+_SATURDAY = 5  # date.weekday() of Saturday: Monday is 0
 
 
 def _add_months(day: dt.date, months: int) -> dt.date:
@@ -211,12 +212,74 @@ def _add_months(day: dt.date, months: int) -> dt.date:
 def _stale(latest: dt.date | None, frequency: str | None, today: dt.date,
            publication_days: int = _PUBLICATION_DAYS) -> bool | None:
     """True when today is after latest plus 2 periods of frequency plus publication_days (default 120). None when the
-    series has no value or a frequency that _PERIOD does not have."""
+    series has no value or a frequency that _PERIOD does not have. Only census keeps this rule; the other modules
+    use _overdue (Control, 2026-12-20)."""
     if latest is None or frequency not in _PERIOD:
         return None
     months, days = _PERIOD[frequency]
     deadline = _add_months(latest, 2 * months) + dt.timedelta(days=2 * days + publication_days)
     return today > deadline
+
+
+# The margin after the end of a period, as (months, days), for each frequency (Control, 2026-12-20). A daily series
+# has a margin of business days instead.
+_MARGIN = {"weekly": (0, 45), "monthly": (0, 90), "quarterly": (0, 120), "annual": (18, 0)}
+_DAILY_BUSINESS_DAYS = 10
+# A series whose source publishes later than the margin of its frequency (Control, 2026-12-20): its stored id ->
+# (days after the end of the period, reason).
+_RELEASE_LAG = {
+    "WRMFNS": (60, "Fed H.6 is a monthly release"),
+    "Q.U2._T.N._TR.TVAL.4D0.TB.N.IX": (180, "ECB quarterly release about 6 months after the quarter"),
+    "Q.U2.EUR.4F.CR.DCGDPG.RO": (180, "ECB quarterly release about 6 months after the quarter"),
+}
+
+
+def _period_end(latest: dt.date, frequency: str) -> dt.date:
+    """The last day of the period of a stored date. A daily or weekly value has the last day of its period (the
+    tables store a week at its last day). A monthly, quarterly or annual value has the first day of its period."""
+    if frequency == "annual":
+        return dt.date(latest.year, 12, 31)
+    if frequency in ("monthly", "quarterly"):
+        month = latest.month if frequency == "monthly" else (latest.month + 2) // 3 * 3
+        return dt.date(latest.year, month, calendar.monthrange(latest.year, month)[1])
+    return latest
+
+
+def _overdue(latest: dt.date | None, frequency: str | None, today: dt.date,
+             series_id: str | None = None) -> bool | None:
+    """The stale rule of the indicator modules: True when today is after the end of the latest period (_period_end)
+    plus the margin of the frequency: daily 10 business days (Monday to Friday), weekly 45 days, monthly 90 days,
+    quarterly 120 days, annual 18 months. A series_id in _RELEASE_LAG has its own margin in days. None when the
+    series has no value or another frequency."""
+    if latest is None or (frequency != "daily" and frequency not in _MARGIN):
+        return None
+    end = _period_end(latest, frequency)
+    if series_id in _RELEASE_LAG:
+        return today > end + dt.timedelta(days=_RELEASE_LAG[series_id][0])
+    if frequency == "daily":
+        return _business_days(end, today) > _DAILY_BUSINESS_DAYS
+    months, days = _MARGIN[frequency]
+    return today > _add_months(end, months) + dt.timedelta(days=days)
+
+
+class StaleSeries(IndicatorSeries):
+    """One stored indicators.* series, with whether its latest value is old (_overdue)."""
+
+    stale: bool | None
+
+
+async def _stale_series(sql: str) -> list[StaleSeries]:
+    """The series list of the constant sql, each with its stale flag on today in US/Eastern (_overdue)."""
+    today = today_et()
+    return [StaleSeries(**s.model_dump(), stale=_overdue(s.latest_date, s.frequency, today))
+            for s in await _indicator_series(sql)]
+
+
+def _business_days(after: dt.date, to: dt.date) -> int:
+    """The number of days from Monday to Friday after after, up to and including to. Holidays count."""
+    weeks, rest = divmod((to - after).days, 7)
+    # Each 7 days in a row hold 5 days from Monday to Friday.
+    return weeks * 5 + sum((after + dt.timedelta(days=i)).weekday() < _SATURDAY for i in range(1, rest + 1))
 
 
 def _hidden(series_id: str, last_date: dt.date | None, why: str) -> list:
@@ -228,10 +291,13 @@ def _hidden(series_id: str, last_date: dt.date | None, why: str) -> list:
 
 
 async def _indicator(table: str, list_series, hint: str, series: str, start: date, end: date | None) -> list[IndicatorValue]:
-    """One indicators.* series' values, read in its own dataset, gaps left out. list_series() is that table's list."""
+    """One indicators.* series' values, read in its own dataset, gaps left out. list_series() is that table's list,
+    with a stale flag on each series (_stale_series). A stale series gives no rows and one warning (_hidden)."""
     end = end or today_et()
     _check_range(start, end)
     picked = _resolve(series, await list_series(), hint)
+    if picked.stale:
+        return _hidden(picked.series_id, picked.latest_date, "stale")
     values = await _read_values(table, picked.series_id, start, end, picked.dataset)
     return [IndicatorValue(series_id=picked.series_id, name=picked.name, date=v.date, value=v.value, units=picked.units)
             for v in values if v.value is not None]

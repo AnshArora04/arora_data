@@ -1,5 +1,6 @@
 """bls() and bls_series(): lookup by id or name, gaps and labels, with the database faked."""
 import asyncio
+import warnings
 from datetime import date
 from decimal import Decimal
 
@@ -10,19 +11,21 @@ from arora_data import _readers, bls as bl
 M8, M9, M10, M11 = date(2025, 8, 1), date(2025, 9, 1), date(2025, 10, 1), date(2025, 11, 1)
 
 
-def series(series_id, name, units="percent", dataset="bls/core"):
+def series(series_id, name, units="percent", dataset="bls/core", latest=M11, stale=False):
     return bl.BlsSeries(series_id=series_id, dataset=dataset, name=name, units=units, frequency="monthly",
-                        category="Labor", first_date=M8, latest_date=M11)
+                        category="Labor", first_date=M8, latest_date=latest, stale=stale)
 
 
 STORED = [
     series("LNS14000000", "Unemployment rate (SA)"),
     series("CES0000000001", "Total nonfarm employment (SA)", "thousands of persons", "bls/other"),
+    series("CUUR0000SA0", "CPI-U, all items (NSA)", "index", latest=M8, stale=True),
 ]
 VALUES = {
     # October 2025 was never published: stored as NULL. The rows' own units are older than the latest label.
     ("bls/core", "LNS14000000"): [(M8, "4.3"), (M9, "4.4"), (M10, None), (M11, "4.5")],
     ("bls/other", "CES0000000001"): [(M8, "159540"), (M9, "159659")],
+    ("bls/core", "CUUR0000SA0"): [(M8, "323.364")],
 }
 
 
@@ -83,3 +86,33 @@ def test_start_after_end_raises_before_any_read(db):
 
 def test_bls_series_is_the_stored_list(db):
     assert asyncio.run(bl.bls_series()) == STORED
+
+
+def warned(name, start=M8, end=M11):
+    """The rows of one call and the text of each warning that it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        rows = run(name, start, end)
+    return rows, [str(w.message) for w in caught]
+
+
+def test_a_stale_series_gives_no_rows_and_one_warning_without_a_read(db):
+    assert warned("CUUR0000SA0") == ([], ["CUUR0000SA0: stale: last value 2025-08-01; not served"])
+    assert db == ["series"]
+
+
+def test_a_fresh_series_gives_its_rows_and_no_warning(db):
+    rows, caught = warned("LNS14000000")
+    assert [v.date for v in rows] == [M8, M9, M11] and caught == []
+
+
+def test_bls_series_gives_the_stale_flag_on_today_eastern(monkeypatch):
+    async def stored(sql):
+        assert sql is bl._SERIES_SQL
+        return [_readers.IndicatorSeries(**s.model_dump(exclude={"stale"})) for s in STORED]
+
+    monkeypatch.setattr(_readers, "_indicator_series", stored)
+    # 2026-02-28 is the last fresh day of a monthly series with its latest month 2025-11: 2025-11-30 + 90 days.
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 2, 28))
+    assert asyncio.run(bl.bls_series()) == STORED
+    monkeypatch.setattr(_readers, "today_et", lambda: date(2026, 3, 1))
+    assert [s.stale for s in asyncio.run(bl.bls_series())] == [True, True, True]

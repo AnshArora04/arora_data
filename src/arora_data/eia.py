@@ -22,10 +22,17 @@ The functions give the rows as the table stores them, with these rules:
 - The functions do not give the geo column.
 - Other tables hold some EIA data. fred() gives the FRED copies, for example DCOILWTICO (daily WTI) and DHHNGSP
   (daily Henry Hub). commodities() gives the futures. eia() reads only indicators.eia.
+- stale is True when today (US/Eastern) is after the end of the latest period with a value plus a margin
+  (_readers._overdue, Control 2026-12-20): 90 days after the last day of the month for a monthly series, and 45
+  days after the stored date (the last day of the week) for a weekly series. A series with an unknown frequency
+  has stale None and is served. eia_series() gives the stale flag of each series.
+- eia() does not serve a stale series (operator decision of 2026-12-20). For a stale series it gives no rows and
+  one UserWarning, for example "RWTC: stale: last value 2025-01-01; not served". The table keeps the rows.
 """
 from __future__ import annotations
 
 import datetime as dt
+from typing import cast
 
 from arora_data import _readers
 
@@ -51,18 +58,20 @@ SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_dat
 _HINT = "EIA series: use an id or name from eia_series(), such as RWTC or 'WTI crude spot (Cushing)'"
 
 
-EiaSeries = _readers.IndicatorSeries
+EiaSeries = _readers.StaleSeries
 EiaValue = _readers.IndicatorValue
 
 
 async def eia_series(dataset: str | None = None, frequency: str | None = None) -> list[EiaSeries]:
-    """Each EIA series by id, with its dataset, name, units, frequency and category. Source: U.S. Energy Information
-    Administration, via indicators.eia.
+    """Each EIA series by id, with its dataset, name, units, frequency, category and stale flag. Source: U.S. Energy
+    Information Administration, via indicators.eia.
 
     dataset (for example "eia/weekly_gas_storage") and frequency ("monthly" or "weekly") keep only the series that
     have that value. A value that no stored series has raises ValueError.
     """
-    return _readers._select(await _readers._indicator_series(_SERIES_SQL), "EIA", dataset, frequency)
+    stored: list[_readers.IndicatorSeries] = [*await _readers._stale_series(_SERIES_SQL)]
+    # _select gives back items it got, thus each is an EiaSeries.
+    return cast(list[EiaSeries], _readers._select(stored, "EIA", dataset, frequency))
 
 
 async def eia(series: str, start: dt.date, end: dt.date | None = None) -> list[EiaValue]:
@@ -71,6 +80,7 @@ async def eia(series: str, start: dt.date, end: dt.date | None = None) -> list[E
 
     series is the id or the name of a series from eia_series(), for example "RWTC" or "working gas in storage, lower
     48" (any case). The function does not give periods with no value. An unknown series, or a name of two series,
-    raises ValueError.
+    raises ValueError. A stale series gives no rows and one UserWarning that names the series and its last date with a
+    value. The table keeps the rows.
     """
     return await _readers._indicator(_TABLE, eia_series, _HINT, series, start, end)

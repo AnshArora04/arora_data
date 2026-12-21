@@ -134,16 +134,16 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 
 | Function | Returns |
 |---|---|
-| `treasury(start, end=None, tenor=None)` | Treasury par yields by tenor, or every tenor |
-| `treasury_curve(maturity, start, end=None, method="flat_forward")` | Par yield and zero rate at any maturity from 1M to 30Y |
-| `fred(series, start, end=None)`, `fred_series()` | 120 curated FRED series, by id or name |
-| `bls(series, start, end=None)`, `bls_series()` | BLS series, by id or name |
-| `bea(series, start, end=None)`, `bea_series()` | Six BEA NIPA datasets, by id or name |
-| `nyfed(series, start, end=None)`, `nyfed_series()` | New York Fed reference rates (SOFR, EFFR...) and the Fed's holdings by type, by id or name |
-| `treasury_fiscal(series, start, end=None)`, `treasury_fiscal_series()` | Treasury's daily federal debt (Debt to the Penny) and its two parts, by id or name |
+| `treasury(start, end=None, tenor=None)` | Treasury par yields by tenor, or every tenor. When the newest stored day is more than 10 business days old, it gives no rows and one warning |
+| `treasury_curve(maturity, start, end=None, method="flat_forward")` | Par yield and zero rate at any maturity from 1M to 30Y. When the newest stored day is more than 10 business days old, it gives no rows and one warning |
+| `fred(series, start, end=None)`, `fred_series()` | 120 curated FRED series, by id or name. The series list gives a stale flag, and a stale series gives no rows and one warning |
+| `bls(series, start, end=None)`, `bls_series()` | BLS series, by id or name. The series list gives a stale flag, and a stale series gives no rows and one warning |
+| `bea(series, start, end=None)`, `bea_series()` | Six BEA NIPA datasets, by id or name. The series list gives a stale flag, and a stale series gives no rows and one warning |
+| `nyfed(series, start, end=None)`, `nyfed_series()` | New York Fed reference rates (SOFR, EFFR...) and the Fed's holdings by type, by id or name. The series list gives a stale flag, and a stale series gives no rows and one warning |
+| `treasury_fiscal(series, start, end=None)`, `treasury_fiscal_series()` | Treasury's daily federal debt (Debt to the Penny) and its two parts, by id or name. The series list gives a stale flag, and a stale series gives no rows and one warning |
 | `ofr(series, start, end=None)`, `ofr_series()` | The OFR Short-term Funding Monitor (repo, money market funds, primary dealers, reference rates, Treasury yields) and the OFR Financial Stress Index, by id or name. The series list gives an `ended` flag (no value in the last 120 days), and an ended series gives no rows and one warning |
-| `eia(series, start, end=None)`, `eia_series(dataset=None, frequency=None)` | EIA energy data: monthly crude, product and Henry Hub spot prices and US crude production; weekly petroleum stocks, refinery utilization, product supplied and natural gas storage. By id or name; the series list filters by dataset or frequency |
-| `usda(series, start, end=None)`, `usda_series(dataset=None, frequency=None)` | USDA NASS agriculture data: the US production, yield, acreage and price received for corn, soybeans, wheat, cotton, cattle, hogs and milk, yearly and monthly; grain stocks and livestock inventories; slaughter, milk production, soybean crush and corn for fuel alcohol; and the NASS crop forecasts of corn, soybeans, wheat and cotton. By id or name; the series list filters by dataset or frequency |
+| `eia(series, start, end=None)`, `eia_series(dataset=None, frequency=None)` | EIA energy data: monthly crude, product and Henry Hub spot prices and US crude production; weekly petroleum stocks, refinery utilization, product supplied and natural gas storage. By id or name; the series list filters by dataset or frequency. The series list gives a stale flag, and a stale series gives no rows and one warning |
+| `usda(series, start, end=None)`, `usda_series(dataset=None, frequency=None)` | USDA NASS agriculture data: the US production, yield, acreage and price received for corn, soybeans, wheat, cotton, cattle, hogs and milk, yearly and monthly; grain stocks and livestock inventories; slaughter, milk production, soybean crush and corn for fuel alcohol; and the NASS crop forecasts of corn, soybeans, wheat and cotton. By id or name; the series list filters by dataset or frequency. The series list gives a stale flag, and a stale series gives no rows and one warning |
 | `dbnomics(series, start, end=None)`, `dbnomics_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). International macro series via DBnomics (OECD leading indicators and confidence, Eurostat, BIS, AMECO, World Bank and ECB). By id or name; a stale series gives no rows and one warning. The series list gives each series' country and a stale flag, and filters by dataset or frequency |
 | `census(series, start, end=None, dataset=None)`, `census_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). US Census Bureau data: the Annual Survey of Manufactures, the Business Dynamics Statistics, the Annual Survey of Public Pensions and monthly goods trade by end-use category. By id or name, with `dataset=` for an id in two datasets; the series list gives each series' table, an ended flag and a stale flag, and filters by dataset or frequency. An ended or a stale series gives no rows and one warning |
 | `ici(series, start, end=None)`, `ici_series(dataset=None, frequency=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). ICI weekly money market fund total net assets, for all funds, institutional and retail, by fund category. By id (`retail.total`) or name; the series list gives the 2 parts of each id and a stale flag, and filters by dataset or frequency. A stale series gives no rows and one warning. ICI data is for internal use only: the public outputs are synthetic |
@@ -167,7 +167,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `commodities(base, start, end=None, quote="USD")` | Commodity bars, in USD or any FX currency |
 | `crypto(base, start, end=None, quote="USD")` | Crypto bars, in USD or any FX currency |
 | `index(base, start, end=None, quote=None)` | Equity index bars, as stored or in any FX currency |
-| `sovereign_rating`, `sovereign_spread`, `country_risk_premium`, `equity_risk_premium` | Damodaran country risk data, each taking `(country=None, on=None, revision=None)` |
+| `sovereign_rating`, `sovereign_spread`, `country_risk_premium`, `equity_risk_premium` | Damodaran country risk data, each taking `(country=None, on=None, revision=None)`. When the newest edition is more than 15 months old, they give no rows and one warning |
 | `damodaran_editions()` | Every Damodaran edition and revision on record |
 | `list_schemas()`, `list_tables()`, `list_columns()`, `list_series()` | A catalog of what the database holds |
 | `check_fresh(series)` | Whether a series' latest point is recent enough for its frequency |
@@ -199,6 +199,10 @@ the stored tenors, and `cubic_par` can overshoot between them.
 - **Forgiving lookups.** Series, countries, commodities, coins and indexes match by id or name, ignoring case and
   extra spaces, and currencies by code in any case: `fred("DFF")`, `fred("dff")` and
   `fred(" effective FED funds rate ")` are the same call.
+- **No stale data.** A series is stale when today (US/Eastern) is after the end of its latest period plus a margin:
+  10 business days (daily), 45 days (weekly), 90 days (monthly), 120 days (quarterly) or 18 months (annual). The
+  value function then gives no rows and one warning; the series list still gives the series with `stale=True`.
+  Census keeps its own rule, Treasury yields stop after 10 business days and the Damodaran data after 15 months.
 
 ## Tests
 
