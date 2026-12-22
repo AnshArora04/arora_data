@@ -2,13 +2,14 @@
 data of the notebook, with the database faked."""
 import asyncio
 import re
+import warnings
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from arora_data import _db, growth
+from arora_data import _db, _fxconv, _readers, forex, growth
 
 # The tickers are prod labels. The rows are made up.
 SYNTHETIC = Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "fundamentals"
@@ -67,14 +68,15 @@ def test_a_ticker_with_no_rows_raises(db, call, sql, message, ticker, key):
 @pytest.mark.parametrize(("sql", "table"), [(growth._GROWTH_SQL, "financial_growth"),
                                             (growth._OWNER_SQL, "owner_earnings")])
 def test_each_read_selects_the_model_fields_by_ticker_and_period_oldest_first(sql, table):
-    fields = ", ".join(MODELS[sql].model_fields)
+    fields = ", ".join(f for f in MODELS[sql].model_fields if f not in ("quote", "quote_date"))
     assert sql == (f"SELECT {fields} FROM fundamentals.{table}"  # noqa: S608 - the expected text
                    " WHERE ticker = $1 AND period = $2 ORDER BY fiscal_year, fiscal_quarter")
 
 
 def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatch):
     # use() patches these globally: setting each to itself first makes monkeypatch restore them afterwards.
-    for obj, attr in [(_db, "_pool"), (growth, "_read")]:
+    for obj, attr in [(_db, "_pool"), (growth, "_read"), (forex, "_stored"), (_readers, "_read_prices"),
+                      (warnings, "formatwarning")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
     monkeypatch.syspath_prepend(str(SYNTHETIC))
@@ -96,5 +98,11 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
     assert asyncio.run(growth.financial_growth("MSFT")) != annual
     with pytest.raises(ValueError, match="^'ZZZZ' has no stored owner earnings$"):
         asyncio.run(growth.owner_earnings("ZZZZ"))
+    with pytest.warns(UserWarning, match="have no EUR rate"):  # the made-up pair starts in 2018
+        eur = asyncio.run(growth.owner_earnings("AAPL", quote="EUR"))
+    usd = asyncio.run(growth.owner_earnings("AAPL"))
+    assert [(r.date.year < 2018, r.owners_earnings) for r in eur] == [
+        (s.date.year < 2018, None if s.date.year < 2018 else _fxconv.times(s.owners_earnings or Decimal(0), Decimal("0.8")))
+        for s in usd]
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(_db._pool())

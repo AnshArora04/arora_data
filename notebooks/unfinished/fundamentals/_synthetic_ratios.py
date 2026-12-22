@@ -14,7 +14,10 @@ from __future__ import annotations
 import datetime as dt
 import os
 import random
+import warnings
 from decimal import Decimal
+
+import _synthetic_fx
 
 from arora_data import _db, ratios
 
@@ -28,7 +31,7 @@ AMOUNTS = {"market_cap", "enterprise_value", "working_capital", "invested_capita
            "net_current_asset_value", "free_cash_flow_to_equity", "free_cash_flow_to_firm"}
 _MODELS = {ratios._RATIOS_SQL: ratios.FinancialRatios, ratios._RATIOS_TTM_SQL: ratios.FinancialRatiosTtm,
            ratios._METRICS_SQL: ratios.KeyMetrics, ratios._METRICS_TTM_SQL: ratios.KeyMetricsTtm}
-_KEYS = {"ticker", "period", "fiscal_year", "date", "reported_currency"}
+_KEYS = {"ticker", "period", "fiscal_year", "date", "reported_currency", "quote", "quote_date"}
 
 
 def _value(rng: random.Random, field: str) -> Decimal:
@@ -55,7 +58,8 @@ async def _read(sql: str, ticker: str) -> list[dict]:
 
 def use() -> None:
     """Point the ratio and key metric functions at the synthetic data, unless ARORA_REAL_DATA=1, and print which data
-    is in use."""
+    is in use. Warnings print without the file path they come from."""
+    warnings.formatwarning = lambda message, category, *_, **__: f"{category.__name__}: {message}\n"
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)
         return
@@ -66,4 +70,5 @@ def use() -> None:
     # Every connection goes through _db._pool, so a read not replaced below fails here instead of showing real data.
     _db._pool = no_database
     ratios._read = _read
+    _synthetic_fx.use()
     print(SYNTHETIC)

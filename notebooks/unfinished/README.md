@@ -1063,8 +1063,9 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterl
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `_readers`. Batch 3 is open: a quote through `forex()`, with reported_currency of the
-row.
+**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote for the 10 amounts, with reported_currency of
+the row). Ratios and days are never converted. 6 rows of 1 company have market_cap and enterprise_value in USD under
+another label (docstring).
 
 **6. Human check:**
 
@@ -1131,8 +1132,8 @@ amount) confirmed. N1 for Backend: remove the annual owner-earnings call after t
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `_readers`. Batch 3 is open: a quote through `forex()`, with reported_currency of the
-row.
+**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote for the 4 amounts, with reported_currency of
+the row). average_ppe is not converted: it is not an amount for most rows.
 
 **6. Human check:**
 

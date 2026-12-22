@@ -18,14 +18,25 @@ The functions give the rows as the tables store them, with these rules:
 - The annual rows come oldest fiscal year first. A ticker can have two fiscal years on the same date (33 pairs in
   financial_ratios on 2026-12-19); the functions give both rows.
 - The TTM rows come oldest date first.
-- No quote: the TTM rows store no currency, and the annual amounts are not converted (the share of annual rows with a
-  reported_currency is not counted yet).
+- No quote for the TTM rows: they store no currency. The ratios have no amounts to convert.
+
+With quote (a currency that forex() can price), key_metrics() gives its 10 amounts in quote: market_cap,
+enterprise_value, graham_number and graham_net_net (for each share), working_capital, invested_capital,
+tangible_asset_value, net_current_asset_value, free_cash_flow_to_equity and free_cash_flow_to_firm. Each is the stored
+amount times forex(reported_currency, quote) at the close of date, or of the latest earlier day, for at most 7 days;
+quote_date names that day. A row already in quote stays as stored. A row with no such rate keeps its row with no
+amounts, and the call gives 1 warning. The ratios and days stay as stored. The 2 free cash flows are flows: they use the
+closing rate too, not the average rate of the year. Each row has a reported_currency (32,531 rows on 2026-12-22); a row
+with none makes a quote raise ValueError.
+Known exception: 1 company has market_cap and enterprise_value in USD in the 6 rows where its reported_currency is CAD
+(2026-12-22). The table has no price that shows this, thus a quote gives wrong values for these 2 fields there.
 """
 from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
 
+from arora_data import _fxconv
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
@@ -137,6 +148,14 @@ class KeyMetrics(_Annual):
     cash_conversion_cycle: Decimal | None
     free_cash_flow_to_equity: Decimal | None
     free_cash_flow_to_firm: Decimal | None
+    quote: str | None = None  # None: the stored amounts, in reported_currency
+    quote_date: dt.date | None = None
+
+
+# The amounts of KeyMetrics; the other fields are ratios and days.
+_AMOUNTS = _fxconv.Amounts((
+    "market_cap", "enterprise_value", "graham_number", "graham_net_net", "working_capital", "invested_capital",
+    "tangible_asset_value", "net_current_asset_value", "free_cash_flow_to_equity", "free_cash_flow_to_firm"))
 
 
 class KeyMetricsTtm(_Ttm):
@@ -165,7 +184,8 @@ class KeyMetricsTtm(_Ttm):
 def _sql(table: str, model: type[_Row], where: str, order: str) -> str:
     # The table, the columns (the model's fields) and the clauses are constants. Each table has a unique index that
     # starts with ticker.
-    return f"SELECT {', '.join(model.model_fields)} FROM fundamentals.{table} WHERE {where} ORDER BY {order}"  # noqa: S608 - constants only
+    columns = ", ".join(f for f in model.model_fields if f not in _fxconv.ADDED)
+    return f"SELECT {columns} FROM fundamentals.{table} WHERE {where} ORDER BY {order}"  # noqa: S608 - constants only
 
 
 _RATIOS_SQL = _sql("financial_ratios", FinancialRatios, "ticker = $1 AND period = 'annual'", "fiscal_year")
@@ -199,12 +219,18 @@ async def financial_ratios_ttm(ticker: str) -> list[FinancialRatiosTtm]:
     return [FinancialRatiosTtm(**r) for r in await _rows(_RATIOS_TTM_SQL, ticker, "TTM ratios")]
 
 
-async def key_metrics(ticker: str) -> list[KeyMetrics]:
+async def key_metrics(ticker: str, quote: str | None = None) -> list[KeyMetrics]:
     """The key metrics of ticker for each fiscal year, oldest first. Source: FMP, via fundamentals.key_metrics.
 
     ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    quote is None (the stored amounts) or a currency that forex() can price, such as "EUR": the amounts are then in
+    quote, and the ratios stay (see the module text). Another quote raises ValueError before the read.
     """
-    return [KeyMetrics(**r) for r in await _rows(_METRICS_SQL, ticker, "annual key metrics")]
+    quote = await _fxconv.check_quote(quote, "amounts")
+    rows = await _rows(_METRICS_SQL, ticker, "annual key metrics")
+    if quote is not None:
+        rows = await _fxconv.in_quote(rows, quote, _AMOUNTS, f"annual key metrics of {rows[0]['ticker']}")
+    return [KeyMetrics(**r) for r in rows]
 
 
 async def key_metrics_ttm(ticker: str) -> list[KeyMetricsTtm]:

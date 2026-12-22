@@ -14,7 +14,10 @@ from __future__ import annotations
 import datetime as dt
 import os
 import random
+import warnings
 from decimal import Decimal
+
+import _synthetic_fx
 
 from arora_data import _db, growth
 
@@ -24,7 +27,7 @@ SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 AMOUNTS = {"owners_earnings", "growth_capex", "maintenance_capex", "average_ppe"}
 _MODELS = {growth._GROWTH_SQL: growth.FinancialGrowth, growth._OWNER_SQL: growth.OwnerEarnings}
-_KEYS = set(growth._Period.model_fields)
+_KEYS = {*growth._Period.model_fields, "quote", "quote_date"}
 
 
 def _value(rng: random.Random, field: str) -> Decimal:
@@ -51,7 +54,8 @@ async def _read(sql: str, ticker: str, period: str) -> list[dict]:
 
 def use() -> None:
     """Point financial_growth() and owner_earnings() at the synthetic data, unless ARORA_REAL_DATA=1, and print which
-    data is in use."""
+    data is in use. Warnings print without the file path they come from."""
+    warnings.formatwarning = lambda message, category, *_, **__: f"{category.__name__}: {message}\n"
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)
         return
@@ -62,4 +66,5 @@ def use() -> None:
     # Every connection goes through _db._pool, so a read not replaced below fails here instead of showing real data.
     _db._pool = no_database
     growth._read = _read
+    _synthetic_fx.use()
     print(SYNTHETIC)

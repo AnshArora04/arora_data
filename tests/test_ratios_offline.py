@@ -2,13 +2,14 @@
 table and the synthetic data of the notebook, with the database faked."""
 import asyncio
 import re
+import warnings
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from arora_data import _db, ratios
+from arora_data import _db, _fxconv, _readers, forex, ratios
 
 # The tickers are prod labels. The rows are made up.
 FUNCTIONS = [
@@ -64,12 +65,14 @@ def test_a_ticker_with_no_rows_raises(db, fn, sql, model, kind, tail, ticker, ke
 
 @pytest.mark.parametrize(("fn", "sql", "model", "kind", "tail"), FUNCTIONS, ids=IDS)
 def test_each_read_selects_the_model_fields_from_its_table_oldest_first(fn, sql, model, kind, tail):
-    assert sql == f"SELECT {', '.join(model.model_fields)} FROM fundamentals.{tail}"  # noqa: S608 - the expected text
+    columns = [f for f in model.model_fields if f not in ("quote", "quote_date")]
+    assert sql == f"SELECT {', '.join(columns)} FROM fundamentals.{tail}"  # noqa: S608 - the expected text
 
 
 def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatch):
     # use() patches these globally: setting each to itself first makes monkeypatch restore them afterwards.
-    for obj, attr in [(_db, "_pool"), (ratios, "_read")]:
+    for obj, attr in [(_db, "_pool"), (ratios, "_read"), (forex, "_stored"), (_readers, "_read_prices"),
+                      (warnings, "formatwarning")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
     monkeypatch.syspath_prepend(str(SYNTHETIC))
@@ -86,5 +89,11 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
     assert asyncio.run(ratios.financial_ratios("MSFT")) != annual
     with pytest.raises(ValueError, match="^'ZZZZ' has no stored TTM ratios$"):
         asyncio.run(ratios.financial_ratios_ttm("ZZZZ"))
+    with pytest.warns(UserWarning, match="have no EUR rate"):  # the made-up pair starts in 2018
+        eur = asyncio.run(ratios.key_metrics("AAPL", quote="EUR"))
+    usd = asyncio.run(ratios.key_metrics("AAPL"))
+    assert [(r.date.year < 2018, r.market_cap) for r in eur] == [
+        (s.date.year < 2018, None if s.date.year < 2018 else _fxconv.times(s.market_cap or Decimal(0), Decimal("0.8")))
+        for s in usd]
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(_db._pool())

@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from arora_data import _db, growth, sync
+from arora_data import _db, _fxconv, growth, sync
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
 
@@ -39,7 +39,8 @@ def test_growth_gives_the_rows_of_the_table_oldest_first(call, table, model, per
     rows = query(f"SELECT * FROM fundamentals.{table} WHERE ticker = 'AAPL' AND period = $1"  # noqa: S608 - a constant table
                  " ORDER BY fiscal_year, fiscal_quarter", period)
     served = sync._sync(call)(" aapl ")
-    assert [r.model_dump() for r in served] == [{k: r[k] for k in model.model_fields} for r in rows]
+    stored = [k for k in model.model_fields if k not in _fxconv.ADDED]
+    assert [r.model_dump(include=set(stored)) for r in served] == [{k: r[k] for k in stored} for r in rows]
     assert len(served) >= 10 and {r["source"] for r in rows} == {"fmp"}
 
 

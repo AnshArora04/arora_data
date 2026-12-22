@@ -24,8 +24,15 @@ The functions give the rows as the tables store them, oldest fiscal year first, 
   share.
 - date is the end of the period. A ticker can have two fiscal years on the same date (11 pairs in owner_earnings on
   2026-12-19; in financial_growth 32 annual and 15 quarterly pairs on 2026-12-20); the functions give both rows.
-- No quote: financial_growth gives rates only, and the owner_earnings amounts are not converted (the share of rows
-  with a reported_currency is not counted yet).
+- financial_growth has no quote: it gives rates only.
+
+With quote (a currency that forex() can price), owner_earnings() gives owners_earnings, owners_earnings_per_share,
+growth_capex and maintenance_capex in quote: the stored amount times forex(reported_currency, quote) at the close of
+date, or of the latest earlier day, for at most 7 days; quote_date names that day. A row already in quote stays as
+stored. A row with no such rate keeps its row with no amounts, and the call gives 1 warning. average_ppe stays as stored,
+because it is not an amount for most rows. The amounts are flows of a quarter: they use the closing rate, not the average
+rate of the quarter. Each row has a reported_currency (108,869 rows on 2026-12-22); a row with none makes a quote raise
+ValueError.
 """
 from __future__ import annotations
 
@@ -33,6 +40,7 @@ import datetime as dt
 from decimal import Decimal
 from typing import Literal
 
+from arora_data import _fxconv
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
@@ -96,12 +104,19 @@ class OwnerEarnings(_Period):
     growth_capex: Decimal | None
     maintenance_capex: Decimal | None
     average_ppe: Decimal | None
+    quote: str | None = None  # None: the stored amounts, in reported_currency
+    quote_date: dt.date | None = None
+
+
+# average_ppe is not an amount for most rows (see the module text).
+_AMOUNTS = _fxconv.Amounts(("owners_earnings", "owners_earnings_per_share", "growth_capex", "maintenance_capex"))
 
 
 def _sql(table: str, model: type[_Row]) -> str:
     # The table and the columns (the model's fields) are constants. Each table has a unique index on
     # (ticker, period, fiscal_year, fiscal_quarter).
-    return (f"SELECT {', '.join(model.model_fields)} FROM fundamentals.{table}"  # noqa: S608 - constants only
+    columns = ", ".join(f for f in model.model_fields if f not in _fxconv.ADDED)
+    return (f"SELECT {columns} FROM fundamentals.{table}"  # noqa: S608 - constants only
             " WHERE ticker = $1 AND period = $2 ORDER BY fiscal_year, fiscal_quarter")
 
 
@@ -130,11 +145,17 @@ async def financial_growth(ticker: str, period: Period = "annual") -> list[Finan
     return [FinancialGrowth(**r) for r in await _rows(_GROWTH_SQL, ticker, period, f"{period} growth rates")]
 
 
-async def owner_earnings(ticker: str) -> list[OwnerEarnings]:
+async def owner_earnings(ticker: str, quote: str | None = None) -> list[OwnerEarnings]:
     """The owner earnings of ticker, oldest fiscal year first. Source: FMP, via fundamentals.owner_earnings.
 
     ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". All rows are quarterly: one fiscal quarter
     (fiscal_quarter 1 to 4), or an older row with fiscal_quarter 0 (see the module text). A ticker with no stored row
     raises ValueError.
+    quote is None (the stored amounts) or a currency that forex() can price, such as "EUR": the amounts are then in
+    quote (see the module text). Another quote raises ValueError before the read.
     """
-    return [OwnerEarnings(**r) for r in await _rows(_OWNER_SQL, ticker, "quarterly", "owner earnings")]
+    quote = await _fxconv.check_quote(quote, "amounts")
+    rows = await _rows(_OWNER_SQL, ticker, "quarterly", "owner earnings")
+    if quote is not None:
+        rows = await _fxconv.in_quote(rows, quote, _AMOUNTS, f"owner earnings of {rows[0]['ticker']}")
+    return [OwnerEarnings(**r) for r in rows]
