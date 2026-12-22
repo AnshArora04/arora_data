@@ -6,10 +6,11 @@ notebook is in the folder of the prod schema of its table: `indicators/` (census
 (cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and `ownership/`
 (institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe, sector_performance,
 valuation and enterprise_values), `fundamentals/` (the statements, statements_as_reported, the ratios and key metrics,
-financial_growth, owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers and the other 13
-reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price
-target functions and financial_ratings) and `sec_content/` (insider_trades, company_facts, current_reports and
-report_sections, the functions that read the content of SEC filings at call time).
+financial_growth, owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and
+the other 13 reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the
+2 price target functions and financial_ratings), `gov/` (beneficial_ownership, congress_trades and fmp_insider_trades)
+and `sec_content/` (insider_trades, company_facts, current_reports and report_sections, the functions that read the
+content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -1371,6 +1372,76 @@ The daily FMP rating of each ticker.
 
 **4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
 the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## beneficial_ownership(): gov/function_beneficial_ownership.ipynb
+
+The Schedule 13D and 13G reports under a ticker. own_only (operator decision of 2026-12-20): by default only the
+reports about the company of the ticker.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/beneficial_ownership_proof.md` (PASS,
+2026-12-20). The rows about other issuers are measured (8 % of the rows, 991 tickers); the default leaves them out. N1
+(the order ties) is fixed: transaction_hash is the last ORDER BY column.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
+facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## congress_trades(): gov/function_congress_trades.ipynb
+
+The STOCK Act trades of the Senate and the House.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/congress_trades_proof.md` (PASS,
+2026-12-20). G1: the House has few rows before 2024, and the FMP call shows that it is our gap (a per-ticker backfill
+for Backend, go-gated). N1 (the order ties) is fixed.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
+facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## fmp_insider_trades(): gov/function_fmp_insider_trades.ipynb
+
+The FMP insider transactions of a ticker, about the latest 500 to 600 for each.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/fmp_insider_trades_proof.md` (PASS,
+2026-12-20). G1: the cause of the short history is found (a paged backfill for Backend, go-gated). N1 (the order ties)
+is fixed; N2 (rows after today) is in the docstring.
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
+facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## cusip_tickers(): reference/function_cusip_tickers.ipynb
+
+The SEC and the OpenFIGI CUSIP maps of the 13F data. The notebook is synthetic until a person checks the OpenFIGI
+terms.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/cusip_tickers_proof.md` (PASS, 2026-12-20).
+D1 (the SEC map holds the old ticker after a rename, 18 active tickers, for Backend) and D2 (the SEC list is of
+2026q2).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
+facts of the Coverage report, with its corrections. Rerun after 1 to 3.
 
 **5. Human check:**
 
