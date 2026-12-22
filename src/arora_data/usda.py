@@ -79,16 +79,31 @@ from arora_data import _readers
 
 _TABLE = "indicators.usda"
 
-# The labels of the latest row of each series, and the first and latest dates that have a value. The table is
-# small (19,572 rows on 2026-12-04), thus one pass over it is fast.
+# The labels of the latest row of each series, and the first and latest dates that have a value. A skip scan
+# finds each (dataset, series_id) pair with one index probe. A cold read needs about 110 pages of the table: one pass
+# over all its rows needs 1,045 (2026-12-22), and sometimes hit the 5 s statement timeout of _db on a busy database.
 _SERIES_SQL = """
-SELECT series_id, dataset, l.name, l.units, l.frequency, l.category, d.first_date, d.latest_date
-  FROM (SELECT DISTINCT ON (dataset, series_id) dataset, series_id, series_name AS name, units, frequency, category
-          FROM indicators.usda WHERE provider = 'usda' ORDER BY dataset, series_id, date DESC) l
-  JOIN (SELECT dataset, series_id, min(date) FILTER (WHERE value IS NOT NULL) AS first_date,
-               max(date) FILTER (WHERE value IS NOT NULL) AS latest_date
-          FROM indicators.usda WHERE provider = 'usda' GROUP BY dataset, series_id) d USING (dataset, series_id)
- ORDER BY series_id, dataset
+WITH RECURSIVE s AS (
+    (SELECT dataset, series_id FROM indicators.usda WHERE provider = 'usda' ORDER BY dataset, series_id LIMIT 1)
+    UNION ALL
+    SELECT n.dataset, n.series_id FROM s
+     CROSS JOIN LATERAL (SELECT dataset, series_id FROM indicators.usda o
+                          WHERE o.provider = 'usda' AND (o.dataset, o.series_id) > (s.dataset, s.series_id)
+                          ORDER BY dataset, series_id LIMIT 1) n
+)
+SELECT s.series_id, s.dataset, l.series_name AS name, l.units, l.frequency, l.category,
+       f.date AS first_date, z.date AS latest_date
+  FROM s
+ CROSS JOIN LATERAL (SELECT series_name, units, frequency, category FROM indicators.usda o
+                      WHERE o.provider = 'usda' AND o.dataset = s.dataset AND o.series_id = s.series_id
+                      ORDER BY date DESC LIMIT 1) l
+  LEFT JOIN LATERAL (SELECT date FROM indicators.usda o
+                      WHERE o.provider = 'usda' AND o.dataset = s.dataset AND o.series_id = s.series_id
+                        AND value IS NOT NULL ORDER BY date LIMIT 1) f ON true
+  LEFT JOIN LATERAL (SELECT date FROM indicators.usda o
+                      WHERE o.provider = 'usda' AND o.dataset = s.dataset AND o.series_id = s.series_id
+                        AND value IS NOT NULL ORDER BY date DESC LIMIT 1) z ON true
+ ORDER BY s.series_id, s.dataset
 """
 
 _HINT = "USDA series: use an id or name from usda_series(), such as 'Corn price received'"
