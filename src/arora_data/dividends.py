@@ -1,19 +1,21 @@
 """The dividends of each stock: their dates, the amount per share and FMP's frequency label. Source: FMP, via
 market.dividends.
 
-The table holds one row for each ticker and ex-dividend date: 155,309 rows of 2,047 tickers on 2026-12-19, with
-ex-dates from 1970-01-19 to 2027-10-14. 533 rows have an ex-date after 2026-12-19: these are declared dividends.
+The table holds one row for each ticker and ex-dividend date: 193,761 rows of 2,530 tickers on 2026-12-22, with
+ex-dates from 1970-01-19 to 2027-12-15. 610 rows have an ex-date after 2026-12-22: these are declared dividends.
 dividends() gives the rows as the table stores them, with these rules:
 - dividend is the amount per share on the ex-date, before any later split. adj_dividend is that amount adjusted for
   the splits after the ex-date, as FMP gives it. Thus a dividend of 0.80 before a 4:1 split has adj_dividend 0.20
   (made-up values). After a reverse split adj_dividend is larger. adj_dividend changes after each new split. It is
   None in 2 rows. For some tickers FMP uses another split list than market.stock_splits: then adj_dividend is not
   dividend divided by the later ratios of splits() (up to 2.5 times, Coverage proof of 2026-12-20).
-- record_date, payment_date and declaration_date can be None (10,186, 9,756 and 22,992 rows on 2026-12-19).
-- yield_pct is FMP's dividend yield in percent (1.0 is 1 %). It is None in 441 rows. Special dividends give very
+- In 189 ETF rows with an ex-date before a split, FMP's dividend is already split-adjusted (it equals adj_dividend),
+  thus it is not the amount that the fund paid (Coverage re-proof of 2026-12-21, D1; a fix at load is open).
+- record_date, payment_date and declaration_date can be None (11,925, 11,504 and 33,216 rows on 2026-12-22).
+- yield_pct is FMP's dividend yield in percent (1.0 is 1 %). It is None in 442 rows. Special dividends give very
   high values: 18 rows are above 100.
-- frequency is FMP's label, for example Quarterly (141,064 rows), Monthly, Semi-Annual, Annual, Weekly, Special or
-  Irregular. It is None in 336 rows.
+- frequency is FMP's label, for example Quarterly (155,250 rows), Monthly, Semi-Annual, Annual, Weekly, Special or
+  Irregular. It is None in 458 rows.
 - A ticker with no row gives []: the table has no list of the tickers that pay no dividend.
 - No quote argument: the table stores no currency for the amounts.
 """

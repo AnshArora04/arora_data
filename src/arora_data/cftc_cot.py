@@ -9,22 +9,22 @@ The contracts are the contracts that panels.snapshots holds. The main repo's CFT
 table, thus a contract that the main repo adds needs no change here. cftc_cot_series() gives the dataset, first and
 latest report dates and stale flag of each contract.
 
-The datasets on 2026-12-11. A "_futures" dataset is the futures-only report, and a "_combined" dataset is the
-futures-and-options combined report:
-- "cot_legacy_futures" from 1986-01-15, 966 contracts, and "cot_legacy_combined" from 2026-11-10, 404 contracts: the
+The datasets on 2026-12-20 (Coverage main_cftc_cot_proof.md). A "_futures" dataset is the futures-only report, and a
+"_combined" dataset is the futures-and-options combined report:
+- "cot_legacy_futures" from 1986-01-15, 971 contracts, and "cot_legacy_combined" from 2026-06-16, 444 contracts: the
   legacy report. The groups are "commercial", "noncommercial", "nonreportable" and "total".
-- "cot_disaggregated_futures" from 2006-06-13, 664 contracts, and "cot_disaggregated_combined" from 2026-11-10, 305
+- "cot_disaggregated_futures" from 2006-06-13, 666 contracts, and "cot_disaggregated_combined" from 2026-06-16, 332
   contracts: the disaggregated report. The groups are "producer_merchant", "swap_dealer", "managed_money",
   "other_reportable", "total_reportable", "nonreportable" and "total".
-- "cot_tff_futures" and "cot_tff_combined", both from 2026-11-10, 99 contracts each: the Traders in Financial Futures
+- "cot_tff_futures" (110 contracts) and "cot_tff_combined" (112), both from 2026-06-16: the Traders in Financial Futures
   (TFF) report. The groups are "dealer", "asset_manager", "leveraged_funds", "other_reportable", "total_reportable",
   "nonreportable" and "total".
-The combined and TFF datasets have no report before 2026-11-10.
+The combined and TFF datasets start on 2026-06-16 (the weekly 180-day read); their older history is not held.
 
 A contract is its CFTC contract market code, for example "001602" (CBOT wheat) or "067651" (NYMEX WTI crude oil). The
-table does not hold the contract names now: find a code in the CFTC report, at https://www.cftc.gov. A code can be in
-up to 4 datasets (for example "001602" is in the legacy and disaggregated reports, futures only and combined): then
-give dataset=.
+names, units and commodity of each code are in cftc_contracts() (panels.cftc_contracts). A code can be in up to 4
+datasets (for example "001602" is in the legacy and disaggregated reports, futures only and combined): then give
+dataset=.
 
 The functions give the rows as the table stores them, with these rules:
 - One row for each report date and trader group. long, short and spread are the open positions of the group. The

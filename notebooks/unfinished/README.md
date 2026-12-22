@@ -3,15 +3,16 @@
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
 library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each
 notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici), `panels/`
-(cftc_cot), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings) and `ownership/`
-(institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe, sector_performance,
-valuation and enterprise_values), `fundamentals/` (the statements, statements_as_reported, the ratios and key metrics,
-financial_growth, owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and
-the other 13 reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the
-2 price target functions and financial_ratings), `gov/` (beneficial_ownership, congress_trades and
-fmp_insider_trades), `transcripts/` (transcripts and transcripts_series), `news/` (news) and `sec_content/`
-(insider_trades, company_facts, current_reports and report_sections, the functions that read the content of SEC
-filings at call time).
+(cftc_cot and cftc_contracts), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings)
+and `ownership/` (institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe,
+sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
+`fundamentals/` (the statements, statements_as_reported, the ratios and key metrics, financial_growth, owner_earnings
+and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 13 reference
+functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price target
+functions and financial_ratings), `gov/` (beneficial_ownership, congress_trades and fmp_insider_trades), `events/`
+(earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
+transcripts_series), `news/` (news) and `sec_content/` (insider_trades, company_facts, current_reports and
+report_sections, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -48,8 +49,9 @@ DBnomics run). On 2026-12-21 that hides 53 of the 68 series, the same 53 as the 
 
 **1. Desired coverage** (the report's gaps that DBnomics has now, ranks 1 to 6):
 
-- [ ] 1. Euro-area core HICP, year on year (ECB): 1 series, 357 values.
-- [ ] 2. HICP, year on year, for DE, FR, IT, ES and NL (ECB): 5 series, 1,785 values.
+- [x] 1. Euro-area core HICP, year on year (ECB): 1 series, 357 values. Loaded by DBN-ADD (#323);
+      `reports/coverage_2026-12-20/main_dbnomics_proof.md`.
+- [x] 2. HICP, year on year, for DE, FR, IT, ES and NL (ECB): 5 series, 1,785 values. Loaded by DBN-ADD (#323).
 - [ ] 3. UK CPI and UK core CPI, year on year (ONS): 2 series, 908 values.
 - [ ] 4. UK unemployment rate and UK GDP, quarter on quarter (ONS): 2 series, 953 values.
 - [ ] 5. Japan CPI: headline, core and core-core (Statistics Japan): 3 series, 2,046 values.
@@ -63,7 +65,8 @@ stale flag. Replaced by the operator on 2026-12-20: `dbnomics()` does not serve 
 **2. Backend clean** (findings of the report):
 
 - [ ] A (high). The weekly upsert sets `ingested_at` on all the rows, thus the freshness check cannot see a stopped
-      series. The check must be done for each series.
+      series. The check must be done for each series. 2026-12-20: partly closed, #323 added a daily stall check for
+      each series (info level).
 - [ ] B (medium). RBA dates are the end of the period, and RBA series have future periods with no value. The parser
       must use the start of the period.
 - [ ] C (low). The parser stores each "NA" as a row with a NULL value (185 rows on 2026-11-27).
@@ -79,7 +82,10 @@ stale flag. Replaced by the operator on 2026-12-20: `dbnomics()` does not serve 
 
 The low and info findings (C, D, E, G, I, J) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [ ] a new proof after DBN-ADD.
+**3. Coverage proof:** [ ] a new proof after 1 and 2. Interim proof:
+`reports/coverage_2026-12-20/main_dbnomics_proof.md` (PASS for the function, 2026-12-20). Waits for Backend: gaps 3 to
+6, and direct sources for the 53 hidden series (DBNOMICS-REPLACE); target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 2.
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example ONS)
 needs a country rule in `dbnomics._AREA`; the prod test fails until it has one.
@@ -125,9 +131,10 @@ The operator can drop a gap in writing. FRED holds 12 Census series already (for
 - [x] A (high). Done in CEN-ADD (the year walk, 2023 loaded on 2026-11-30). The BDS beat could not advance:
       `time=from X` gave only 2022, and `time=2023` gave HTTP 204. The fix was `YEAR=` with a probe for the latest
       year, then the 2023 backfill.
-- [ ] B (high). The freshness check cannot see a stall: each weekday run writes all the rows again, thus
+- [x] B (high). The freshness check cannot see a stall: each weekday run writes all the rows again, thus
       `max(ingested_at)` is always new. Add a budget for each table (trade about 45 days, annual about 400 days) or a
-      rule on `max(date)` for each series. Mark ASM as ended in the catalog.
+      rule on `max(date)` for each series. Mark ASM as ended in the catalog. Closed by the CEN-ADD stall check on the
+      4 tables (`reports/coverage_2026-12-20/main_census_proof.md`).
 - [x] C (medium). The trade fetch started at 2013-01, but the API has 2010-01. Done in CEN-ADD (2010-01
       loaded).
 - [ ] D (medium, only with gap 6). The parser drops quarterly `YYYY-Qn` dates with no error.
@@ -148,8 +155,9 @@ The operator can drop a gap in writing. FRED holds 12 Census series already (for
 The conditional findings (D to G) close with their gaps. The low and info findings (H to K) close with a fix, or when
 the operator drops them in writing.
 
-**3. Coverage proof:** [ ] A proof after CEN-ADD passed 2026-11-30 (59/59, 3,812 rows); the final proof is due
-after conditions 1 and 2.
+**3. Coverage proof:** [ ] A proof after CEN-ADD passed 2026-11-30 (59/59, 3,812 rows); the final proof is due after
+conditions 1 and 2. Interim proof: `reports/coverage_2026-12-20/main_census_proof.md` (PASS, 2026-12-20). Waits for
+Backend: gaps 3 to 10; target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 3.
 
 **4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-11-30). A new census
 table (for example for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new
@@ -191,12 +199,14 @@ The operator can drop a gap in writing.
 
 **2. Backend clean** (findings of the report):
 
-- [ ] A (high). The licence text of the registry and of the `ici` provider row says "publicly released; reuse with
-      attribution". The ICI terms say personal use only, no mirror, and reuse only with the permission of ICI.
+- [x] A (high). The licence text of the registry and of the `ici` provider row says "publicly released; reuse with
+      attribution". The ICI terms say personal use only, no mirror, and reuse only with the permission of ICI. Closed:
+      main repo e502805 (2026-11-29) changed the text (`reports/coverage_2026-12-20/main_ici_proof.md`).
 - [ ] B (high). `commercial_ok=False` stops only the scheduled sweep. `load_ici_file.py` writes to prod with no
       licence check. Document the manual load as an exception, or make the loader refuse.
-- [ ] C (medium). The weekly load is 4 weeks behind, and a long miss loses data for ever. Load the current file (gap
-      1). This is a process fix: the reminder email already runs.
+- [x] C (medium). The weekly load is 4 weeks behind, and a long miss loses data for ever. Load the current file (gap
+      1). This is a process fix: the reminder email already runs. Closed: the table was current on 2026-12-20 (the
+      same proof). The load is still by hand.
 - [ ] D (medium). The table-age monitor did not open an issue, although the table is about 700 hours old against a
       240-hour budget. Nobody found the cause yet.
 - [ ] E (low). The parser gives only the total net assets, not the `# Classes` cells, and the registry declares no
@@ -212,7 +222,9 @@ The operator can drop a gap in writing.
 
 The low and info findings (E to I) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Interim proof:
+`reports/coverage_2026-12-20/main_ici_proof.md` (PASS, 2026-12-20). Waits for Control (the licence and the scope of
+gaps 2 to 9), then Backend; target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 4.
 
 **4. Notebook, docstring and tests:** [ ] the synthetic rerun and the update for the new data. A new ICI dataset (for
 example the fund flows) needs its synthetic data in `notebooks/_synthetic.py` first, because the notebook must not
@@ -227,8 +239,8 @@ Coverage report: `reports/coverage_2026-11-28/cftc.md`. Plan row: none on the bo
 `panels.snapshots` holds the CFTC futures-only legacy report (965 contracts, from 1986-01-15) and the disaggregated
 report (663 contracts, from 2006-06-13), to 2026-11-17. The values that Coverage compared are equal to the CFTC.
 On 2026-12-11 it also holds the TFF report and the futures-and-options combined reports (legacy, disaggregated and
-TFF), from 2026-11-10 only, to 2026-12-01: 6 datasets. Coverage has not compared these new rows.
-The table holds no contract name, so the functions use the CFTC contract code only. CFTC data is in the public
+TFF), from 2026-06-16 only (Coverage main_cftc_cot_proof.md, 2026-12-20): 6 datasets. cftc_contracts() gives the
+contract names, units and commodity of each code (panels.cftc_contracts). CFTC data is in the public
 domain, thus the notebook shows real values. `cftc_cot()` gives no rows and one warning for a stale contract
 (operator, 2026-12-20).
 
@@ -236,8 +248,10 @@ domain, thus the notebook shows real values. `cftc_cot()` gives no rows and one 
 
 - [ ] 1 (high). The Traders in Financial Futures (TFF) report, futures only: 47,517 rows from 2006-06-13, 109
       contracts now. One component map and one source, with the same parser. 2026-12-11: `cot_tff_futures` holds
-      99 contracts from 2026-11-10 only; the history from 2006-06-13 is not held.
-- [ ] 2 (high). The contract name, units and commodity: in each CFTC row, but not stored. The text needs a place
+      99 contracts from 2026-11-10 only; the history from 2006-06-13 is not held. 2026-12-20: 110 contracts from
+      2026-06-16 (the 180-day read); the older history is not held.
+- [x] 2 (high). The contract name, units and commodity: in each CFTC row, but not stored. Done: CFTC-ADD stores them
+      in panels.cftc_contracts, and cftc_contracts() gives them (integration wave 6). The text needs a place
       outside `measures` (a reference table, which is a migration). Then `cftc_cot()` can find a contract by name.
 - [ ] 3 (medium). The number of traders of each group: not stored, and it cannot be derived. 2026-12-11: stored in
       `measures` (`traders_long`, `traders_short`, `traders_spread`, and `traders` in the `total` group), but
@@ -246,7 +260,8 @@ domain, thus the notebook shows real values. `cftc_cot()` gives no rows and one 
       `measures` of the `total` group (`top4_gross_long` to `top8_net_short`), but `cftc_cot()` does not give them.
 - [ ] 5 (medium). The futures-and-options combined reports (legacy from 1995, disaggregated, TFF): not held.
       2026-12-11: `cot_legacy_combined` (404 contracts), `cot_disaggregated_combined` (305) and `cot_tff_combined`
-      (99) hold the reports from 2026-11-10 only; the history is not held.
+      (99) hold the reports from 2026-11-10 only; the history is not held. 2026-12-20: 444, 332 and 112 contracts from
+      2026-06-16; the older history is not held.
 - [x] 6 (low). The supplemental report of index traders (CIT) for 13 agricultural contracts: not held.
       Dropped by the operator in writing, 2026-11-28.
 - [x] 7 (low). The old-crop and other-crop splits: not held. Dropped by the operator in writing, 2026-11-28.
@@ -275,7 +290,10 @@ The operator can drop a gap in writing.
 
 The low and info findings (B to H) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Interim proof:
+`reports/coverage_2026-12-20/main_cftc_cot_proof.md` (PASS for the values, 2026-12-20). Waits for Backend (the TFF and
+combined history) and Functions (gaps 3 and 4 are stored but not given; X1, `cftc_cot_series()` is near the 5 s
+statement timeout); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 5.
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example TFF)
 needs its trader groups in `tests/test_prod.py` `_COT_GROUPS`, and a stored name needs a name lookup in `cftc_cot()`.
@@ -357,9 +375,9 @@ The operator can drop a gap in writing.
 
 The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [x] `reports/coverage_2026-12-10/filings.md` (2026-12-10): PASS. The history is equal to
-the SEC's for 3,611 of 3,611 tickers, the 146 foreign filers have rows, the new fields have only 4 known blanks, and
-0 rows have the legacy form "13F".
+**3. Coverage proof:** [x] `reports/coverage_2026-12-10/filings.md` (2026-12-10): PASS. The history is equal to the
+SEC's for 3,611 of 3,611 tickers, the 146 foreign filers have rows, the new fields have only 4 known blanks, and 0
+rows have the legacy form "13F". Newest proof: `reports/coverage_2026-12-20/main_filings_proof.md` (PASS, 2026-12-20).
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05). [x] The rerun after
 FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
@@ -424,7 +442,9 @@ The operator can drop a gap in writing.
 
 The low and info findings (C to L) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Waits for Backend (the FDA history,
+the late recalls, the NHTSA refresh); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 7. Not changed by
+the loads of 2026-12-20 and 2026-12-21.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
@@ -443,9 +463,9 @@ notebook shows real values.
 
 **1. Desired coverage** (the report's gaps, ranks 1 to 6):
 
-- [ ] 1. The ETF filings that the nightly job missed after the SEC ticker map changed: MDAA, ESBG and BIOY (filed
+- [x] 1. The ETF filings that the nightly job missed after the SEC ticker map changed: MDAA, ESBG and BIOY (filed
       11-20 to 11-25), and possibly MID. 6 live ETFs will miss their next filing (ESBG, MDAA, BIOY, USEW, TOAK, TSPX).
-      Finding A.
+      Finding A. Closed by HOLD-A (`reports/coverage_2026-12-20/main_holdings_proof.md`, section 1).
 - [ ] 2. The 573 trading ETFs that are not in the SEC ticker map: they have only the FMP rows of 07-13. 3 of 3
       checked file N-PORT as their own series with no ticker. Finding B.
 - [ ] 3. The ETF history before 2026: about 46,000 filings and 11M rows (estimate; EDGAR has about 12.3 reports for
@@ -461,8 +481,9 @@ not a gap.
 
 **2. Backend clean** (findings of the report):
 
-- [ ] A (medium). The nightly ETF job finds an ETF only through the SEC ticker map. When the map drops an ETF or
+- [x] A (medium). The nightly ETF job finds an ETF only through the SEC ticker map. When the map drops an ETF or
       points it to a new series with no filings, the job misses its filings. Use the (CIK, series) of the ledger.
+      Fixed by HOLD-A, the ledger fallback (the same proof).
 - [ ] B (medium). 573 trading ETFs are not in the SEC ticker map, thus they never get SEC rows. Add a second series
       lookup (the series name in the trust's header).
 - [ ] C (medium). The ETF history holds 2.6 quarters for each ETF; EDGAR has about 12.3. Decide if the deep history
@@ -490,7 +511,10 @@ not a gap.
 
 The low and info findings (D to P) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Interim proof:
+`reports/coverage_2026-12-20/main_holdings_proof.md` (PASS, 2026-12-20; N1: `fund_holdings_series()` took 5.3 s with
+its connection, near the 5 s timeout, for Functions). Waits for Backend (gap 2) and a decision on gap 3 (the deep
+history); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 8.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
@@ -555,7 +579,8 @@ The operator can drop a gap in writing. A full SEC rebuild of the FMP quarters o
 
 The low and info findings (E to N) close with a fix, or when the operator drops them in writing.
 
-**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads.
+**3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Waits for Backend (gaps 1 to 6: the
+CIK drift and the tickers of the SEC rows first); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 9.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06).
 
@@ -580,7 +605,9 @@ SEC rows. SEC data is public, thus the notebook shows real values.
       `filings.sec_companies` filled by the poll (first on 2026-12-09).
 - [x] 3. The SIC code of a polled ticker with no in-scope filing (PFBC, TLWR, VRSA; gap 1, finding A). Main repo
       #356 and #357 store the SEC tickers in `filings.sec_companies`, and arora_data reads them first (2026-12-11).
-- [ ] 4. Renamed tickers (BKH, KPTI, RLYB; gap 2, finding B).
+- [ ] 4. Renamed tickers (BKH, KPTI, RLYB; gap 2, finding B). 2026-12-22: the 3 are inactive in the registry
+      (`industry()` still finds BKH through its filings). Still open: 15 active tickers in no
+      `filings.sec_companies` row (`reports/coverage_2026-12-20/main_industry_proof.md`, N1).
 - Not available from SEC: a SIC code for BDCs, closed-end funds and banks that file with their bank regulator (63
   CIKs, 74 tickers on 2026-12-09), for example PFBC (Preferred Bank). SEC gives `sic` "" or "0000", and
   `industry()` gives `sic_code` None. Also not available: SIC history (SEC gives only the current SIC) and NAICS codes.
@@ -590,14 +617,18 @@ SEC rows. SEC data is public, thus the notebook shows real values.
 
 - [x] A (medium). No ticker to CIK link except `filings.filings`. Fixed: main repo #356 (migration 150) and #357 store
       the SEC tickers; arora_data `industry()` reads them first, with `filings.filings` as the fallback.
-- [ ] B (medium). Renamed registry tickers stay active, and the poll skips them.
-- [ ] C (low). A missing `sic` key wipes the stored code. Main repo #357 says that it fixes this; not yet checked.
+- [ ] B (medium). Renamed registry tickers stay active, and the poll skips them. 2026-12-22: the 3 tickers of the
+      report are inactive now; the general rule for renames is not built.
+- [x] C (low). A missing `sic` key wipes the stored code. Main repo #357 says that it fixes this; not yet checked.
+      Checked in the code by Coverage (`reports/coverage_2026-12-20/main_industry_proof.md`): fixed.
 - [ ] D (low). `sec_companies` rows never leave, so `industries()` counts keep CIKs of tickers that left.
 - [ ] E, F, G (info).
 - [x] H (low, Functions). The `industry.py` text: the docstrings, the note and the `ValueError` text now give the
       real state (2026-12-11).
 
-**3. Coverage proof:** [ ] a Coverage proof after the findings are closed.
+**3. Coverage proof:** [ ] a Coverage proof after the findings are closed. Interim proof:
+`reports/coverage_2026-12-20/main_industry_proof.md` (PASS, 2026-12-20). Waits for Backend (B, D and N1); target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 10.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06). [ ] A rerun after
 `filings.sec_companies` has rows. The rerun of 2026-12-11 shows PFBC, VRSA and TLWR.
@@ -663,14 +694,15 @@ reads the main document, the filing header and each EX-99 exhibit of each 8-K at
 2026-12-18). The filing list and the item codes come from `filings.filings`. SEC data is public, thus the notebook
 shows real values.
 
-**1. Desired coverage:** [ ] the P4 pilot: 100 8-Ks of 10 tickers (about 300 SEC calls, a go of the operator). Gate:
-the item headings give the item codes of `filings.filings` (rule E2) on at least 95 % of the filings, and each
-refusal is listed with its rule.
+**1. Desired coverage:** [x] the P4 pilot (2026-12-20, a go of the operator): 100 8-Ks of 10 tickers, 255 SEC calls.
+`reports/functions_onDemand_2026-12-18/pilot_p4/RESULT.md`: the gate passes (the item headings give the item codes on
+95 of 98 judged filings, 96.9 %), and the 2 refusals are listed with their rules.
 
 **2. Backend clean:** [x] nothing to load. The main repo stores only the item codes (`filings.filings.items`).
 
-**3. Coverage proof:** [ ] the function output for a sample against the SEC files (item codes, exhibit types and
-text sizes).
+**3. Coverage proof:** [x] `reports/coverage_2026-12-20/main_current_proof.md` (P4-PROOF, 2026-12-20): PASS. 191 of
+191 item rows and 31 of 31 exhibit rows against the SEC files of the pilot. 2 low notes are open for Functions: P4-N1
+(a full-submission `.txt` keeps the SEC header block) and P4-N2 (its last item runs over the attached exhibits).
 
 **4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
 code and the offline tests are in P4 (no SEC call). Test fixtures: the real main document and EX-99.1 of the AAPL 8-K
@@ -690,7 +722,9 @@ all asked sections found on at least 95 % of the reports, and each failure liste
 
 **2. Backend clean:** [x] nothing to load. The main repo stores only the list of the filings.
 
-**3. Coverage proof:** [ ] the function output for a sample against the SEC files (section boundaries and text sizes).
+**3. Coverage proof:** [ ] the function output for a sample against the SEC files (section boundaries and text sizes),
+after the pilot. Interim proof on 1 saved 10-K: `reports/coverage_2026-12-20/main_sections_proof.md` (PASS,
+2026-12-20).
 
 **4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
 code and the offline tests are in P5 (no SEC call). Test fixture: the real main document of the AAPL 10-K
@@ -704,51 +738,58 @@ The bars as the table stores them (raw), with the 2 adjustment factors of FMP. q
 close in another currency with forex(); a bar before the first rate, or with no rate in the 7 days up to it, stays
 with no prices and a warning (operator decisions of 2026-12-20). The synthetic data has one made-up pair, EURUSD from 2000-01-03.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_proof.md` (PASS on values, row counts,
-order and a 10:1 split, 2026-12-20). 2 data gaps for Control: D1a, the history from 1990 is only for the tickers of
-the P3 backfill plan (47 active tickers start in 2026-10 to 12, 165 delisted tickers have no bar); D1b, 21 active
-tickers start years after `price_history`, because the raw FMP series starts there.
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_proof.md` (PASS on values, row
+counts, order and a 10:1 split, 2026-12-20). 2 data gaps for Control: D1a, the history from 1990 is only for the
+tickers of the P3 backfill plan (47 active tickers start in 2026-10 to 12, 165 delisted tickers have no bar); D1b, 21
+active tickers start years after `price_history`, because the raw FMP series starts there. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 15 (a proposal of Coverage). Open (Backend): D1a, the active
+tickers with a short history and the delisted tickers with no bar.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: a ticker that enters the price universe later gets no history (only the nightly 7
+days); one renamed ticker has its history under the old symbol (re-proof of 2026-12-21, U2: Control decides).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after the load.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-18. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-18. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
 ## dividends(): market/function_dividends.ipynb
 
-155,309 rows of 2,047 tickers on 2026-12-19, ex-dates from 1970-01-19 to 2027-10-14 (533 declared dividends).
+193,761 rows of 2,530 tickers on 2026-12-22 (after the ETF load), ex-dates from 1970-01-19 to 2027-12-15.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/dividends_proof.md` (PASS on values, row
 counts, order and the docstring counts, 2026-12-20). 1 docstring deviation (D1): for one ticker, adj_dividend is not
-dividend divided by the later split ratios in most of its rows.
+dividend divided by the later split ratios in most of its rows. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 16 (a proposal of Coverage). Open (Control or the operator
+decides): D1 of the ETF re-proof, 189 ETF rows with the amount already split-adjusted.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the units fix at load for these rows.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] the ETF rows are proved (`reports/coverage_2026-12-21/reproof_etf_dividends.md`: PASS for
+the rows and dates, 3 findings on the FMP amounts); a new proof after the D1 decision.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
 ## splits(): market/function_splits.ipynb
 
-6,413 rows of 1,775 tickers on 2026-12-19, dates from 1930-05-25 to 2026-12-21.
+6,602 rows of 1,926 tickers on 2026-12-22 (after the ETF load), dates from 1930-05-25 to 2026-12-21.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/splits_proof.md` (PASS on values, row counts,
-order, the docstring counts and the price check, 2026-12-20; 0 deviations). Gap table: 74 tickers were last written from
-May to November (probably delisted; not checked one by one).
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/splits_proof.md` (PASS on values, row
+counts, order, the docstring counts and the price check, 2026-12-20; 0 deviations). Gap table: 74 tickers were last
+written from May to November (probably delisted; not checked one by one). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 17 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof of the ETF splits, loaded on 2026-12-21 after the proof (189 rows more).
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -756,18 +797,19 @@ the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
 
 219,423 rows in each table on 2026-12-20 (after the re-sync of 2026-12-20), 11 sectors on 3 exchanges, from 1999-12-02.
 
-**1. Desired coverage:** [ ] Coverage reports: `reports/coverage_2026-12-20/sector_pe_proof.md` and
+**1. Desired coverage:** [x] Coverage reports: `reports/coverage_2026-12-20/sector_pe_proof.md` and
 `reports/coverage_2026-12-20/sector_performance_proof.md` (PASS on values, row counts, order and the docstring counts,
 2026-12-20, on the 220,357 rows before the re-sync). Deviations: S1, 934 rows on days with no trading (gone after the
 re-sync of 2026-12-20); S2, the AMEX pairs miss trading days; S3, the stored history was older than the current FMP
-series (the re-sync wrote it again). A new proof of the re-synced tables is necessary.
+series (the re-sync wrote it again). A new proof of the re-synced tables is necessary. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 19 and 20 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof of the 2 tables after the re-sync of 2026-12-20.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -776,16 +818,18 @@ the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
 401,017 rows of 3,699 tickers on 2026-12-19, from 2026-04-10. 2026-08-06 has no rows, and April to July have few days
 (findings file of 2026-12-19).
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/valuation_proof.md` (PASS on values, row
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/valuation_proof.md` (PASS on values, row
 counts, order and the docstring counts, 2026-12-20). 1 small docstring deviation (D1): 2026-08-04 and 2026-08-05 are
-partial days (2,747 and 5 rows, against about 3,100 on the other days).
+partial days (2,747 and 5 rows, against about 3,100 on the other days). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 21 (a proposal of Coverage). No gap that a load can close: the
+lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -796,14 +840,16 @@ the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/enterprise_values_proof.md` (PASS on
 values, row counts, order and the EV identity, 2026-12-20). Gap G1: the main repo asks FMP for 10 annual values only,
 thus no quarterly rows and no years before about 2016. Docstring note N1: for some companies the stock_price is never
-the close of its fiscal year end.
+the close of its fiscal year end. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 18 (a proposal of
+Coverage). Open (Backend): the full FMP depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21), and
+quarterly rows.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -814,15 +860,17 @@ another currency at the rate of the period end, with the 7-day carry rule of for
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/income_statements_proof.md` (PASS on
 values, row counts and order, 2026-12-20). Gaps G1 (about 10 years of history only) and G2 (3 FMP fields not held).
-Findings F2 and F3 confirmed.
+Findings F2 and F3 confirmed. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 22 (a proposal of
+Coverage). Open (Backend): G1, the full FMP depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2,
+the FMP fields not held.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3. The
-notebook has no quote cell yet: its synthetic data has no forex pair.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
 **5. Human check:**
 
@@ -831,15 +879,17 @@ notebook has no quote cell yet: its synthetic data has no forex pair.
 163,124 rows of 3,689 tickers on 2026-12-19, period ends from 1983-06-30. quote as for income_statements().
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/balance_sheets_proof.md` (PASS,
-2026-12-20). Gaps G1 (depth) and G2 (4 FMP fields not held). Docstring correction N1 (73 rows at most) is in.
+2026-12-20). Gaps G1 (depth) and G2 (4 FMP fields not held). Docstring correction N1 (73 rows at most) is in. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 23 (a proposal of Coverage). Open (Backend): G1, the full FMP
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP fields not held.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3. The
-notebook has no quote cell yet: its synthetic data has no forex pair.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
 **5. Human check:**
 
@@ -849,15 +899,17 @@ notebook has no quote cell yet: its synthetic data has no forex pair.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/cash_flow_statements_proof.md` (PASS,
 2026-12-20). Gaps G1 (depth) and G2 (2 FMP fields not held). F4 confirmed (one annual row with a period end after
-today). Docstring corrections N1 (67 rows) and N2 (2,948 groups) are in.
+today). Docstring corrections N1 (67 rows) and N2 (2,948 groups) are in. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 24 (a proposal of Coverage). Open (Backend): G1, the full FMP
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP fields not held.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: F4, one row dated after today.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3. The
-notebook has no quote cell yet: its synthetic data has no forex pair.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
 **5. Human check:**
 
@@ -867,14 +919,16 @@ The 8 as-reported tables, about 3,300 tickers on 2026-12-19, fiscal years from 2
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/statements_as_reported_proof.md` (PASS,
 2026-12-20). Gap G1: the quarterly rows are about 10 years only. Note N1 (fewer Q4 rows) is in the docstring; note N2
-(tickers with no as-reported rows).
+(tickers with no as-reported rows). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 25 (a proposal of
+Coverage). Open (Backend): G1, the quarterly depth.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -883,14 +937,17 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 32,521 annual rows of 3,672 tickers on 2026-12-19, fiscal years 2006 to 2027.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_ratios_proof.md` (PASS,
-2026-12-20). Gaps G1 (about 10 years only), G2 (no quarterly rows) and G3 (32 FMP fields not held).
+2026-12-20). Gaps G1 (about 10 years only), G2 (no quarterly rows) and G3 (32 FMP fields not held). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 26 (a proposal of Coverage). Open (Backend): G1, the full FMP
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterly rows; G3, the FMP fields not held.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -900,14 +957,16 @@ About 85,400 rows of 3,692 tickers on 56 dates from 2026-04-11.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_ratios_ttm_proof.md` (PASS,
 2026-12-20). F5 confirmed (reported_currency None). Gaps G1 (9 weekly snapshots missing; they cannot be read again)
-and G2 (46 FMP fields not held).
+and G2 (46 FMP fields not held). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 27 (a proposal of
+Coverage). Open (Backend): G2, the FMP fields not held, and the currency (the lost weeks cannot be read again).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the parser does not store the currency; a freshness alarm.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -916,14 +975,17 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 32,521 annual rows of 3,672 tickers on 2026-12-19, fiscal years 2006 to 2027.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/key_metrics_proof.md` (PASS, 2026-12-20).
-The same gaps as financial_ratios: G1, G2 and G3 (8 FMP fields not held).
+The same gaps as financial_ratios: G1, G2 and G3 (8 FMP fields not held). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 28 (a proposal of Coverage). Open (Backend): G1, the full FMP
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterly rows; G3, the FMP fields not held.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -933,14 +995,16 @@ About 85,400 rows of 3,692 tickers on 56 dates from 2026-04-11.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/key_metrics_ttm_proof.md` (PASS,
 2026-12-20). Deviation D1 (market_cap None before 2026-10-04) is in the docstring. Gaps G1 (9 weekly snapshots
-missing) and G2 (25 FMP fields not held).
+missing) and G2 (25 FMP fields not held). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 29 (a proposal
+of Coverage). Open (Backend): G2, the FMP fields not held, and the currency (the lost weeks cannot be read again).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the parser does not store the currency; a freshness alarm.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -951,14 +1015,17 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_growth_proof.md` (PASS,
 2026-12-20). F1 (one quarter for each fiscal year) is fixed: the main repo fetched the quarters again on 2026-12-21
 (growth step 3); 2,821 older rows with no twin stay, and the docstring says so. Gaps G1 (10 years only) and G2 (5 FMP
-fields not held). Note N1 (2 fiscal years on one date) is in the docstring.
+fields not held). Note N1 (2 fiscal years on one date) is in the docstring. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 30 (a proposal of Coverage). Open (Backend): G1, the full FMP
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP fields not held.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof also for the quarters of 2026-12-21 (F1).
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -968,14 +1035,17 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/owner_earnings_proof.md` (PASS,
 2026-12-20). F1 is fixed (growth step 3, 2026-12-21; 2,386 older rows with no twin stay); F6 (average_ppe is not an
-amount) confirmed. N1 for Backend: remove the annual owner-earnings call after the F1 fix.
+amount) confirmed. N1 for Backend: remove the annual owner-earnings call after the F1 fix. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 31 (a proposal of Coverage). Open (Backend): the full FMP depth
+(the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: N1, the useless annual call (not checked again).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof also for the quarters of 2026-12-21 (F1).
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -985,13 +1055,16 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/revenue_segments_proof.md` (PASS,
 2026-12-20). Gap G1: no quarterly segments. Notes N1 (coverage) and N2 (the sums against the income statements).
+Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 32 (a proposal of Coverage). Open (Backend): G1,
+quarterly segments (a migration and a fetch).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
+after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -1001,15 +1074,17 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 3): price, market_cap and last_dividend in another currency at the rate of as_of.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/company_profiles_proof.md` (PASS,
-2026-12-20). D1 (the row count text) is in the docstring. Gap G1 (1 field).
+2026-12-20). D1 (the row count text) is in the docstring. Gap G1 (1 field). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 41 (a proposal of Coverage). Open (Control or the operator
+decides): G1, the FMP fields not held; the profiles of the old inactive tickers.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3. The notebook has no
-quote cell yet: its synthetic data has no forex pair.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
 **5. Human check:**
 
@@ -1019,14 +1094,17 @@ quote cell yet: its synthetic data has no forex pair.
 row (operator decision of 2026-12-20).
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_peers_proof.md` (PASS, 2026-12-20).
-The old peer rows (35 % of the rows) are measured; the operator's decision is in the function.
+The old peer rows (35 % of the rows) are measured; the operator's decision is in the function. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 46 (a proposal of Coverage). Open (Control or the operator
+decides): the active tickers with no peers.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof of the default of the function (only the newest read), written after the proof.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1034,15 +1112,16 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 75,665 symbols on 2026-12-19, from 2026-06-17.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/actively_trading_proof.md` (PASS,
-2026-12-20). Note N1 (the reach of the table).
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/actively_trading_proof.md` (PASS,
+2026-12-20). Note N1 (the reach of the table). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 53 (a
+proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1050,15 +1129,16 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 97,135 symbols on 2026-12-19.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_list_proof.md` (PASS, 2026-12-20). 0
-data gaps against the FMP list.
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/stock_list_proof.md` (PASS, 2026-12-20). 0
+data gaps against the FMP list. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 51 (a proposal of
+Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1066,15 +1146,16 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 17,738 ETFs on 2026-12-19.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/etf_list_proof.md` (PASS, 2026-12-20). Note
-N1: 62 old rows, some are not ETFs.
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/etf_list_proof.md` (PASS, 2026-12-20). Note
+N1: 62 old rows, some are not ETFs. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 52 (a proposal of
+Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1084,14 +1165,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/delisted_companies_proof.md` (PASS,
 2026-12-20). G1 (each weekly read stops at 60 pages, so the old years are not complete) and G2 (1,314 inactive
-universe tickers with no row). The old company_name count is corrected.
+universe tickers with no row). The old company_name count is corrected. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 54 (a proposal of Coverage). Open (Backend): G1, one deep read
+to the empty page (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the 60-page cap of the weekly read.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1101,14 +1185,16 @@ From 2026-02-19.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/symbol_changes_proof.md` (PASS,
 2026-12-20). G1: the history starts on 2026-02-19 (the job sends no limit). G2: 4 active tickers still have their old
-symbol.
+symbol. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 55 (a proposal of Coverage). Open (Backend): G1,
+all the FMP changes from 1998 (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the weekly read sends no limit; G2, active tickers under an old symbol.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1116,16 +1202,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 sp500, nasdaq and dowjones members with their periods.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/index_constituents_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/index_constituents_proof.md` (PASS,
 2026-12-20). The 3 known findings are confirmed. N1 (one ticker, two companies) is in the docstring; N2 (the Dow with
-29 members in 2 years).
+29 members in 2 years). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 47 (a proposal of Coverage). No
+load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1133,15 +1220,18 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 2,862 rows of 895 tickers on 2026-12-19.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/company_notes_proof.md` (PASS, 2026-12-20).
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/company_notes_proof.md` (PASS, 2026-12-20).
 D1 (most rows are not notes: 926 of 2,862 are debt) is in the docstring and the README. The old rows stay (389 rows).
+Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 50 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the rows that FMP no longer gives stay in the table (keep with as_of, or prune:
+Control decides).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1149,16 +1239,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 57,236 rows of 3,381 tickers on 2026-12-20, from 1993.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/employee_counts_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/employee_counts_proof.md` (PASS,
 2026-12-20). D1 (0 means no count, 2,574 rows) and D2 (jumps of 10 times) are in the docstring. D1 for Backend: store
-0 as None.
+0 as None. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 45 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: D1, 0 in place of None (2,574 rows on 2026-12-22, not fixed yet); D2, the parse jumps.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1166,16 +1257,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 About 415,000 rows of 2,949 tickers on 2026-12-20.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
 2026-12-20) and `reports/coverage_2026-12-20/reproof_executive_compensation.md` (PASS: D1, the duplicate rows, is
-fixed). The old text is removed from the docstring, the README and the notebook.
+fixed). The old text is removed from the docstring, the README and the notebook. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 49 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1183,16 +1275,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 5,038 rows on 2026-12-20, filing dates from 1994.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/mergers_acquisitions_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/mergers_acquisitions_proof.md` (PASS,
 2026-12-20). G1: the FMP feed is thin (cash deals are not in it); the docstring says so. N1 (the order ties) is fixed:
-id is the last ORDER BY column.
+id is the last ORDER BY column. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 48 (a proposal of
+Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1200,16 +1293,19 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 One row for each weekly FMP read since 2026-06.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
 and `reports/coverage_2026-12-20/reproof_share_float.md` (PASS: G1 is fixed for the universe, 15 stale active tickers
-are explained). The BRK-B float is still FMP's error.
+are explained). One wrong float of FMP is still open. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 42
+(a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the last delisted tickers that are still active in the registry (13 were set inactive
+on 2026-12-21; not counted again).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1219,14 +1315,17 @@ From 2026-04-11, one row for each weekly read.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/dcf_valuations_proof.md` (PASS,
 2026-12-20). reported_currency NULL is confirmed. N1 (negative dcf values) is in the docstring; N2 (180 active tickers
-with no value).
+with no value). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 44 (a proposal of Coverage). Open
+(Backend): the currency (0 rows on 2026-12-22), and the active tickers with no value; the levered DCF is a choice of
+Control.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the parser does not store the currency.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1235,14 +1334,18 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 From 2026-04-11, one row for each weekly read.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_scores_proof.md` (PASS,
-2026-12-20). G1: reported_currency is NULL (a parser gap, for Backend). G2: 277 active tickers have no row.
+2026-12-20). G1: reported_currency is NULL (a parser gap, for Backend). G2: 277 active tickers have no row. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 43 (a proposal of Coverage). Open (Backend): the currency (0
+rows on 2026-12-22), and the active tickers with no row.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: G1, the parser does not store the currency (the fix is decided by the operator,
+2026-12-20).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1253,14 +1356,16 @@ One row for each fiscal year of a ticker, from the newest read.
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/consensus_estimates_proof.md` (PASS against
 the table, 2026-12-20). F7 confirmed. E1 (new, for Backend): the fiscal_year label is wrong for fiscal years that end
 in the first days of January (53 tickers); the docstring says so until the fix. G1 (annual only, about 10 years), G2
-(16 FMP fields not held).
+(16 FMP fields not held). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 33 (a proposal of Coverage).
+Open (Backend): G1, quarterly estimates; G2, the FMP fields not held.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: E1, the wrong fiscal_year label (384 rows on 2026-12-22, not fixed yet).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1269,14 +1374,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 Each earnings report of a ticker, with the estimated and the actual EPS and revenue.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/earnings_surprises_proof.md` (PASS,
-2026-12-20). F8 confirmed (5 placeholder rows now). G1: only about 5 years for each ticker.
+2026-12-20). F8 confirmed (5 placeholder rows now). G1: only about 5 years for each ticker. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 34 (a proposal of Coverage). Open (Backend): G1, the full FMP
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: F8, the 5 placeholder rows of 1970-01-01 (still there on 2026-12-22).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1284,15 +1392,16 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 Each grade change of each analyst firm.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/analyst_grades_proof.md` (PASS,
-2026-12-20). No data gap. N1 (the dotted ticker form) is fixed: the function uses the shared ticker rule.
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/analyst_grades_proof.md` (PASS,
+2026-12-20). No data gap. N1 (the dotted ticker form) is fixed: the function uses the shared ticker rule. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 35 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1300,15 +1409,18 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 The daily grade counts of each ticker since 2026-06-14.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/grades_consensus_proof.md` (PASS,
-2026-12-20). F9 confirmed. G1: 18 days with no snapshot (job pauses; a missed day cannot be read again).
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/grades_consensus_proof.md` (PASS,
+2026-12-20). F9 confirmed. G1: 18 days with no snapshot (job pauses; a missed day cannot be read again). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 36 (a proposal of Coverage). No gap that a load can close: the
+lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1316,15 +1428,16 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 The monthly grade counts of each ticker.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/grades_historical_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/grades_historical_proof.md` (PASS,
 2026-12-20). G1 (about 8 years) and G2 (missing months) are FMP's own data. N1 (the start month) is in the docstring.
+Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 37 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Human check:**
 
@@ -1332,15 +1445,18 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 The daily price target consensus of each ticker since 2026-04-11.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/price_target_consensus_proof.md` (PASS,
-2026-12-20). G1: 48 days with no snapshot (job pauses; a missed day cannot be read again).
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/price_target_consensus_proof.md` (PASS,
+2026-12-20). G1: 48 days with no snapshot (job pauses; a missed day cannot be read again). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 38 (a proposal of Coverage). No gap that a load can close: the
+lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1348,15 +1464,18 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 
 The daily price target summary of each ticker since 2026-06-14.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/price_target_summary_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/price_target_summary_proof.md` (PASS,
 2026-12-20). F10 confirmed (a mean of 0 when the count is 0; the docstring says so). G1: 18 days with no snapshot.
+Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 39 (a proposal of Coverage). No gap that a load can
+close: the lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: a freshness alarm; F10, a mean of 0 when the count is 0 (store None).
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1365,14 +1484,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 The daily FMP rating of each ticker.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_ratings_proof.md` (PASS,
-2026-12-20). G1: only about 1 year of history (FMP gives more records).
+2026-12-20). G1: only about 1 year of history (FMP gives more records). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 40 (a proposal of Coverage). Open (Backend): G1, the full FMP
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data (FMP data is internal);
-the docstring states the facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
+items of 1 to 3.
 
 **5. Human check:**
 
@@ -1381,16 +1503,17 @@ the docstring states the facts of the Coverage report, with its corrections. Rer
 The Schedule 13D and 13G reports under a ticker. own_only (operator decision of 2026-12-20): by default only the
 reports about the company of the ticker.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/beneficial_ownership_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/beneficial_ownership_proof.md` (PASS,
 2026-12-20). The rows about other issuers are measured (8 % of the rows, 991 tickers); the default leaves them out. N1
-(the order ties) is fixed: transaction_hash is the last ORDER BY column.
+(the order ties) is fixed: transaction_hash is the last ORDER BY column. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 58 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof of the default own_only=True, written after the proof.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
-facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -1400,14 +1523,15 @@ The STOCK Act trades of the Senate and the House.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/congress_trades_proof.md` (PASS,
 2026-12-20). G1: the House has few rows before 2024, and the FMP call shows that it is our gap (a per-ticker backfill
-for Backend, go-gated). N1 (the order ties) is fixed.
+for Backend, go-gated). N1 (the order ties) is fixed. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 57
+(a proposal of Coverage). Open (Backend): G1, the paged backfill (go of the operator, 2026-12-20).
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: the page limit of the client is above the FMP maximum.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
-facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -1417,14 +1541,15 @@ The FMP insider transactions of a ticker, about the latest 500 to 600 for each.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/fmp_insider_trades_proof.md` (PASS,
 2026-12-20). G1: the cause of the short history is found (a paged backfill for Backend, go-gated). N1 (the order ties)
-is fixed; N2 (rows after today) is in the docstring.
+is fixed; N2 (rows after today) is in the docstring. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 59
+(a proposal of Coverage). Open (Backend): G1, the paged backfill of the full history.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
-facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -1435,14 +1560,15 @@ terms.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/cusip_tickers_proof.md` (PASS, 2026-12-20).
 D1 (the SEC map holds the old ticker after a rename, 18 active tickers, for Backend) and D2 (the SEC list is of
-2026q2).
+2026q2). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 56 (a proposal of Coverage). Open (Backend):
+D2, the newest SEC list of each quarter.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: D1, the SEC map keeps the old ticker after a rename.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
-facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -1453,14 +1579,16 @@ The FMP earnings-call text, loaded once on 2026-07-13 (no job reads FMP again).
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/transcripts_proof.md` and
 `reports/coverage_2026-12-20/transcripts_series_proof.md` (PASS, 2026-12-20). G1: no load after 2026-07-13 (a paged
 read for Backend, go-gated); G2: tickers with no calls; D1: 852 'fiscal 2023 Q1' rows with a wrong call date (in the
-docstring; a Backend fix, go-gated).
+docstring; a Backend fix, go-gated). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 60 and 61 (a
+proposal of Coverage). Open (Backend): G1, the calls after 2026-07-13 (0 rows on 2026-12-22); G2, the active tickers
+with no calls.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: D1, the wrong call dates (not fixed yet on 2026-12-22); no job reads FMP again.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
-facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -1470,14 +1598,79 @@ The NYT articles of the Top Stories and Most Popular APIs, with their tags and t
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/news_proof.md` (PASS, 2026-12-20). The
 known findings are confirmed (the Eastern date edge, the NULL columns). G1: 2 Top Stories sections not read; G2: no
-history before 2026-06; G3: 13 days with no run in 2026-06 and 07.
+history before 2026-06; G3: 13 days with no run in 2026-06 and 07. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 62 (a proposal of Coverage). Open (Control or the operator
+decides): G1, the sections, and G2, the archive.
 
-**2. Backend clean:** [ ] the Coverage report lists the open findings.
+**2. Backend clean:** [ ] open: G3, the days with no run.
 
-**3. Coverage proof:** [ ] after 1 and 2.
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
 
-**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
-facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
+
+**5. Human check:**
+
+## industry_pe_history() and industry_performance_history(): market/function_industry_pe_history.ipynb and market/function_industry_performance_history.ipynb
+
+The 2 tables hold 1,743,455 rows each on 2026-12-20, for 362 of the 426 industry and exchange pairs.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/industry_pe_history_proof.md` and
+`reports/coverage_2026-12-20/industry_performance_history_proof.md` (PASS, 2026-12-20). I1: holiday rows (the same
+fault as the sector tables, a re-sync for Backend: reports/sector_refetch_2026-12-20/INDUSTRY_PLAN.md); I2: AMEX gaps
+about the 10th of each quarter month; I3: history from the 2026-06 full write (a risk, not measured). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 63 and 64 (a proposal of Coverage). Open (Backend): the full
+re-fetch, as for the sector tables (I1 holiday rows, I3 old FMP values).
+
+**2. Backend clean:** [ ] open: I1, the holiday rows.
+
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22, on synthetic data); the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
+
+**5. Human check:**
+
+## earnings_calendar(), dividends_calendar(), splits_calendar() and ipos_calendar(): events/function_<fn>.ipynb
+
+The 4 FMP calendars, read each night from 7 days before to 90 days after the day.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/earnings_calendar_proof.md`,
+`reports/coverage_2026-12-20/dividends_calendar_proof.md`, `reports/coverage_2026-12-20/splits_calendar_proof.md` and
+`reports/coverage_2026-12-20/ipos_calendar_proof.md` (PASS, 2026-12-20). Earnings E1: the rows before 2026-12-06 were
+read only far ahead of their date (no actuals, missing reports), E2: no history before 2026-08-11; the other 3: no
+history before 2026-06-08; IPO P1: the status of past IPOs stays "Expected" (in the docstring), P2: 2 FMP fields not
+held. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 65 to 68 (a proposal of Coverage). Open
+(Backend): earnings E1, the actual values and missing reports before 2026-12-06 (a catch-up, not loaded yet on
+2026-12-22); IPO P2, 2 FMP fields; the history before the first load of each table is a choice of Control.
+
+**2. Backend clean:** [ ] open: IPO P1, the status of past IPOs (654 rows still "Expected" on 2026-12-22).
+
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22, on synthetic data); the
+docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
+
+**5. Human check:**
+
+## cftc_contracts(): panels/function_cftc_contracts.ipynb
+
+panels.cftc_contracts holds 6,342 versions of the text of 3,601 contracts (6 datasets) on 2026-12-20. 966 combined and
+TFF contracts have no positions in panels.snapshots, thus cftc_cot() raises for them.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/cftc_contracts_proof.md` (PASS, 2026-12-20;
+the docstring counts are exact). X1: the combined and TFF positions start on 2026-06-16 (the docstrings now say so; a
+backfill for Backend, public CFTC data); X2: the CFTC supplemental report is not held. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 69 (a proposal of Coverage). Open (Backend): X1, the combined
+and TFF history before 2026-06-16 (public CFTC data).
+
+**2. Backend clean:** [x] no open code finding in the Coverage report.
+
+**3. Coverage proof:** [ ] a new proof after 1 and 2.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-21, on real data: CFTC data is
+public); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items
+of 1 to 3.
 
 **5. Human check:**
 

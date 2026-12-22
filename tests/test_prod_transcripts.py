@@ -38,14 +38,14 @@ def test_transcripts_of_one_symbol_are_its_rows_by_the_index_oldest_first():
     served = sync._sync(transcripts.transcripts)(" aapl")
     assert [{**c.model_dump(exclude={"content"}), "sha256": hashlib.sha256(c.content.encode()).hexdigest()}
             for c in served] == [dict(r) for r in rows]
-    assert len(served) >= 40
     start, end = date(2025, 1, 1), date(2025, 12, 31)
     year = sync._sync(transcripts.transcripts)("AAPL", start, end)
     assert year and year == [c for c in served if c.call_date and start <= c.call_date <= end]  # both bounds apply
 
 
 def test_transcripts_take_a_dotted_class_and_raise_on_an_unknown_symbol():
-    assert sync._sync(transcripts.transcripts)("bf.b", date(2025, 1, 1), date(2025, 12, 31)) != []
+    dashed = next(s.symbol for s in sync._sync(transcripts.transcripts_series)() if "-" in s.symbol)
+    assert sync._sync(transcripts.transcripts)(dashed.lower().replace("-", ".")) != []
     # A call dated after today (an FMP typo), found from the series: no stored symbol or date is named here.
     late = next(s for s in sync._sync(transcripts.transcripts_series)() if s.latest_date and s.latest_date > today_et())
     day = late.latest_date

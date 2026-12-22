@@ -82,7 +82,7 @@ ones `arora_data` reads (all 13 tables of `indicators`); a dashed border means i
 flowchart LR
   subgraph PR["Prices"]
     direction TB
-    market["<b>market</b><br/>16 tables · 38.3M rows<br/>stocks, dividends, splits, sector data"]
+    market["<b>market</b><br/>16 tables · 38.3M rows<br/>stocks, dividends, splits, sector data<br/><i>stock(), industry_pe_history() and more (unfinished)</i>"]
     equity_indexes["<b>equity_indexes</b><br/>1 table · 0.5M rows<br/><i>index()</i>"]
     forex["<b>forex</b><br/>1 table · 1.0M rows<br/><i>forex()</i>"]
     commodities["<b>commodities</b><br/>1 table · 0.4M rows<br/><i>commodities()</i>"]
@@ -100,7 +100,7 @@ flowchart LR
     direction TB
     ownership["<b>ownership</b><br/>5 tables · 47.8M rows<br/>13F positions<br/><i>institutional_holdings() (unfinished)</i>"]
     holdings["<b>holdings</b><br/>4 tables · 9.5M rows<br/>ETF and fund holdings<br/><i>fund_holdings(), etf_holdings() (unfinished)</i>"]
-    panels["<b>panels</b><br/>1 table · 3.7M rows<br/>CFTC COT, FINRA short volume<br/><i>cftc_cot() (unfinished)</i>"]
+    panels["<b>panels</b><br/>1 table · 3.7M rows<br/>CFTC COT, FINRA short volume<br/><i>cftc_cot(), cftc_contracts() (unfinished)</i>"]
     gov["<b>gov</b><br/>4 tables · 2.1M rows<br/>insider and Congress trades<br/><i>beneficial_ownership(), congress_trades(), fmp_insider_trades() (unfinished)</i>"]
   end
   subgraph MA["Macro"]
@@ -110,7 +110,7 @@ flowchart LR
   end
   subgraph EV["Events and news"]
     direction TB
-    events["<b>events</b><br/>4 tables · 73K rows<br/>earnings, dividend, IPO calendars"]
+    events["<b>events</b><br/>4 tables · 73K rows<br/>earnings, dividend, IPO calendars<br/><i>earnings_calendar() and 3 more (unfinished)</i>"]
     news["<b>news</b><br/>3 tables · 68K rows<br/>NYT articles<br/><i>news() (unfinished)</i>"]
     feeds["<b>feeds</b><br/>2 tables · 1K rows<br/>SEC, FDA, NHTSA events<br/><i>events() (unfinished)</i>"]
   end
@@ -124,7 +124,7 @@ flowchart LR
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
   classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
   class equity_indexes,forex,commodities,crypto,macro,indicators read
-  class panels,filings,feeds,holdings,ownership,fundamentals,reference,estimates,gov,transcripts,news part
+  class panels,filings,feeds,holdings,ownership,fundamentals,reference,estimates,gov,transcripts,news,events,market part
 ```
 
 ## Functions
@@ -189,6 +189,9 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `cusip_tickers(cusip=None, ticker=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The ticker of a CUSIP, or the CUSIPs of a ticker, from the 2 maps of the 13F ownership data: the SEC 13F Securities List (universe share classes) and OpenFIGI (fallback). The SEC rows first; `source` tells the map. A CUSIP can have a different ticker in each map. The notebook is synthetic until the OpenFIGI terms are checked |
 | `transcripts(symbol, start=None, end=None)`, `transcripts_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP earnings-call text of one symbol, oldest first, with the fiscal year and quarter and the call date; the series list gives each symbol with its call count and first and latest dates. The table was loaded once (2026-07-13). FMP data is internal: the public outputs are synthetic |
 | `news(start=None, end=None, ticker=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). New York Times articles (Top Stories and Most Popular APIs), each with its NYT tags and the tickers that it names; filter by US/Eastern dates or ticker. The NYT API terms do not allow publishing the data: the public outputs are synthetic |
+| `industry_pe_history(industry, start, end=None, exchange=None)`, `industry_performance_history(industry, start, end=None, exchange=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP daily P/E and daily average price change (in percent) of each of 142 stock industries (`INDUSTRIES`) on NASDAQ, NYSE and AMEX, from 1999-10. One industry per call, in any case and spacing; filter by exchange. FMP data is internal: the public outputs are synthetic |
+| `earnings_calendar(start, end=None, symbol=None)`, `dividends_calendar(...)`, `splits_calendar(...)`, `ipos_calendar(...)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The market-wide FMP calendars of earnings dates (EPS and revenue estimates and actuals), dividends (by ex-date), stock splits and IPOs, also future dates. By date range, with an optional symbol (the FMP symbol, a dot suffix kept). The default end is today: give a later end for the events to come. FMP data is internal: the public outputs are synthetic |
+| `cftc_contracts(dataset=None, search=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). CFTC Commitments of Traders contract list: the names, units and commodity of each contract code, one row for each version of the text, with its first and last report date and a `latest` flag. Filter by dataset, and search the code and the names in any case; then give the code and dataset to `cftc_cot()` |
 | `index_constituents(index_name, date=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The members of the S&P 500 (`sp500`), the Nasdaq-100 (`nasdaq`) or the Dow Jones Industrial Average (`dowjones`) on a date, with the date each member came in and went out. The history is not complete before about 2020. FMP data is internal: the public outputs are synthetic |
 | `company_notes(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The securities that one company registers under Section 12(b) of its 10-K (notes, shares, units, warrants), as FMP lists them, with the note symbol, the exchange and `as_of`. A matured note can stay in the list. FMP data is internal: the public outputs are synthetic |
 | `employee_counts(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP number of employees of one ticker at the end of each fiscal year, from the annual report at SEC (10-K, 20-F, 40-F), with the form, filing date and link, oldest first. FMP data is internal: the public outputs are synthetic |

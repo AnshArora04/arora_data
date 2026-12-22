@@ -17,6 +17,9 @@ again after FMP changes it. stock() gives the rows as the table stores them, wit
   spin-offs: a step of about 1 % on the spin-off date, where market.stock_splits has a ratio near 1. Between two
   steps, split_factor changes a little from day to day (in the 5th digit), because FMP rounds the adjusted close to 2
   decimals.
+- A day with no trade in a small ETF can have a flat bar (open = high = low = close) with volume 0. For some ETFs,
+  total_return_factor has no step on an ex-date, thus FMP's total return leaves out that dividend (114 dividends of 60
+  ETFs, Coverage re-proof of 2026-12-21).
 - currency is the currency of the prices (all USD on 2026-12-18). exchange is None in all the rows on 2026-12-18.
 - With a quote, open and close are the stored prices times forex(currency, quote) that day, or the close of the latest
   earlier rate when that day has none, for at most 7 days; quote_date names the rate's day. high and low are None

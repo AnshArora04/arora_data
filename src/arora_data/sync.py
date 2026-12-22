@@ -16,7 +16,9 @@ from arora_data import as_reported as _as_reported
 from arora_data import bea as _bea
 from arora_data import beneficial_ownership as _beneficial_ownership
 from arora_data import bls as _bls
+from arora_data import calendars as _calendars
 from arora_data import census as _census
+from arora_data import cftc_contracts as _cftc_contracts
 from arora_data import cftc_cot as _cftc_cot
 from arora_data import commodities as _commodities
 from arora_data import company_notes as _company_notes
@@ -51,6 +53,7 @@ from arora_data import ici as _ici
 from arora_data import index as _index
 from arora_data import index_constituents as _index_constituents
 from arora_data import industry as _industry
+from arora_data import industry_history as _industry_history
 from arora_data import insider as _insider
 from arora_data import mergers as _mergers
 from arora_data import news as _news
@@ -204,6 +207,13 @@ cusip_tickers = _sync(_cusip.cusip_tickers)
 transcripts = _sync(_transcripts.transcripts)
 transcripts_series = _sync(_transcripts.transcripts_series)
 news = _sync(_news.news)
+industry_pe_history = _sync(_industry_history.industry_pe_history)
+industry_performance_history = _sync(_industry_history.industry_performance_history)
+earnings_calendar = _sync(_calendars.earnings_calendar)
+dividends_calendar = _sync(_calendars.dividends_calendar)
+splits_calendar = _sync(_calendars.splits_calendar)
+ipos_calendar = _sync(_calendars.ipos_calendar)
+cftc_contracts = _sync(_cftc_contracts.cftc_contracts)
 # Not async: they only read or remove the local SEC cache folder.
 clear_sec_cache = _sec.clear_sec_cache
 sec_cache_info = _sec.sec_cache_info
