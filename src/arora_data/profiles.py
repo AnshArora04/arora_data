@@ -27,10 +27,9 @@ every row has currency USD.
 from __future__ import annotations
 
 import datetime as dt
-import warnings
 from decimal import Decimal
 
-from arora_data import _fxconv, forex as _fx
+from arora_data import _fxconv
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
@@ -89,7 +88,8 @@ class CompanyProfile(_Row):
     quote_date: dt.date | None = None
 
 
-_MONEY = ("price", "market_cap", "last_dividend")  # the amounts that a quote converts
+_AMOUNTS = _fxconv.Amounts(("price", "market_cap", "last_dividend"), currency="currency", day="as_of", until="as_of",
+                           lost="price, market_cap and last_dividend")
 
 
 async def company_profiles(ticker: str | None = None, quote: str | None = None) -> list[CompanyProfile]:
@@ -104,11 +104,7 @@ async def company_profiles(ticker: str | None = None, quote: str | None = None) 
     The list has the inactive tickers too, with their last profile (see as_of): use instrument_classification, is_etf
     and is_fund to select the companies.
     """
-    if quote is not None:
-        quote = quote.strip().upper() if isinstance(quote, str) else quote
-        # forex first, so a bad quote raises before the profile read.
-        if not isinstance(quote, str) or quote not in _fx._currencies(await _fx._stored()):
-            raise ValueError(f"quote {quote!r}: use a currency that forex() can price, or None for the stored values")
+    quote = await _fxconv.check_quote(quote, "values")  # first, so a bad quote raises before the profile read
     if ticker is None:
         rows = await _read(_PROFILES_SQL)
     else:
@@ -116,30 +112,6 @@ async def company_profiles(ticker: str | None = None, quote: str | None = None) 
         rows = await _read(_PROFILE_SQL, key) if key else []
         if not rows:
             raise ValueError(f"{ticker!r} is not a ticker of reference.company_profiles")
-    return [CompanyProfile(**r) for r in (rows if quote is None or not rows else await _in_quote(rows, quote))]
-
-
-async def _in_quote(rows: list[dict], quote: str) -> list[dict]:
-    """rows with price, market_cap and last_dividend in quote at the rate of as_of (see the module text)."""
-    if missing := sum(r["currency"] is None for r in rows):
-        raise ValueError(f"{missing} profiles have no currency: leave quote out")
-    days = [r["as_of"] for r in rows]
-    fx = await _fxconv.read_rates({r["currency"] for r in rows}, quote, min(days), max(days))
-    rate = {currency: _fxconv.rates(bars) for currency, bars in fx.items()}
-    out, early = [], 0
-    for r in rows:
-        if r["currency"] == quote:
-            out.append({**r, "quote": quote})
-            continue
-        got = rate[r["currency"]](r["as_of"])
-        if got is None:  # no rate in the 7 days up to as_of: the row stays, with no amounts
-            early += 1
-            out.append({**r, **dict.fromkeys(_MONEY), "quote": quote})
-            continue
-        _, close, day = got
-        out.append({**r, **{f: None if r[f] is None else _fxconv.times(r[f], close) for f in _MONEY}, "quote": quote,
-                    "quote_date": day})
-    if early:
-        warnings.warn(f"{early} profiles have no {quote} rate in the {_fxconv.MAX_CARRY.days} days up to their as_of: "
-                      "their price, market_cap and last_dividend are None", stacklevel=3)
-    return out
+    if quote is not None and rows:
+        rows = await _fxconv.in_quote(rows, quote, _AMOUNTS, "profiles")
+    return [CompanyProfile(**r) for r in rows]

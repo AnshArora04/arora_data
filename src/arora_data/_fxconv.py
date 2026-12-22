@@ -1,9 +1,11 @@
 """The currency conversion that the price functions share: the forex reads for a quote, and the rate of each day.
 
-Private: commodities(), crypto() and index() call it. Each function builds its own rows (unit, volume_usd, currency);
-this module gives the rates only. A rate is forex(currency, quote) of the day, or the close of the latest earlier bar
-when the day has no bar (the carry rule), for at most MAX_CARRY (7 days, operator decision of 2026-12-20: a pair can
-have a hole of more than a year). After a longer gap the day has no rate.
+Private. commodities(), crypto(), index() and stock() build their own rows (unit, volume_usd, currency) from the rates.
+The functions whose rows have a currency and one day each use in_quote().
+
+A rate is forex(currency, quote) of the day, or the close of the latest earlier bar when the day has no bar (the carry
+rule), for at most MAX_CARRY (7 days, operator decision of 2026-12-20: a pair can have a hole of more than a year).
+After a longer gap the day has no rate.
 """
 from __future__ import annotations
 
@@ -11,8 +13,9 @@ import asyncio
 import bisect
 import datetime as dt
 import warnings
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from decimal import Context, Decimal
+from typing import NamedTuple
 
 from arora_data import forex
 
@@ -20,6 +23,8 @@ _FIRST = dt.date(1900, 1, 1)  # before any stored rate
 MAX_CARRY = dt.timedelta(days=7)  # the oldest rate that a day can carry
 # The first days of a range carry a rate from before start: read at least MAX_CARRY before it.
 FX_LOOKBACK = dt.timedelta(days=14)
+
+ADDED = ("quote", "quote_date")  # the fields that in_quote() sets, not stored
 
 times = Context(prec=forex.SIG_DIGITS).multiply  # the digits of forex(): a longer Decimal makes to_df() raise
 
@@ -50,6 +55,57 @@ def no_rate(rows: list, quote: str | None) -> None:
     if gaps := sum(r.close is None for r in rows):  # a stored row always has a close
         warnings.warn(f"{gaps} rows have no {quote} rate in the {MAX_CARRY.days} days up to their date: their open "
                       "and close are None", stacklevel=3)
+
+
+async def check_quote(quote: str | None, stored: str) -> str | None:
+    """quote in the form of forex() (upper case, no spaces at the ends); None stays None. Another value raises
+    ValueError. Call it first, so a bad quote raises before the read of the rows. stored ends the message."""
+    if quote is None:
+        return None
+    key = quote.strip().upper() if isinstance(quote, str) else quote
+    if not isinstance(key, str) or key not in forex._currencies(await forex._stored()):
+        raise ValueError(f"quote {key!r}: use a currency that forex() can price, or None for the stored {stored}")
+    return key
+
+
+class Amounts(NamedTuple):
+    """The amounts of the rows of one function: which fields they are, and which fields hold their currency and day."""
+
+    money: Collection[str]
+    currency: str = "reported_currency"
+    day: str = "date"
+    until: str = "date"  # the words of the warning for day and money
+    lost: str = "amounts"
+
+
+async def in_quote(rows: list[dict], quote: str, amounts: Amounts, what: str, stacklevel: int = 3) -> list[dict]:
+    """rows with their amounts in quote, at the closing rate of their day, and with quote and quote_date set. A row with
+    no currency raises ValueError: it is never guessed. A row already in quote stays as stored. A row with no rate
+    (rates()) keeps its row with None amounts, and the call gives one warning about what. stacklevel points the
+    warning at the caller of the public function."""
+    money, currency, day, until, lost = amounts
+    if missing := sum(r[currency] is None for r in rows):
+        raise ValueError(f"{missing} {what} have no {currency}: leave quote out")
+    days = [r[day] for r in rows]
+    fx = await read_rates({r[currency] for r in rows}, quote, min(days), max(days))
+    rate = {c: rates(bars) for c, bars in fx.items()}
+    out, early = [], 0
+    for r in rows:
+        if r[currency] == quote:
+            out.append({**r, "quote": quote, "quote_date": None})
+            continue
+        got = rate[r[currency]](r[day])
+        if got is None:  # before the first rate, or after a gap of more than 7 days: the row stays, with no amounts
+            early += 1
+            out.append({**r, **dict.fromkeys(money), "quote": quote, "quote_date": None})
+            continue
+        _, close, on = got
+        out.append({**r, **{f: None if r[f] is None else times(r[f], close) for f in money}, "quote": quote,
+                    "quote_date": on})
+    if early:
+        warnings.warn(f"{early} {what} have no {quote} rate in the {MAX_CARRY.days} days up to their {until}: their "
+                      f"{lost} are None", stacklevel=stacklevel)
+    return out
 
 
 async def read_rates(currencies: Iterable[str], quote: str, start: dt.date, end: dt.date

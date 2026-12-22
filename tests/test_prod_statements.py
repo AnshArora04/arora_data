@@ -40,7 +40,7 @@ def test_statements_give_the_rows_of_the_table_oldest_first(fn, sql, table, mode
     rows = query(f"SELECT * FROM fundamentals.{table} WHERE ticker = 'AAPL' AND period = 'quarterly'"  # noqa: S608 - a constant table
                  " ORDER BY period_end_date, fiscal_year, fiscal_quarter")
     served = sync._sync(fn)(" aapl ", "quarterly")
-    stored = [k for k in model.model_fields if k not in statements._ADDED]
+    stored = [k for k in model.model_fields if k not in _fxconv.ADDED]
     assert [r.model_dump() for r in served] == [{**{k: r[k] for k in stored}, "quote": None, "quote_date": None}
                                                 for r in rows]
     assert len(served) >= 40 and {r["source"] for r in rows} == {"fmp"}

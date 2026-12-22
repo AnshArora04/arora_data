@@ -37,7 +37,7 @@ import datetime as dt
 import warnings
 from decimal import Decimal
 
-from arora_data import _fxconv, forex as _fx
+from arora_data import _fxconv
 from arora_data._readers import _check_range, _read, _ticker
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
@@ -86,11 +86,7 @@ async def stock(ticker: str, start: dt.date, end: dt.date | None = None, quote: 
     """
     end = end or today_et()
     _check_range(start, end)
-    if quote is not None:
-        quote = quote.strip().upper() if isinstance(quote, str) else quote
-        # forex first, so a bad quote raises before the stock read.
-        if not isinstance(quote, str) or quote not in _fx._currencies(await _fx._stored()):
-            raise ValueError(f"quote {quote!r}: use a currency that forex() can price, or None for the stored prices")
+    quote = await _fxconv.check_quote(quote, "prices")  # first, so a bad quote raises before the stock read
     key = _ticker(ticker) or ""
     rows = await _read(_STOCK_SQL, key, start, end)
     if not rows and not await _read(_KNOWN_SQL, key):

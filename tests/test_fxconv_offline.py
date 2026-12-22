@@ -1,5 +1,6 @@
 """The shared currency conversion (_fxconv), with no database. commodities(), crypto() and index() test it too."""
 import asyncio
+import warnings
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -65,3 +66,24 @@ def test_read_rates_raises_the_error_of_forex(monkeypatch):
     monkeypatch.setattr(forex, "forex", bad)
     with pytest.raises(ValueError, match="XXX is not a currency"):
         asyncio.run(_fxconv.read_rates(["USD"], "XXX", FRI, MON))
+
+
+def test_the_warning_of_in_quote_points_at_the_caller_of_the_public_function(monkeypatch):
+    async def no_rate(base, quote, start, end):
+        return []
+
+    async def public():  # in_quote() is 1 frame below the public function
+        return await _fxconv.in_quote([{"date": FRI, "reported_currency": "EUR", "x": Decimal(1)}], "USD",
+                                      _fxconv.Amounts(["x"]), "rows")
+
+    async def caller():
+        return await public()
+
+    monkeypatch.setattr(forex, "forex", no_rate)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        got = asyncio.run(caller())
+    assert got == [{"date": FRI, "reported_currency": "EUR", "x": None, "quote": "USD", "quote_date": None}]
+    line = caller.__code__.co_firstlineno + 1
+    assert [(str(w.message), w.filename, w.lineno) for w in caught] == [
+        ("1 rows have no USD rate in the 7 days up to their date: their amounts are None", __file__, line)]

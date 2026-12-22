@@ -33,11 +33,10 @@ cash flow) is converted at the closing rate of the period end, not at the averag
 from __future__ import annotations
 
 import datetime as dt
-import warnings
 from decimal import Decimal
 from typing import Literal
 
-from arora_data import _fxconv, forex as _fx
+from arora_data import _fxconv
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
@@ -57,7 +56,6 @@ class _Statement(_Row):
     quote_date: dt.date | None
 
 
-_ADDED = ("quote", "quote_date")  # set by the functions, not stored
 _SHARES = {"weighted_average_shs_out", "shares_diluted"}  # counts, not amounts: a quote does not convert them
 
 
@@ -201,7 +199,7 @@ class CashFlowStatement(_Statement):
 
 def _sql(table: str, model: type[_Statement]) -> str:
     # Each table has a unique index that starts with (ticker, period). The column names are the model's fields.
-    columns = ", ".join(f for f in model.model_fields if f not in _ADDED)
+    columns = ", ".join(f for f in model.model_fields if f not in _fxconv.ADDED)
     return (f"SELECT {columns} FROM {table} WHERE ticker = $1 AND period = $2"  # noqa: S608 - constants only
             " ORDER BY period_end_date, fiscal_year, fiscal_quarter")
 
@@ -220,45 +218,16 @@ async def _rows(model: type[_Statement], ticker: str, period: str, quote: str | 
     sql, kind = _READ[model]
     if period not in PERIODS:
         raise ValueError(f"period must be one of {', '.join(PERIODS)}, not {period!r}")
-    if quote is not None:
-        quote = quote.strip().upper() if isinstance(quote, str) else quote
-        # forex first, so a bad quote raises before the statement read.
-        if not isinstance(quote, str) or quote not in _fx._currencies(await _fx._stored()):
-            raise ValueError(f"quote {quote!r}: use a currency that forex() can price, or None for the stored amounts")
+    quote = await _fxconv.check_quote(quote, "amounts")  # first, so a bad quote raises before the statement read
     symbol = _ticker(ticker) or ""
     rows = await _read(sql, symbol, period) if symbol else []
     if not rows:
         raise ValueError(f"{ticker!r} has no stored {period} {kind}")
     if quote is None:
         return [{**r, "quote": None, "quote_date": None} for r in rows]
-    return await _in_quote(rows, model, f"{kind} of {symbol}", quote)
-
-
-async def _in_quote(rows: list[dict], model: type[_Statement], what: str, quote: str) -> list[dict]:
-    """rows with every amount in quote at the rate of the period end (see the module text)."""
-    if missing := sum(r["reported_currency"] is None for r in rows):
-        raise ValueError(f"{missing} {what} have no reported_currency: leave quote out")
     money = [f for f, info in model.model_fields.items() if info.annotation == Decimal | None and f not in _SHARES]
-    ends = [r["period_end_date"] for r in rows]
-    fx = await _fxconv.read_rates({r["reported_currency"] for r in rows}, quote, min(ends), max(ends))
-    rate = {currency: _fxconv.rates(bars) for currency, bars in fx.items()}
-    out, early = [], 0
-    for r in rows:
-        if r["reported_currency"] == quote:
-            out.append({**r, "quote": quote, "quote_date": None})
-            continue
-        got = rate[r["reported_currency"]](r["period_end_date"])
-        if got is None:  # before the first rate, or after a gap of more than 7 days: the row stays, with no amounts
-            early += 1
-            out.append({**r, **dict.fromkeys(money), "quote": quote, "quote_date": None})
-            continue
-        _, close, day = got
-        out.append({**r, **{f: None if r[f] is None else _fxconv.times(r[f], close) for f in money}, "quote": quote,
-                    "quote_date": day})
-    if early:
-        warnings.warn(f"{early} {what} have no {quote} rate in the {_fxconv.MAX_CARRY.days} days up to their period "
-                      "end: their amounts are None", stacklevel=4)
-    return out
+    amounts = _fxconv.Amounts(money, day="period_end_date", until="period end")
+    return await _fxconv.in_quote(rows, quote, amounts, f"{kind} of {symbol}", stacklevel=4)
 
 
 async def income_statements(ticker: str, period: Period = "annual", quote: str | None = None) -> list[IncomeStatement]:

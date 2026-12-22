@@ -145,6 +145,14 @@ def test_a_quote_of_the_stored_currency_keeps_the_values(db, fx):
     assert (row.price, row.market_cap, row.quote, row.quote_date) == (Decimal("10.5"), Decimal("1000000.00"), "USD", None)
 
 
+def test_an_empty_table_with_a_quote_gives_an_empty_list(db, fx, monkeypatch):
+    async def empty(sql):
+        return []
+
+    monkeypatch.setattr(profiles, "_read", empty)
+    assert asyncio.run(profiles.company_profiles(quote="EUR")) == []
+
+
 def test_a_profile_with_no_currency_and_a_quote_raises(db, fx, monkeypatch):
     monkeypatch.setitem(ROW, "currency", None)
     with pytest.raises(ValueError, match="^1 profiles have no currency: leave quote out$"):

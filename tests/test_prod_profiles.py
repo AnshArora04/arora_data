@@ -45,7 +45,7 @@ def test_a_quote_converts_the_3_amounts_with_the_as_of_rate():
     assert usd.currency == "USD" and eur.quote == "EUR" and eur.quote_date is not None
     assert timedelta(0) <= usd.as_of - eur.quote_date <= _fxconv.MAX_CARRY
     rate = {r.date: r.close for r in sync.forex("USD", "EUR", eur.quote_date, eur.quote_date)}[eur.quote_date]
-    for f in profiles._MONEY:
+    for f in profiles._AMOUNTS.money:
         stored = getattr(usd, f)
         assert getattr(eur, f) == (None if stored is None else _fxconv.times(stored, rate)), f
     assert (eur.beta, eur.volume, eur.average_volume) == (usd.beta, usd.volume, usd.average_volume)

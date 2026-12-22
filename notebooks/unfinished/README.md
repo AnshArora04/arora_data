@@ -792,9 +792,8 @@ days); one renamed ticker has its history under the old symbol (re-proof of 2026
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). Does not use `splits()` or `dividends()`: the factors
-come from the FMP price series and must not be mixed. Batch 3 (one shared conversion helper, no change of behavior) is
-open.
+**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote`). Does not use `splits()` or
+`dividends()`: the factors come from the FMP price series and must not be mixed.
 
 **6. Human check:**
 
@@ -934,8 +933,8 @@ the FMP fields not held.
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). A flow uses the closing rate of the period end (D5).
-Batch 3 (one shared conversion helper, no change of behavior) is open.
+**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote` and `in_quote`). A flow uses
+the closing rate of the period end (D5).
 
 **6. Human check:**
 
@@ -956,8 +955,7 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP 
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). Batch 3 (one shared conversion helper, no change of
-behavior) is open.
+**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote` and `in_quote`).
 
 **6. Human check:**
 
@@ -979,8 +977,8 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP 
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). A flow uses the closing rate of the period end (D5).
-Batch 3 (one shared conversion helper, no change of behavior) is open.
+**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote` and `in_quote`). A flow uses
+the closing rate of the period end (D5).
 
 **6. Human check:**
 
@@ -1178,8 +1176,7 @@ decides): G1, the FMP fields not held; the profiles of the old inactive tickers.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). Batch 3 (one shared conversion helper, no change of
-behavior) is open.
+**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote` and `in_quote`).
 
 **6. Human check:**
 
