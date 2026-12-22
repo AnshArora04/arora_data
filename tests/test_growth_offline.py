@@ -85,8 +85,11 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
     quarters = asyncio.run(growth.financial_growth("AAPL", "quarterly"))
     owner = asyncio.run(growth.owner_earnings("AAPL"))
     assert [(r.fiscal_year, r.date) for r in annual] == [(y, date(y, 12, 31)) for y in range(2016, 2026)]
-    assert [(r.period, r.date) for r in quarters] == [("quarterly", date(y, 3, 31)) for y in range(2016, 2026)]
-    assert [(r.period, r.date) for r in owner] == [("quarterly", date(y, 3, 31)) for y in range(2016, 2026)]
+    ends = [(1, 3, 31), (2, 6, 30), (3, 9, 30), (4, 12, 31)]  # the 4 fiscal quarters of each year
+    assert [(r.period, r.fiscal_quarter, r.date) for r in quarters] == [
+        ("quarterly", q, date(y, m, d)) for y in range(2016, 2026) for q, m, d in ends]
+    assert [(r.period, r.fiscal_quarter, r.date) for r in owner] == [
+        ("quarterly", q, date(y, m, d)) for y in range(2016, 2026) for q, m, d in ends]
     assert all(r.revenue_growth is not None and abs(r.revenue_growth) < 1 for r in annual)
     assert all(r.owners_earnings and r.owners_earnings > Decimal(0) for r in owner)
     assert asyncio.run(growth.financial_growth("AAPL")) == annual  # the same on every call

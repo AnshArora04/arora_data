@@ -3,16 +3,18 @@ fundamentals.financial_growth and fundamentals.owner_earnings.
 
 FMP data is not public: do not publish the rows.
 
-The tables on 2026-12-19 (all rows have source 'fmp'):
-- financial_growth: 32,522 annual rows of 3,672 tickers (fiscal years 2006 to 2027) and 34,910 quarterly rows of
-  3,689 tickers.
-- owner_earnings: 31,701 rows of 3,362 tickers, all quarterly, dates from 1995-03-31 to 2026-11-30.
+The tables on 2026-12-21 (all rows have source 'fmp'):
+- financial_growth: 32,531 annual rows of 3,672 tickers (fiscal years 2006 to 2027) and 118,994 quarterly rows
+  (116,173 with a fiscal quarter, of 3,402 tickers).
+- owner_earnings: 108,889 rows, all quarterly (106,503 with a fiscal quarter, of 3,180 tickers), dates from
+  1995-03-31 to 2026-12-03.
 
-Caution: the unique key of both tables was (ticker, period, fiscal_year), with no quarter. Thus a quarterly row is one
-quarter of each fiscal year, not each quarter: the first fiscal quarter for most tickers (for example March 31 for a
-calendar fiscal year, or a day at the end of December for a fiscal year that ends in September). Do not use the
-quarterly rows as a quarterly series. The main repo has added fiscal_quarter to the key, but on 2026-12-21 it is 0 in
-every row and the rows are not fetched again yet.
+fiscal_quarter is 1 to 4 for a quarterly row and 0 for an annual row: a quarterly row is one fiscal quarter (the main
+repo fetched the quarters again on 2026-12-21). A quarterly row with fiscal_quarter 0 is from an older load, when the
+key had no quarter: it is one quarter of its fiscal year, and it stays only where the table has no quarter row with
+the same fiscal year and date (2,821 rows in financial_growth and 2,386 in owner_earnings on 2026-12-21: tickers
+outside the main universe, and years before the 40-quarter window; 1 row in each table is in a fiscal year that also
+has quarter rows). For a quarterly series, keep the rows with fiscal_quarter > 0.
 
 The functions give the rows as the tables store them, oldest fiscal year first, with these rules:
 - A growth rate is a fraction against the period before, not a percent: revenue_growth 0.05 is 5 %. The
@@ -42,7 +44,7 @@ class _Period(_Row):
     ticker: str
     period: str
     fiscal_year: int
-    fiscal_quarter: int | None  # 0 in every row on 2026-12-21 (see the module text)
+    fiscal_quarter: int | None  # 1 to 4 for a quarter, 0 for a year or an older quarterly row (see the module text)
     date: dt.date
     reported_currency: str | None
 
@@ -119,7 +121,8 @@ async def financial_growth(ticker: str, period: Period = "annual") -> list[Finan
     """The growth rates of ticker, oldest fiscal year first. Source: FMP, via fundamentals.financial_growth.
 
     ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". period is "annual" (default) or "quarterly":
-    the quarterly rows are one quarter of each fiscal year (see the module text). A ticker with no stored row for the
+    a quarterly row is one fiscal quarter (fiscal_quarter 1 to 4), or an older row with fiscal_quarter 0 (see the
+    module text). A ticker with no stored row for the
     period, or another period, raises ValueError.
     """
     if period not in PERIODS:
@@ -130,7 +133,8 @@ async def financial_growth(ticker: str, period: Period = "annual") -> list[Finan
 async def owner_earnings(ticker: str) -> list[OwnerEarnings]:
     """The owner earnings of ticker, oldest fiscal year first. Source: FMP, via fundamentals.owner_earnings.
 
-    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". All rows are quarterly: one quarter of each
-    fiscal year (see the module text). A ticker with no stored row raises ValueError.
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". All rows are quarterly: one fiscal quarter
+    (fiscal_quarter 1 to 4), or an older row with fiscal_quarter 0 (see the module text). A ticker with no stored row
+    raises ValueError.
     """
     return [OwnerEarnings(**r) for r in await _rows(_OWNER_SQL, ticker, "quarterly", "owner earnings")]
