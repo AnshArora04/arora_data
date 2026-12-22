@@ -717,7 +717,9 @@ closed in this change.
 cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
 are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18.
 
-**5. Reuse check:** [ ] uses `industry()`, `_read` and `_sec`. Open: a quote for value waits for the operator (D1).
+**5. Reuse check:** [x] uses `industry()`, `_read`, `_sec`, `forex()` and `_fxconv` (quote, operator decision D1 of
+2026-12-22: value stays as filed, and quote_value has the amount at the close of end). The notebook has no quote cell:
+it shows real SEC data, and a converted value would publish an FMP rate.
 
 **6. Human check:**
 
@@ -1206,8 +1208,8 @@ a currency column would make it known.
 75,665 symbols on 2026-12-19, from 2026-06-17.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/actively_trading_proof.md` (PASS,
-2026-12-20). Note N1 (the reach of the table). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 53 (a
-proposal of Coverage). No load gap.
+2026-12-20). Note N1 (the reach of the table). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 53, with
+a weekly read in place of a daily one (operator, 2026-12-22: weekly is enough). No load gap.
 
 **2. Backend clean:** [x] no open code finding in the Coverage report.
 
@@ -1371,8 +1373,8 @@ About 415,000 rows of 2,949 tickers on 2026-12-20.
 
 **On hold (Control, 2026-12-22): not ready for the human check.** Coverage finding E1
 (`reports/coverage_2026-12-22/nightly_check.md`): 44,544 groups with 47,133 extra rows are the same person, year and position,
-with a text that differs only in punctuation, spaces or letter case. The operator decides between a clean-up in the
-table and a rule in the reader.
+with a text that differs only in punctuation, spaces or letter case. Decided by the operator (2026-12-22): a
+clean-up in the table (Backend), and no rule in the reader.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
 2026-12-20) and `reports/coverage_2026-12-20/reproof_executive_compensation.md` (PASS: D1, the duplicate rows, is
@@ -1382,7 +1384,7 @@ fixed). The old text is removed from the docstring, the README and the notebook.
 **2. Backend clean:** [ ] E1, the near-equal rows (on hold, see above).
 
 **3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs. [ ] A new proof after
-the decision on E1.
+the clean-up of E1.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.

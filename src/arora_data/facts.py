@@ -24,6 +24,16 @@ The function gives the rows as SEC sends them, with these rules:
   latest filed fact for that period); the other facts of the period have frame None. A frame can move to a newer
   fact when the company files again.
 - A file that a rule refuses raises ValueError with the rule id and the CIK (X1-X4, X7), and it is not cached.
+
+With quote (a currency that forex() can price), 3 more fields are set and value stays as filed:
+- quote_value is value times forex(currency, quote) at the close of end, or of the latest earlier day, for at most 7
+  days; quote_date names that day. The currency is the unit ("EUR"), or its first part for an amount for each share
+  ("EUR/shares"). A fact already in quote keeps its value, with quote_date None.
+- Limit: a flow (for example the revenue of a year) is also converted at the close of its last day. A company
+  converts a flow at the average rate of the period, thus its own figure in that currency is different.
+- A fact in another unit ("shares", "pure", "USD/warrant", "TWD/EUR") is no amount to convert: the 3 fields are None.
+- A fact with no such rate, or in a currency that forex() cannot price, has quote_value None, and the call gives a
+  warning.
 """
 from __future__ import annotations
 
@@ -33,7 +43,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-from arora_data import _sec, industry
+from arora_data import _fxconv, _sec, forex, industry
 from arora_data._readers import _read
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
@@ -41,6 +51,9 @@ from arora_data.dates import today_et
 _URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 _ACCESSION = re.compile(r"\d{10}-\d{2}-\d{6}", re.ASCII)
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
+_MONEY = re.compile(r"([A-Z]{3})(?:/shares)?")  # the units of an amount: "EUR", "EUR/shares"
+_AMOUNTS = _fxconv.Amounts(("quote_value",), currency="_currency", day="end", until="end", lost="quote_value",
+                           unknown="are in a unit that forex() cannot price")
 
 # The newest filing with XBRL of one CIK under its ticker: the version of its companyfacts file in the cache.
 _NEWEST_XBRL_SQL = """
@@ -68,6 +81,9 @@ class Fact(_Row):
     form: str
     filed_date: dt.date
     frame: str | None
+    quote_value: Decimal | None = None  # value in quote; None with no quote
+    quote: str | None = None
+    quote_date: dt.date | None = None
 
 
 async def _newest_xbrl(ticker: str, cik: str) -> str | None:
@@ -137,19 +153,35 @@ def _parse(body: bytes, cik: str) -> list[dict[str, Any]]:
     return rows
 
 
-async def company_facts(ticker: str, tag: str | None = None, taxonomy: str | None = None) -> list[Fact]:
+async def _in_quote(found: list[dict[str, Any]], quote: str) -> list[dict[str, Any]]:
+    """found in its order, with quote_value, quote and quote_date for each fact in a currency."""
+    priced = forex._currencies(await forex._stored())
+    units = {u: m[1] for u in {f["unit"] for f in found} if (m := _MONEY.fullmatch(u))}
+    money = [{**f, "quote_value": f["value"], "_currency": c if (c := units[f["unit"]]) in priced else None}
+             for f in found if f["unit"] in units]
+    done = iter(await _fxconv.in_quote(money, quote, _AMOUNTS, "facts", stacklevel=4))
+    rows = [next(done) if f["unit"] in units else f for f in found]
+    return [{k: v for k, v in r.items() if k != "_currency"} for r in rows]
+
+
+async def company_facts(ticker: str, tag: str | None = None, taxonomy: str | None = None,
+                        quote: str | None = None) -> list[Fact]:
     """The XBRL facts of one company: one row for each value of its SEC companyfacts JSON, in the order of the file.
     Source: SEC EDGAR, at call time.
 
     ticker is a ticker of a company at SEC, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B").
     tag (for example "Revenues") and taxonomy (for example "us-gaap" or "dei") keep only those facts; they are exact
     and case-sensitive, as in the file. An unknown ticker, or a tag or taxonomy with no fact, raises ValueError.
+    quote is None or a currency that forex() can price, such as "EUR": quote_value is then the value in quote at the
+    close of end, also for a flow (see the module text); value stays as filed. Another quote raises ValueError before
+    the SEC call.
 
     The content comes from SEC: set ARORA_SEC_USER_AGENT first (README). One SEC call for each company (about 0.4 s;
     a large file such as JPM's is 8 MB); the disk cache keeps it until the company files again. A company with no XBRL
     filing at SEC (most ETFs, funds and trusts) raises ValueError (rule X6). A file that a cleaning rule refuses raises
     ValueError with the rule id and the CIK.
     """
+    quote = await _fxconv.check_quote(quote, "values")
     company = await industry.industry(ticker)
     cik = company.cik
     version = await _newest_xbrl(company.ticker, cik) or today_et().isoformat()
@@ -158,10 +190,12 @@ async def company_facts(ticker: str, tag: str | None = None, taxonomy: str | Non
     except _sec.SecNotFound:
         raise ValueError(f"X6: no XBRL facts at SEC for CIK {cik} ({company.ticker}): SEC has no companyfacts file "
                          "for it (no 10-K, 10-Q, 20-F or 40-F with XBRL)") from None
-    rows = [Fact(ticker=company.ticker, cik=cik, **f) for f in found
+    rows = [f for f in found
             if (tag is None or f["tag"] == tag) and (taxonomy is None or f["taxonomy"] == taxonomy)]
     if not rows and (tag is not None or taxonomy is not None):
         asked = " ".join(([f"with the tag {tag!r}"] if tag is not None else []) +
                          ([f"in the taxonomy {taxonomy!r}"] if taxonomy is not None else []))
         raise ValueError(f"no fact of {company.ticker} {asked}")
-    return rows
+    if quote is not None:
+        rows = await _in_quote(rows, quote)
+    return [Fact(ticker=company.ticker, cik=cik, **f) for f in rows]

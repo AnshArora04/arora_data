@@ -11,12 +11,13 @@ import copy
 import datetime as dt
 import gzip
 import json
+import warnings
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from arora_data import facts, industry
+from arora_data import _readers, facts, forex, industry
 from arora_data.frames import to_df
 
 FX = Path(__file__).parent / "fixtures" / "sec" / "companyfacts" / "CIK0001563190.json.gz"
@@ -85,7 +86,7 @@ def test_one_row_for_each_value_of_the_file_with_one_sec_call(db, sec):
         "label": "Entity Common Stock, Shares Outstanding", "unit": "shares", "start": None,
         "end": dt.date(2021, 5, 10), "value": Decimal("393973089"), "accession_number": "0001193125-21-160693",
         "fiscal_year": 2021, "fiscal_period": "Q1", "form": "10-Q", "filed_date": dt.date(2021, 5, 13),
-        "frame": "CY2021Q1I"}
+        "frame": "CY2021Q1I", "quote_value": None, "quote": None, "quote_date": None}
     assert db[0] == [("industry", "COMP"), ("newest", "COMP", "0001563190")]
 
 
@@ -236,3 +237,74 @@ def test_to_df_gives_decimal_and_date_columns(db):
     df = to_df(company_facts(tag="Revenues"), facts.Fact)
     assert df.height == 75
     assert df.schema["value"].is_decimal() and str(df.schema["end"]) == "Date"
+
+
+# The quote: made-up facts in a copy of the file. 1 EUR is 2 USD at the close of Friday 2026-02-27, and has no later rate.
+FRI, SAT = dt.date(2026, 2, 27), "2026-02-28"
+
+
+def _facts_with(sec, *units: tuple[str, str]) -> None:
+    """The file with one tag "Made" that has one fact of 10.5 for each (unit, end)."""
+    def edit(data):
+        fact = {"end": SAT, "val": 10.5, "accn": NEWEST, "fy": 2026, "fp": "Q1", "form": "10-Q", "filed": "2026-04-30"}
+        data["facts"] = {"us-gaap": {"Made": {"label": None, "units": {u: [{**fact, "end": end}] for u, end in units}}}}
+
+    sec.answers[URL] = [_body(edit)]
+
+
+@pytest.fixture
+def fx(monkeypatch):
+    async def pairs():
+        return {"EURUSD"}
+
+    async def prices(table, symbol, start, end):
+        return [_readers.PriceBar(date=FRI, open=Decimal(9), high=Decimal(9), low=Decimal(2), close=Decimal(2), volume=None,
+                                  vwap=None, currency=None)] if start <= FRI <= end else []
+
+    monkeypatch.setattr(forex, "_stored", pairs)
+    monkeypatch.setattr(_readers, "_read_prices", prices)
+
+
+def quoted(quote):
+    return asyncio.run(facts.company_facts("COMP", quote=quote))
+
+
+def test_a_quote_converts_the_amounts_at_the_close_of_end_and_keeps_the_filed_value(db, sec, fx):
+    units = ["shares", "USD", "pure", "EUR/shares", "USD/warrant", "EUR", "USD/EUR"]
+    _facts_with(sec, *((u, SAT) for u in units))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a unit that is no amount gives no warning
+        rows, plain = quoted(" usd "), company_facts()
+    none, usd, eur = (None, None, None), (Decimal("10.5"), "USD", None), (Decimal(21), "USD", FRI)
+    assert [(r.unit, (r.quote_value, r.quote, r.quote_date)) for r in rows] == list(
+        zip(units, [none, usd, none, eur, none, eur, none], strict=True))
+    new = {"quote_value", "quote", "quote_date"}
+    assert [r.model_dump(exclude=new) for r in rows] == [r.model_dump(exclude=new) for r in plain]
+    assert {r.value for r in rows} == {Decimal("10.5")} and {(r.quote_value, r.quote, r.quote_date) for r in plain} == {none}
+
+
+def test_a_fact_with_no_rate_or_an_unknown_currency_has_no_quote_value_and_gives_a_warning(db, sec, fx):
+    _facts_with(sec, ("EUR", "2026-03-31"), ("ZZZ", SAT))
+    with pytest.warns(UserWarning) as caught:
+        rows = quoted("USD")
+    assert [str(w.message) for w in caught] == [
+        "1 facts are in a unit that forex() cannot price: their quote_value are None",
+        "1 facts have no USD rate in the 7 days up to their end: their quote_value are None"]
+    assert [(r.value, r.quote_value, r.quote, r.quote_date) for r in rows] == [(Decimal("10.5"), None, "USD", None)] * 2
+
+
+def test_the_quote_warning_points_at_the_caller_of_company_facts(db, sec, fx):
+    _facts_with(sec, ("ZZZ", SAT))
+
+    async def caller():
+        return await facts.company_facts("COMP", quote="USD")
+
+    with pytest.warns(UserWarning) as caught:
+        asyncio.run(caller())
+    assert [w.filename for w in caught] == [__file__]
+
+
+def test_a_bad_quote_raises_before_any_read(db, sec, fx):
+    with pytest.raises(ValueError, match="or None for the stored values$"):
+        quoted("XXX")
+    assert db[0] == [] and sec.calls == []
