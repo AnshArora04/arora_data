@@ -16,7 +16,7 @@ mergers_acquisitions() gives the rows as the table stores them, with these rules
   None for 3,112 rows. targeted_company_name is the name as the filing writes it, thus it can be a possessive form
   or a short name.
 - 20 rows have the same ticker as the acquirer and the target.
-- FMP lists only SEC merger filings: a cash deal can be missing (for example Microsoft and Activision).
+- FMP lists only SEC merger filings: a cash deal can be missing.
 - The rows of one filing date, time, acquirer and target name (36 groups) come in the order of their table id, thus
   the order is the same on each call.
 """

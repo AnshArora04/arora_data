@@ -17,7 +17,12 @@ dividends() gives the rows as the table stores them, with these rules:
 - frequency is FMP's label, for example Quarterly (155,250 rows), Monthly, Semi-Annual, Annual, Weekly, Special or
   Irregular. It is None in 458 rows.
 - A ticker with no row gives []: the table has no list of the tickers that pay no dividend.
-- No quote argument: the table stores no currency for the amounts.
+- A company can pay 2 dividends with one ex-date (for example a regular and a special one). The table keeps one row
+  for each ticker and ex-date, thus one of them can be missing: in 50 of 2,373 sampled US rows the price step is larger
+  than the dividend (Coverage DV1 of 2026-12-22; the cause is probable, not proved).
+- The amount of an ADR is probably the gross amount, before the fee of the depositary bank.
+- No quote argument: the table stores no currency for the amounts. It is usually the currency of the US listing (USD),
+  but the rows of 1 tested ticker from before its US listing are in EUR (Coverage proof of 2026-12-22).
 """
 from __future__ import annotations
 

@@ -18,6 +18,10 @@ beneficial_ownership() gives the rows as the table stores them, with these rules
   whose cik is the CIK of the ticker in reference.company_profiles (operator decision of 2026-12-20). own_only=False
   gives every row under the ticker. With own_only=True, a ticker with no CIK in reference.company_profiles raises
   ValueError.
+- A company whose CIK changed has only the reports under its present CIK. With own_only=True, one UserWarning names
+  the rows that are not given when all the rows are under other CIKs, or when another CIK with 5 or more reporting
+  persons ends by the first report of the present CIK (Coverage O1, 2026-12-22). Such a CIK can also be another company
+  that had the ticker before, thus the function does not add its rows.
 - amount_beneficially_owned is the number of shares, and percent_of_class is a percent (7.5 is 7.5 %). A report of 0
   shares and 0.0 % is an exit: the person no longer holds 5 %.
 - type_of_reporting_person is the SEC code, or codes, of the person: for example "IA" (investment adviser), "HC"
@@ -28,6 +32,7 @@ beneficial_ownership() gives the rows as the table stores them, with these rules
 from __future__ import annotations
 
 import datetime as dt
+import warnings
 from decimal import Decimal
 
 from arora_data._readers import _check_range, _read, _ticker
@@ -45,6 +50,9 @@ SELECT symbol, cik, cusip, filing_date, accepted_date, name_of_reporting_person,
 """
 # The unique index on ticker serves this read.
 _CIK_SQL = "SELECT cik FROM reference.company_profiles WHERE ticker = $1"
+
+_OLD_CIK_PERSONS = 5  # from the data: with 3 a company that only files about others warns, with 8 a real old CIK does not
+_NAMED_CIKS = 3
 
 
 class BeneficialOwnership(_Row):
@@ -67,6 +75,29 @@ class BeneficialOwnership(_Row):
     url: str | None
 
 
+def _warn_hidden(ticker: str, cik: str, rows: list[dict]) -> None:
+    """One UserWarning when own_only=True possibly hides reports about the company itself. rows are oldest first."""
+    own = [r["filing_date"] for r in rows if r["cik"] == cik]
+    others: dict[str | None, list[dict]] = {}
+    for r in rows:
+        if r["cik"] != cik:
+            others.setdefault(r["cik"], []).append(r)
+    if own:  # keep only a CIK that looks like an old one: it ends by the first own report, and many persons report on it
+        others = {c: g for c, g in others.items() if g[-1]["filing_date"] <= own[0]
+                  and len({r["name_of_reporting_person"] for r in g}) >= _OLD_CIK_PERSONS}
+    if not others:
+        return
+    ciks = sorted(others, key=lambda c: len(others[c]), reverse=True)
+    names = ", ".join(str(c) for c in ciks[:_NAMED_CIKS])
+    if len(ciks) > _NAMED_CIKS:
+        names += f" and {len(ciks) - _NAMED_CIKS} more"
+    days = [r["filing_date"] for g in others.values() for r in g]
+    # No registry, so it is not deduplicated: warnings.warn shows a warning once per calling line.
+    warnings.warn_explicit(
+        f"{ticker}: {len(days)} rows under CIK {names} ({min(days)} to {max(days)}) are not given. It can be an old CIK "
+        "of the company, or another company. own_only=False gives them", UserWarning, __file__, 0)
+
+
 async def beneficial_ownership(
     ticker: str, start: dt.date | None = None, end: dt.date | None = None, own_only: bool = True
 ) -> list[BeneficialOwnership]:
@@ -82,11 +113,13 @@ async def beneficial_ownership(
         raise ValueError(f"{ticker!r} is not a ticker")
     start, end = start or dt.date.min, end or today_et()
     _check_range(start, end)
-    key = _ticker(ticker)
+    key = _ticker(ticker) or ""
     if not own_only:
         return [BeneficialOwnership(**r) for r in await _read(_SQL, key, start, end)]
     found = await _read(_CIK_SQL, key)
     cik = found[0]["cik"] if found else None
     if cik is None:
         raise ValueError(f"{key} has no CIK in reference.company_profiles: give own_only=False for all its rows")
-    return [BeneficialOwnership(**r) for r in await _read(_SQL, key, start, end) if r["cik"] == cik]
+    rows = await _read(_SQL, key, start, end)
+    _warn_hidden(key, cik, rows)
+    return [BeneficialOwnership(**r) for r in rows if r["cik"] == cik]

@@ -34,6 +34,17 @@ def test_the_read_uses_the_symbol_index():
     assert "Index Scan" in plan and "Seq Scan" not in plan, plan
 
 
+def test_a_ticker_with_rows_only_under_other_ciks_gives_a_warning_not_a_silent_empty_list():
+    # The ticker comes from prod at run time, thus no FMP fact is in this file.
+    found = query("SELECT p.ticker FROM reference.company_profiles p WHERE p.cik IS NOT NULL AND EXISTS (SELECT 1 FROM "
+                  "gov.beneficial_ownership b WHERE b.symbol = p.ticker) AND NOT EXISTS (SELECT 1 FROM "
+                  "gov.beneficial_ownership b WHERE b.symbol = p.ticker AND b.cik = p.cik) ORDER BY 1 LIMIT 1")
+    if not found:
+        pytest.skip("each ticker has rows under its present CIK")
+    with pytest.warns(UserWarning, match="are not given"):
+        assert sync._sync(bo.beneficial_ownership)(found[0]["ticker"]) == []
+
+
 def test_the_default_keeps_the_rows_with_the_cik_of_the_ticker():
     # Operator decision of 2026-12-20: own_only=True keeps the schedules about the company (its CIK in
     # reference.company_profiles). A bank files schedules about other issuers, thus its default list is shorter.

@@ -25,7 +25,11 @@ A function leaves this folder only when all of these conditions are true:
 3. **A new Coverage proof.** A new Coverage proof of the table passes after conditions 1 and 2.
 4. **Notebook, docstring and tests.** The notebook runs again with 0 errors. The docstring and the tests agree with
    the new data.
-5. **Human check.** The operator reads the rerun notebook (values against the source, plots, docstring) and signs off
+5. **Reuse check** (operator, 2026-12-22). Each earlier public function and helper is checked: can the function use it,
+   and should it? An amount whose currency is known gets a quote through `forex()`. A currency is never guessed. The
+   reasons are in the `Reuse check:` line of the checklist. The full audit is
+   `reports/functions_reuse_2026-12-22/AUDIT.md` (D1 to D5 are its decisions).
+6. **Human check.** The operator reads the rerun notebook (values against the source, plots, docstring) and signs off
    in writing. Record it in the checklist as Human check: OK, operator, <date>. Only the operator can give it.
 
 Then do these steps:
@@ -90,7 +94,9 @@ The low and info findings (C, D, E, G, I, J) close with a fix, or when the opera
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example ONS)
 needs a country rule in `dbnomics._AREA`; the prod test fails until it has one.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. No quote: the unit is free text, and many series are indexes or percent (D3).
+
+**6. Human check:**
 
 ## census() and census_series(): indicators/function_census.ipynb
 
@@ -163,7 +169,10 @@ Backend: gaps 3 to 10; target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md`
 table (for example for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new
 dataset of an ended survey needs `census._ENDED`.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. No quote: the unit is free text (D3). Batch 2 of the audit (fewer lines, no
+change for the caller) is open: `_readers._read`.
+
+**6. Human check:**
 
 ## ici() and ici_series(): indicators/function_ici.ipynb
 
@@ -230,7 +239,10 @@ gaps 2 to 9), then Backend; target: `reports/coverage_2026-12-21/DESIRED_COVERAG
 example the fund flows) needs its synthetic data in `notebooks/_synthetic.py` first, because the notebook must not
 show real values.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. No quote: national totals, one daily rate gives a misleading value (D3).
+Batch 2 of the audit (fewer lines, no change for the caller) is open: `_readers._read`.
+
+**6. Human check:**
 
 ## cftc_cot() and cftc_cot_series(): panels/function_cftc_cot.ipynb
 
@@ -299,7 +311,10 @@ statement timeout); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` ro
 needs its trader groups in `tests/test_prod.py` `_COT_GROUPS`, and a stored name needs a name lookup in `cftc_cot()`.
 2026-12-11: done for the 6 datasets of that day. Do it again when the history of the new datasets is loaded.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. The values are contracts, not money. `cftc_contracts()` names a code: the
+caller can join.
+
+**6. Human check:**
 
 ## filings() and filings_series(): filings/function_filings.ipynb
 
@@ -383,7 +398,11 @@ rows have the legacy form "13F". Newest proof: `reports/coverage_2026-12-20/main
 FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
 acceptance time (P8-2).
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_check_range` and `_ticker`. Does not use `industry()`: its CIK is the latest one only,
+wrong for old rows. No amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open:
+`_readers._read`.
+
+**6. Human check:**
 
 ## events() and events_series(): feeds/function_events.ipynb
 
@@ -448,7 +467,10 @@ the loads of 2026-12-20 and 2026-12-21.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
-**5. Human check:**
+**5. Reuse check:** [ ] text only, no amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open:
+`_readers._read`.
+
+**6. Human check:**
 
 ## fund_holdings(), etf_holdings() and their series: holdings/function_holdings.ipynb
 
@@ -518,7 +540,10 @@ history); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 8.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()` for the US dollar values, at the
+report date.
+
+**6. Human check:**
 
 ## institutional_holdings() and institutional_holdings_series(): ownership/function_ownership.ipynb
 
@@ -584,7 +609,10 @@ CIK drift and the tickers of the SEC rows first); target: `reports/coverage_2026
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06).
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_read` and `_ticker` ("BRK.B" now gives the rows of "BRK-B"). Batch 4 is open: a quote
+through `forex()` for value, after the dollar rule of Form 13F is confirmed.
+
+**6. Human check:**
 
 ## industry() and industries(): industry/function_industry.ipynb
 
@@ -633,7 +661,9 @@ SEC rows. SEC data is public, thus the notebook shows real values.
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06). [ ] A rerun after
 `filings.sec_companies` has rows. The rerun of 2026-12-11 shows PFBC, VRSA and TLWR.
 
-**5. Human check:**
+**5. Reuse check:** [x] `filings.filings` is already its second source of the CIK, in SQL. No amounts.
+
+**6. Human check:**
 
 ## insider_trades(): sec_content/function_insider_trades.ipynb
 
@@ -659,7 +689,10 @@ one deviation (the owners in CIK order, not in the filing order) is closed in 21
 owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
 the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169).
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `filings()`, `industry()` and `_sec`. No quote: the form has no currency field; an SEC
+text that sets the currency would make it known. Does not use `stock()` or `splits()`: the rows are as filed.
+
+**6. Human check:**
 
 ## company_facts(): sec_content/function_company_facts.ipynb
 
@@ -685,7 +718,10 @@ closed in this change.
 cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
 are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `industry()` and `_sec`. A quote for value waits for the operator (D1). Batch 2 of the
+audit (fewer lines, no change for the caller) is open: `_readers._read`.
+
+**6. Human check:**
 
 ## current_reports(): sec_content/function_current_reports.ipynb
 
@@ -709,7 +745,9 @@ code and the offline tests are in P4 (no SEC call). Test fixtures: the real main
 0000320193-26-000024 and the real filing header of the BRC 8-K 0001213900-26-125525. The AAPL filing header is
 HAND-MADE (an SEC call for the real file was not made).
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `filings()` and `_sec`. Text only, no amounts.
+
+**6. Human check:**
 
 ## report_sections(): sec_content/function_report_sections.ipynb
 
@@ -730,7 +768,9 @@ after the pilot. Interim proof on 1 saved 10-K: `reports/coverage_2026-12-20/mai
 code and the offline tests are in P5 (no SEC call). Test fixture: the real main document of the AAPL 10-K
 0000320193-26-000026. The 10-Q, the EX-13 and the plain-text cases are HAND-MADE (no real file is on disk).
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `filings()` and `_sec`. Text only, no amounts.
+
+**6. Human check:**
 
 ## stock(): market/function_stock.ipynb
 
@@ -753,7 +793,11 @@ days); one renamed ticker has its history under the old symbol (re-proof of 2026
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). Does not use `splits()` or `dividends()`: the factors
+come from the FMP price series and must not be mixed. Batch 3 (one shared conversion helper, no change of behavior) is
+open.
+
+**6. Human check:**
 
 ## dividends(): market/function_dividends.ipynb
 
@@ -773,7 +817,10 @@ the rows and dates, 3 findings on the FMP amounts); a new proof after the D1 dec
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()`, with the currency of the bar in
+`stock()`.
+
+**6. Human check:**
 
 ## splits(): market/function_splits.ipynb
 
@@ -786,12 +833,15 @@ written from May to November (probably delisted; not checked one by one). Target
 
 **2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] a new proof of the ETF splits, loaded on 2026-12-21 after the proof (189 rows more).
+**3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_splits.md` (2026-12-22): PASS for all 1,926 tickers, with the
+ETF splits. S1 (the old docstring counts) is fixed.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the open items of 1 to 3.
+internal); the docstring states the facts of 2026-12-22.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. The values are share ratios: no amounts.
+
+**6. Human check:**
 
 ## sector_pe() and sector_performance(): market/function_sector_pe.ipynb and market/function_sector_performance.ipynb
 
@@ -804,14 +854,18 @@ re-sync of 2026-12-20); S2, the AMEX pairs miss trading days; S3, the stored his
 series (the re-sync wrote it again). A new proof of the re-synced tables is necessary. Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 19 and 20 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [x] no open code finding in the Coverage report.
+**2. Backend clean:** [ ] T1 (medium, 2026-12-22): the nightly job writes a row for the current day before the
+market opens, with the values of the day before. The docstring says so. The fix of the job is open.
 
-**3. Coverage proof:** [ ] a new proof of the 2 tables after the re-sync of 2026-12-20.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_sector.md` (2026-12-22): PASS for all 11 sectors in the 2 tables.
+[ ] A new check after the fix of T1.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Ratios and percent: never converted.
+
+**6. Human check:**
 
 ## valuation(): market/function_valuation.ipynb
 
@@ -831,7 +885,9 @@ lost days cannot be read again (FMP gives no history).
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. A quote waits for the operator (D4): the table has no currency column.
+
+**6. Human check:**
 
 ## enterprise_values(): market/function_enterprise_values.ipynb
 
@@ -851,7 +907,10 @@ quarterly rows.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()`, with the currency of the
+`key_metrics()` row of the same date.
+
+**6. Human check:**
 
 ## income_statements(): fundamentals/function_income_statements.ipynb
 
@@ -872,7 +931,10 @@ the FMP fields not held.
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). A flow uses the closing rate of the period end (D5).
+Batch 3 (one shared conversion helper, no change of behavior) is open.
+
+**6. Human check:**
 
 ## balance_sheets(): fundamentals/function_balance_sheets.ipynb
 
@@ -891,7 +953,10 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP 
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). Batch 3 (one shared conversion helper, no change of
+behavior) is open.
+
+**6. Human check:**
 
 ## cash_flow_statements(): fundamentals/function_cash_flow_statements.ipynb
 
@@ -911,7 +976,10 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP 
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). A flow uses the closing rate of the period end (D5).
+Batch 3 (one shared conversion helper, no change of behavior) is open.
+
+**6. Human check:**
 
 ## statements_as_reported(): fundamentals/function_statements_as_reported.ipynb
 
@@ -930,7 +998,10 @@ Coverage). Open (Backend): G1, the quarterly depth.
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. No quote: data mixes amounts, shares, ratios and text, and no field says
+which key is money.
+
+**6. Human check:**
 
 ## financial_ratios(): fundamentals/function_financial_ratios.ipynb
 
@@ -949,7 +1020,9 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterl
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Ratios: never converted.
+
+**6. Human check:**
 
 ## financial_ratios_ttm(): fundamentals/function_financial_ratios_ttm.ipynb
 
@@ -968,7 +1041,9 @@ Coverage). Open (Backend): G2, the FMP fields not held, and the currency (the lo
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Ratios: never converted.
+
+**6. Human check:**
 
 ## key_metrics(): fundamentals/function_key_metrics.ipynb
 
@@ -987,7 +1062,10 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterl
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. Batch 3 is open: a quote through `forex()`, with reported_currency of the
+row.
+
+**6. Human check:**
 
 ## key_metrics_ttm(): fundamentals/function_key_metrics_ttm.ipynb
 
@@ -1006,7 +1084,10 @@ of Coverage). Open (Backend): G2, the FMP fields not held, and the currency (the
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`; no quote: the table has no currency in any row; the Backend parser must store
+it.
+
+**6. Human check:**
 
 ## financial_growth(): fundamentals/function_financial_growth.ipynb
 
@@ -1027,7 +1108,9 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, the FMP 
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Growth rates: never converted.
+
+**6. Human check:**
 
 ## owner_earnings(): fundamentals/function_owner_earnings.ipynb
 
@@ -1047,7 +1130,10 @@ amount) confirmed. N1 for Backend: remove the annual owner-earnings call after t
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_readers`. Batch 3 is open: a quote through `forex()`, with reported_currency of the
+row.
+
+**6. Human check:**
 
 ## revenue_segments(): fundamentals/function_revenue_segments.ipynb
 
@@ -1066,7 +1152,10 @@ quarterly segments (a migration and a fetch).
 internal); the docstring states the facts of 2026-12-19, with the corrections of the Coverage report. [ ] A rerun
 after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`; no quote: the currency of each row is not known, and the test shows mixed
+rows; a currency column of FMP would make it known.
+
+**6. Human check:**
 
 ## company_profiles(): reference/function_company_profiles.ipynb
 
@@ -1086,7 +1175,10 @@ decides): G1, the FMP fields not held; the profiles of the old inactive tickers.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `forex()` and `_fxconv` (quote). Batch 3 (one shared conversion helper, no change of
+behavior) is open.
+
+**6. Human check:**
 
 ## stock_peers(): reference/function_stock_peers.ipynb
 
@@ -1106,7 +1198,10 @@ decides): the active tickers with no peers.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. No quote: the currency is proved only for the peers with a bar in `stock()`;
+a currency column would make it known.
+
+**6. Human check:**
 
 ## actively_trading(): reference/function_actively_trading.ipynb
 
@@ -1123,7 +1218,10 @@ proposal of Coverage). No load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `stock_list()`: the caller can join on symbol. No
+amounts.
+
+**6. Human check:**
 
 ## stock_list(): reference/function_stock_list.ipynb
 
@@ -1140,7 +1238,10 @@ Coverage). No load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `etf_list()` or `actively_trading()` as flags: many
+symbols have no row there, thus a flag would be None. No amounts.
+
+**6. Human check:**
 
 ## etf_list(): reference/function_etf_list.ipynb
 
@@ -1157,7 +1258,9 @@ Coverage). No load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `stock_list()`: it adds no field. No amounts.
+
+**6. Human check:**
 
 ## delisted_companies(): reference/function_delisted_companies.ipynb
 
@@ -1177,7 +1280,10 @@ to the empty page (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] no amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open:
+`_check_range` and `_ticker`.
+
+**6. Human check:**
 
 ## symbol_changes(): reference/function_symbol_changes.ipynb
 
@@ -1196,7 +1302,9 @@ all the FMP changes from 1998 (the FULL-DEPTH plan, decided by the operator on 2
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] no amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open: `_ticker`.
+
+**6. Human check:**
 
 ## index_constituents(): reference/function_index_constituents.ipynb
 
@@ -1214,7 +1322,10 @@ load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read`. Does not use `company_profiles()` or `industry()` for the empty sector and CIK
+of past members: that gives the values of today, or of another company. No amounts.
+
+**6. Human check:**
 
 ## company_notes(): reference/function_company_notes.ipynb
 
@@ -1233,7 +1344,9 @@ Control decides).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Text only, no amounts.
+
+**6. Human check:**
 
 ## employee_counts(): reference/function_employee_counts.ipynb
 
@@ -1251,25 +1364,36 @@ items of 1 to 3.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Counts: never converted.
+
+**6. Human check:**
 
 ## executive_compensation(): reference/function_executive_compensation.ipynb
 
 About 415,000 rows of 2,949 tickers on 2026-12-20.
+
+**On hold (Control, 2026-12-22): not ready for the human check.** Coverage finding E1
+(`reports/coverage_2026-12-22/nightly_check.md`): 44,544 groups with 47,133 extra rows are the same person, year and position,
+with a text that differs only in punctuation, spaces or letter case. The operator decides between a clean-up in the
+table and a rule in the reader.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
 2026-12-20) and `reports/coverage_2026-12-20/reproof_executive_compensation.md` (PASS: D1, the duplicate rows, is
 fixed). The old text is removed from the docstring, the README and the notebook. Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 49 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [x] no open code finding in the Coverage report.
+**2. Backend clean:** [ ] E1, the near-equal rows (on hold, see above).
 
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs. [ ] A new proof after
+the decision on E1.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. No quote (Control, D2): the table has no currency; a stored
+currency would make it known. Does not use `filings()`: it has no proxy statements.
+
+**6. Human check:**
 
 ## mergers_acquisitions(): reference/function_mergers_acquisitions.ipynb
 
@@ -1287,7 +1411,10 @@ Coverage). No load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_read` and `_ticker`. Does not use `filings()`: it has no merger forms. No amounts.
+Batch 2 of the audit (fewer lines, no change for the caller) is open: `_check_range`.
+
+**6. Human check:**
 
 ## share_float(): reference/function_share_float.ipynb
 
@@ -1307,7 +1434,9 @@ on 2026-12-21; not counted again).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Share counts: never converted.
+
+**6. Human check:**
 
 ## dcf_valuations(): reference/function_dcf_valuations.ipynb
 
@@ -1327,7 +1456,10 @@ Control.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. No quote: dcf and stock_price are not in one currency, and the table has
+none; the Backend parser must store the 2 currencies.
+
+**6. Human check:**
 
 ## financial_scores(): reference/function_financial_scores.ipynb
 
@@ -1347,7 +1479,10 @@ rows on 2026-12-22), and the active tickers with no row.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`; no quote: the table has no currency in any row; the Backend parser must store
+it.
+
+**6. Human check:**
 
 ## consensus_estimates(): estimates/function_consensus_estimates.ipynb
 
@@ -1367,7 +1502,10 @@ Open (Backend): G1, quarterly estimates; G2, the FMP fields not held.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`; no quote: the currency of each row is not known, and the test shows mixed
+rows; a currency column of FMP would make it known.
+
+**6. Human check:**
 
 ## earnings_surprises(): estimates/function_earnings_surprises.ipynb
 
@@ -1386,7 +1524,10 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`; no quote: the currency of each row is not known, and the test shows mixed
+rows; a currency column of FMP would make it known.
+
+**6. Human check:**
 
 ## analyst_grades(): estimates/function_analyst_grades.ipynb
 
@@ -1403,7 +1544,10 @@ Each grade change of each analyst firm.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Grades are words: no amounts. No other public function gives a
+correct value for its fields.
+
+**6. Human check:**
 
 ## grades_consensus(): estimates/function_grades_consensus.ipynb
 
@@ -1422,7 +1566,9 @@ lost days cannot be read again (FMP gives no history).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Counts: never converted.
+
+**6. Human check:**
 
 ## grades_historical(): estimates/function_grades_historical.ipynb
 
@@ -1439,7 +1585,10 @@ Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 37 (a proposal of 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `grades_consensus()`: the 2 FMP sources do not agree
+and must not be mixed. Counts: never converted.
+
+**6. Human check:**
 
 ## price_target_consensus(): estimates/function_price_target_consensus.ipynb
 
@@ -1458,7 +1607,10 @@ lost days cannot be read again (FMP gives no history).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. No quote: the currency of the targets is not proved; a currency
+column of FMP would make it known.
+
+**6. Human check:**
 
 ## price_target_summary(): estimates/function_price_target_summary.ipynb
 
@@ -1477,7 +1629,10 @@ close: the lost days cannot be read again (FMP gives no history).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. No quote: the currency of the targets is not proved; a currency
+column of FMP would make it known.
+
+**6. Human check:**
 
 ## financial_ratings(): estimates/function_financial_ratings.ipynb
 
@@ -1496,7 +1651,9 @@ depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Scores: never converted.
+
+**6. Human check:**
 
 ## beneficial_ownership(): gov/function_beneficial_ownership.ipynb
 
@@ -1510,12 +1667,18 @@ reports about the company of the ticker.
 
 **2. Backend clean:** [x] no open code finding in the Coverage report.
 
-**3. Coverage proof:** [ ] a new proof of the default own_only=True, written after the proof.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_beneficial_ownership.md` (2026-12-22): PASS for the default
+own_only=True. O1 (a changed CIK hides old reports with no sign): the function gives a warning, by the rule of
+`reports/coverage_2026-12-22/o1_cik_cause.md`.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
-docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
+docstring states the facts of the Coverage report, with its corrections.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `filings()` for the older CIKs: it
+repairs only 4 of the 19 tickers with an empty list; the warning tells the caller. Share counts and percent: never
+converted.
+
+**6. Human check:**
 
 ## congress_trades(): gov/function_congress_trades.ipynb
 
@@ -1533,7 +1696,10 @@ for Backend, go-gated). N1 (the order ties) is fixed. Target: `reports/coverage_
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_check_range` and `_read`. amount is a text range: no quote. Batch 2 of the audit (fewer
+lines, no change for the caller) is open: one `_forms` with `cusip_tickers()`.
+
+**6. Human check:**
 
 ## fmp_insider_trades(): gov/function_fmp_insider_trades.ipynb
 
@@ -1551,7 +1717,10 @@ is fixed; N2 (rows after today) is in the docstring. Target: `reports/coverage_2
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. No quote: the currency of price is not proved; a
+currency in the form would make it known.
+
+**6. Human check:**
 
 ## cusip_tickers(): reference/function_cusip_tickers.ipynb
 
@@ -1570,7 +1739,10 @@ D2, the newest SEC list of each quarter.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [ ] uses `_read`. No amounts. Batch 2 of the audit (fewer lines, no change for the caller) is
+open: one `_forms` with `congress_trades()`.
+
+**6. Human check:**
 
 ## transcripts() and transcripts_series(): transcripts/function_transcripts.ipynb
 
@@ -1590,7 +1762,9 @@ with no calls.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Text only, no amounts.
+
+**6. Human check:**
 
 ## news(): news/function_news.ipynb
 
@@ -1609,7 +1783,10 @@ decides): G1, the sections, and G2, the archive.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Does not check its tickers against `stock_list()`: the stored link is the
+fact. No amounts.
+
+**6. Human check:**
 
 ## industry_pe_history() and industry_performance_history(): market/function_industry_pe_history.ipynb and market/function_industry_performance_history.ipynb
 
@@ -1629,7 +1806,9 @@ re-fetch, as for the sector tables (I1 holiday rows, I3 old FMP values).
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22, on synthetic data); the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_check_range` and `_read`. Ratios and percent: never converted.
+
+**6. Human check:**
 
 ## earnings_calendar(), dividends_calendar(), splits_calendar() and ipos_calendar(): events/function_<fn>.ipynb
 
@@ -1651,7 +1830,10 @@ held. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 65 to 68 (a
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22, on synthetic data); the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_check_range` and `_read`. No quote: the listings are of many exchanges, and the tables
+have no currency; a currency for each listing would make it known.
+
+**6. Human check:**
 
 ## cftc_contracts(): panels/function_cftc_contracts.ipynb
 
@@ -1672,7 +1854,9 @@ and TFF history before 2026-06-16 (public CFTC data).
 public); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items
 of 1 to 3.
 
-**5. Human check:**
+**5. Reuse check:** [x] uses `_readers`. Text only, no amounts.
+
+**6. Human check:**
 
 ## Graduated
 

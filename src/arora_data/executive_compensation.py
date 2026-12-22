@@ -15,7 +15,11 @@ executive_compensation() gives the rows as the table stores them, with these rul
 - year is the fiscal year of the pay, not the year of the filing (the pay of a fiscal year is in a proxy statement
   of the next year).
 - acceptance_time is the time that SEC accepted the filing, as FMP gives it with no time zone (SEC uses US/Eastern).
-- No quote: the table stores no currency (the pay is as the proxy statement gives it).
+- Near-equal rows: 2 or more rows can be the same person, position and year, with a text that differs only in
+  punctuation, spaces or letter case (44,544 groups with 47,133 extra rows, Coverage E1 of 2026-12-22). Thus a sum of
+  the pay of a company can count a person 2 times. The fix is open.
+- No quote: the table stores no currency. The SEC rule for this table asks for dollars (17 CFR 229.402, Instruction 2 to
+  Item 402(c)), but it does not prove the currency of each FMP row.
 """
 from __future__ import annotations
 

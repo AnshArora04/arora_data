@@ -10,8 +10,9 @@ state on date:
 - price_target_summary: 467,898 rows of 2,981 tickers on 171 dates from 2026-06-14 to 2026-12-19.
 
 The functions give the rows as the tables store them, oldest date first, with these rules:
-- The targets are prices for each share, in the currency of the quote.
-- No quote: the tables store no currency.
+- The targets are prices for each share. Their currency is not known: the tables store none, and for the companies
+  with statements in another currency than USD a test against the close did not prove one (2026-12-22). Thus there is
+  no quote. A currency column of FMP would make it known.
 - In price_target_summary a mean target is 0, not None, when its count is 0 (246,087 rows have last_month_count 0).
   publishers is the list of the news sources of the targets; the table stores it as JSON text.
 """

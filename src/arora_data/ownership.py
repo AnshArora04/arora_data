@@ -50,7 +50,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 
-from arora_data._readers import _read
+from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -143,7 +143,7 @@ async def institutional_holdings(
 
     filer is the CIK of a filer from institutional_holdings_series(), for example "0001067983" or "1067983" (Berkshire
     Hathaway): all the positions of that filer in its latest quarter. ticker, for example "AAPL" (any case and
-    spacing): the position of each filer in that ticker in the latest SEC quarter of any filer. A filer that did not
+    spacing; "BRK.B" is "BRK-B"): the position of each filer in that ticker in the latest SEC quarter of any filer. A filer that did not
     hold the ticker, or that did not file for that quarter yet, is not in the list. Both: the positions of the filer in
     the ticker, in the latest quarter of the filer. An unknown filer or ticker, or a date before the first quarter,
     raises ValueError.
@@ -155,7 +155,7 @@ async def institutional_holdings(
     if filer is None and ticker is None:
         raise ValueError("give a filer, a ticker or both")
     on = date or today_et()
-    symbol = ticker.strip().upper() if isinstance(ticker, str) else ""
+    symbol = _ticker(ticker) or ""
     if ticker is not None:
         quarter = await _report(_TICKER_REPORT_SQL, "ticker", ticker, symbol, on)
         if filer is None:

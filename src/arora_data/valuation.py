@@ -12,6 +12,9 @@ The table holds one row for each ticker and trading day: 401,017 rows of 3,699 t
   example the P/E of a company with a loss (95,200 rows). trailing_pe is None in 111,793 rows and peg_ratio in 134,154.
 - enterprise_value and market_cap are FMP's values of that day. They are None in 197 and 229 rows.
 - A ticker with no row gives []: the table has no list of the tickers that FMP does not cover.
+- market_cap is in the currency of the company's financial statements, not in USD, when the two differ: 75 of 94 such
+  companies agree within 2 %, and 0 agree with USD (Coverage proof of 2026-12-22). enterprise_value was not tested. Do
+  not compare the two amounts across companies before you check reported_currency of income_statements().
 - No quote argument: the table stores no currency for enterprise_value and market_cap.
 """
 from __future__ import annotations

@@ -2,6 +2,7 @@
 database faked. The rows are made up: FMP data is not published."""
 import asyncio
 import datetime as dt
+import warnings
 from decimal import Decimal
 from pathlib import Path
 
@@ -53,6 +54,68 @@ def test_a_ticker_with_no_cik_raises_before_the_report_read_unless_own_only_is_f
         asyncio.run(bo.beneficial_ownership(ticker))
     assert db == [(bo._CIK_SQL, ticker)]
     assert len(asyncio.run(bo.beneficial_ownership(ticker, own_only=False))) == 2
+
+
+def reports(cik, persons, first, n=None):
+    """n rows (default: one for each person) about cik, one each day from first."""
+    return [{**ROW, "cik": cik, "name_of_reporting_person": f"Person {i % persons}",
+             "filing_date": first + dt.timedelta(days=i)} for i in range(n or persons)]
+
+
+def own_only(monkeypatch, rows):
+    """The rows and the warning texts of a default call on made-up stored rows."""
+    async def read(sql, *_args):
+        return [{"cik": ROW["cik"]}] if sql == bo._CIK_SQL else [dict(r) for r in rows]
+
+    monkeypatch.setattr(bo, "_read", read)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        got = asyncio.run(bo.beneficial_ownership("ZZ-B"))
+    return got, [str(w.message) for w in caught]
+
+
+OLD, NEW = dt.date(2010, 1, 1), dt.date(2015, 1, 1)
+
+
+def test_all_rows_under_other_ciks_give_an_empty_list_and_one_warning(monkeypatch):
+    got, texts = own_only(monkeypatch, reports("0000000002", 1, OLD, n=2))
+    assert got == []
+    assert texts == ["ZZ-B: 2 rows under CIK 0000000002 (2010-01-01 to 2010-01-02) are not given. It can be an old CIK of "
+                     "the company, or another company. own_only=False gives them"]
+
+
+def test_the_warning_names_the_3_largest_ciks(monkeypatch):
+    rows = [r for i in range(2, 7) for r in reports(f"000000000{i}", 1, OLD, n=i)]
+    _, texts = own_only(monkeypatch, sorted(rows, key=lambda r: r["filing_date"]))
+    assert len(texts) == 1
+    assert "20 rows under CIK 0000000006, 0000000005, 0000000004 and 2 more (2010-01-01 to 2010-01-06)" in texts[0]
+
+
+def test_an_old_cik_with_5_persons_that_ends_by_the_first_own_report_warns(monkeypatch):
+    old = reports("0000000002", 5, NEW - dt.timedelta(days=4))  # the last old report is on the day of the first own one
+    got, texts = own_only(monkeypatch, old + reports(ROW["cik"], 1, NEW))
+    assert [r.cik for r in got] == [ROW["cik"]]
+    assert len(texts) == 1 and "5 rows under CIK 0000000002 (2014-12-28 to 2015-01-01)" in texts[0]
+
+
+@pytest.mark.parametrize("other", [
+    reports("0000000002", 4, OLD, n=9),  # too few persons
+    reports("0000000002", 5, NEW - dt.timedelta(days=3)),  # it goes on after the first own report
+])
+def test_another_cik_that_does_not_look_like_an_old_one_gives_no_warning(monkeypatch, other):
+    rows = sorted(other + reports(ROW["cik"], 1, NEW), key=lambda r: r["filing_date"])
+    got, texts = own_only(monkeypatch, rows)
+    assert (len(got), texts) == (1, [])
+
+
+def test_5_own_reports_on_one_day_give_no_warning(monkeypatch):
+    own = [{**r, "filing_date": NEW} for r in reports(ROW["cik"], 5, NEW)]
+    got, texts = own_only(monkeypatch, own)
+    assert (len(got), texts) == (5, [])
+
+
+def test_no_stored_row_gives_no_warning(monkeypatch):
+    assert own_only(monkeypatch, []) == ([], [])
 
 
 def test_defaults_are_all_history_until_today(db):

@@ -57,6 +57,12 @@ def test_a_ticker_gives_its_positions_in_the_latest_quarter_on_or_before_the_dat
     assert db == [(ownership._TICKER_REPORT_SQL, "AAPL", date(2026, 9, 29)), (ownership._TICKER_HOLDINGS_SQL, "AAPL", Q1)]
 
 
+def test_a_share_class_with_a_dot_is_read_in_the_dash_form(db):
+    with pytest.raises(ValueError, match="^' zz.b ' is not a ticker of a stored SEC 13F report$"):
+        asyncio.run(ownership.institutional_holdings(ticker=" zz.b "))
+    assert db == [(ownership._TICKER_REPORT_SQL, "ZZ-B", TODAY)]
+
+
 def test_a_filer_and_a_ticker_give_the_positions_of_the_filer_in_the_ticker(db):
     found = asyncio.run(ownership.institutional_holdings(BERKSHIRE, "ko", Q1))
     assert [(h.date, h.symbol, h.value) for h in found] == [(Q1, "KO", Decimal("34432000000.00"))]
