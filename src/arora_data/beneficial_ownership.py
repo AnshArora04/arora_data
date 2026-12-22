@@ -19,9 +19,10 @@ beneficial_ownership() gives the rows as the table stores them, with these rules
   gives every row under the ticker. With own_only=True, a ticker with no CIK in reference.company_profiles raises
   ValueError.
 - A company whose CIK changed has only the reports under its present CIK. With own_only=True, one UserWarning names
-  the rows that are not given when all the rows are under other CIKs, or when another CIK with 5 or more reporting
-  persons ends by the first report of the present CIK (Coverage O1, 2026-12-22). Such a CIK can also be another company
-  that had the ticker before, thus the function does not add its rows.
+  the rows from start to end that are not given when all the rows of the ticker are under other CIKs, or when another
+  CIK with 5 or more reporting persons ends by the first report of the present CIK (Coverage O1, 2026-12-22). The rule
+  uses all the dates of the ticker, not only start to end. Such a CIK can also be another company that had the ticker
+  before, thus the function does not add its rows.
 - amount_beneficially_owned is the number of shares, and percent_of_class is a percent (7.5 is 7.5 %). A report of 0
   shares and 0.0 % is an exit: the person no longer holds 5 %.
 - type_of_reporting_person is the SEC code, or codes, of the person: for example "IA" (investment adviser), "HC"
@@ -75,8 +76,9 @@ class BeneficialOwnership(_Row):
     url: str | None
 
 
-def _warn_hidden(ticker: str, cik: str, rows: list[dict]) -> None:
-    """One UserWarning when own_only=True possibly hides reports about the company itself. rows are oldest first."""
+def _warn_hidden(ticker: str, cik: str, rows: list[dict], start: dt.date, end: dt.date) -> None:
+    """One UserWarning when own_only=True possibly hides reports about the company itself from start to end. rows are
+    all the rows of the ticker, oldest first."""
     own = [r["filing_date"] for r in rows if r["cik"] == cik]
     others: dict[str | None, list[dict]] = {}
     for r in rows:
@@ -84,14 +86,16 @@ def _warn_hidden(ticker: str, cik: str, rows: list[dict]) -> None:
             others.setdefault(r["cik"], []).append(r)
     if own:  # keep only a CIK that looks like an old one: it ends by the first own report, and many persons report on it
         others = {c: g for c, g in others.items() if g[-1]["filing_date"] <= own[0]
-                  and len({r["name_of_reporting_person"] for r in g}) >= _OLD_CIK_PERSONS}
-    if not others:
+                  and len({(r["name_of_reporting_person"] or "").lower() for r in g}) >= _OLD_CIK_PERSONS}
+    hidden = {c: days for c, g in others.items()
+              if (days := [r["filing_date"] for r in g if start <= r["filing_date"] <= end])}
+    if not hidden:
         return
-    ciks = sorted(others, key=lambda c: len(others[c]), reverse=True)
+    ciks = sorted(hidden, key=lambda c: len(hidden[c]), reverse=True)
     names = ", ".join(str(c) for c in ciks[:_NAMED_CIKS])
     if len(ciks) > _NAMED_CIKS:
         names += f" and {len(ciks) - _NAMED_CIKS} more"
-    days = [r["filing_date"] for g in others.values() for r in g]
+    days = [d for g in hidden.values() for d in g]
     # No registry, so it is not deduplicated: warnings.warn shows a warning once per calling line.
     warnings.warn_explicit(
         f"{ticker}: {len(days)} rows under CIK {names} ({min(days)} to {max(days)}) are not given. It can be an old CIK "
@@ -120,6 +124,7 @@ async def beneficial_ownership(
     cik = found[0]["cik"] if found else None
     if cik is None:
         raise ValueError(f"{key} has no CIK in reference.company_profiles: give own_only=False for all its rows")
-    rows = await _read(_SQL, key, start, end)
-    _warn_hidden(key, cik, rows)
-    return [BeneficialOwnership(**r) for r in rows if r["cik"] == cik]
+    # All the dates: a short range cannot show if a CIK is an old one (at most 3,419 rows, 0.5 s, on 2026-12-22).
+    rows = await _read(_SQL, key, dt.date.min, dt.date.max)
+    _warn_hidden(key, cik, rows, start, end)
+    return [BeneficialOwnership(**r) for r in rows if r["cik"] == cik and start <= r["filing_date"] <= end]

@@ -9,7 +9,8 @@ The functions give the rows as the tables store them, with these rules:
   (NASDAQ 1999-12-02, NYSE 1999-12-07, AMEX 1999-12-13 to 1999-12-15). Some AMEX pairs have fewer days than the NYSE
   pair of the same sector.
 - The row of the current day is not a result of that day: it repeats the values of the day before until the next
-  nightly load (Coverage T1, 2026-12-22; a fix of the main repo's job is open). Give an end before today to leave it out.
+  nightly load (32 of 33 values in each table on 2026-12-22, Coverage T1; a fix of the main repo's job is open). Give an
+  end before today to leave it out.
 - pe is None when FMP gives 0 ("not applicable"): 4,196 rows. FMP gives 500 as its highest P/E: 312 rows are 500.
 - average_change is in percent (1.45 is +1.45 %). The main repo stores a value above 50 or below -50 as None: 16 rows.
 """

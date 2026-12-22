@@ -45,7 +45,7 @@ def test_the_default_keeps_the_reports_about_the_company_of_the_ticker(db):
     # Operator decision of 2026-12-20: own_only=True, by the CIK in reference.company_profiles.
     got = asyncio.run(bo.beneficial_ownership(" zz.b ", dt.date(2026, 1, 1), dt.date(2026, 12, 1)))
     assert [r.model_dump() for r in got] == [ROW]
-    assert db == [(bo._CIK_SQL, "ZZ-B"), (bo._SQL, "ZZ-B", dt.date(2026, 1, 1), dt.date(2026, 12, 1))]
+    assert db == [(bo._CIK_SQL, "ZZ-B"), (bo._SQL, "ZZ-B", dt.date.min, dt.date.max)]  # all the dates, for the warning
 
 
 @pytest.mark.parametrize("ticker", ["NOCIK", "ZZZZ"])
@@ -62,7 +62,7 @@ def reports(cik, persons, first, n=None):
              "filing_date": first + dt.timedelta(days=i)} for i in range(n or persons)]
 
 
-def own_only(monkeypatch, rows):
+def own_only(monkeypatch, rows, start=None, end=None):
     """The rows and the warning texts of a default call on made-up stored rows."""
     async def read(sql, *_args):
         return [{"cik": ROW["cik"]}] if sql == bo._CIK_SQL else [dict(r) for r in rows]
@@ -70,7 +70,7 @@ def own_only(monkeypatch, rows):
     monkeypatch.setattr(bo, "_read", read)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        got = asyncio.run(bo.beneficial_ownership("ZZ-B"))
+        got = asyncio.run(bo.beneficial_ownership("ZZ-B", start, end))
     return got, [str(w.message) for w in caught]
 
 
@@ -101,11 +101,43 @@ def test_an_old_cik_with_5_persons_that_ends_by_the_first_own_report_warns(monke
 @pytest.mark.parametrize("other", [
     reports("0000000002", 4, OLD, n=9),  # too few persons
     reports("0000000002", 5, NEW - dt.timedelta(days=3)),  # it goes on after the first own report
+    reports("0000000002", 4, OLD) + [{**ROW, "cik": "0000000002", "name_of_reporting_person": "PERSON 0",
+                                      "filing_date": NEW}],  # one person in 2 letter cases
 ])
 def test_another_cik_that_does_not_look_like_an_old_one_gives_no_warning(monkeypatch, other):
     rows = sorted(other + reports(ROW["cik"], 1, NEW), key=lambda r: r["filing_date"])
     got, texts = own_only(monkeypatch, rows)
     assert (len(got), texts) == (1, [])
+
+
+def test_the_warning_counts_only_the_ciks_that_look_like_an_old_one(monkeypatch):
+    rows = (reports("0000000003", 1, OLD - dt.timedelta(days=30), n=9) + reports("0000000002", 5, OLD)
+            + reports("0000000003", 1, OLD + dt.timedelta(days=30), n=9) + reports(ROW["cik"], 1, NEW))
+    _, texts = own_only(monkeypatch, rows)
+    assert len(texts) == 1 and "ZZ-B: 5 rows under CIK 0000000002 (2010-01-01 to 2010-01-05) are" in texts[0]
+
+
+# An old CIK with 5 persons, then the present one, with 1 later report about another issuer.
+CHANGED = reports("0000000002", 5, OLD) + reports(ROW["cik"], 3, NEW) + reports("0000000004", 1, dt.date(2016, 1, 1))
+
+
+@pytest.mark.parametrize(("start", "end", "own", "text"), [
+    (dt.date(2010, 1, 2), dt.date(2010, 1, 3), 0, "2 rows under CIK 0000000002 (2010-01-02 to 2010-01-03)"),
+    (dt.date(2010, 1, 5), dt.date(2015, 1, 2), 2, "1 rows under CIK 0000000002 (2010-01-05 to 2010-01-05)"),
+    (dt.date(2015, 1, 1), None, 3, None),  # no row of the old CIK is in the range
+])
+def test_a_short_range_of_a_changed_ticker_warns_about_its_own_rows(monkeypatch, start, end, own, text):
+    got, texts = own_only(monkeypatch, CHANGED, start, end)
+    assert len(got) == own
+    assert len(texts) == (text is not None) and (text is None or text in texts[0])
+
+
+def test_a_short_range_of_a_clean_ticker_gives_no_warning(monkeypatch):
+    # In 2010 alone, all the rows are under another CIK with 5 persons. The full history shows that it is another issuer.
+    rows = reports(ROW["cik"], 1, OLD - dt.timedelta(days=400)) + reports("0000000002", 5, OLD) + reports(ROW["cik"], 1, NEW)
+    for start, end in ((OLD, dt.date(2010, 12, 31)), (OLD, NEW)):
+        got, texts = own_only(monkeypatch, rows, start, end)
+        assert ([r.filing_date for r in got], texts) == ([NEW] if end == NEW else [], [])
 
 
 def test_5_own_reports_on_one_day_give_no_warning(monkeypatch):
@@ -118,9 +150,12 @@ def test_no_stored_row_gives_no_warning(monkeypatch):
     assert own_only(monkeypatch, []) == ([], [])
 
 
-def test_defaults_are_all_history_until_today(db):
-    asyncio.run(bo.beneficial_ownership("ZZ-B"))
+def test_defaults_are_all_history_until_today(db, monkeypatch):
+    asyncio.run(bo.beneficial_ownership("ZZ-B", own_only=False))
     assert db[-1] == (bo._SQL, "ZZ-B", dt.date.min, today_et())
+    late = today_et() + dt.timedelta(days=1)
+    assert own_only(monkeypatch, [{**ROW, "filing_date": dt.date(1990, 1, 1)}, {**ROW, "filing_date": late}])[0] == [
+        bo.BeneficialOwnership(**{**ROW, "filing_date": dt.date(1990, 1, 1)})]
 
 
 @pytest.mark.parametrize("ticker", ["", "  ", None, 5])

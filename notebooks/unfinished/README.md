@@ -808,7 +808,9 @@ dividend divided by the later split ratios in most of its rows. Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 16 (a proposal of Coverage). Open (Control or the operator
 decides): D1 of the ETF re-proof, 189 ETF rows with the amount already split-adjusted.
 
-**2. Backend clean:** [ ] open: the units fix at load for these rows.
+**2. Backend clean:** [ ] open: the units fix at load for these rows. DV1 (2026-12-22): 2 dividends with one ex-date
+keep only one row, because the key is (ticker, ex_date); about 1,633 rows of 452 tickers are lost
+(`reports/dividends_dv1_2026-12-22/REPORT.md`, with 2 options for the fix).
 
 **3. Coverage proof:** [ ] the ETF rows are proved (`reports/coverage_2026-12-21/reproof_etf_dividends.md`: PASS for
 the rows and dates, 3 findings on the FMP amounts); a new proof after the D1 decision.
@@ -817,7 +819,8 @@ the rows and dates, 3 findings on the FMP amounts); a new proof after the D1 dec
 internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the open items of 1 to 3.
 
 **5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()`, with the currency of the bar in
-`stock()`.
+`stock()`. Guard: a row gets no converted amount, and the call gives a warning, when the price has no step on the
+ex-date that agrees with the dividend, or when there is no bar (the bar can be of another company).
 
 **6. Human check:**
 
@@ -907,7 +910,8 @@ quarterly rows.
 internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
 **5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()`, with the currency of the
-`key_metrics()` row of the same date.
+`key_metrics()` row of the same date. Exception: a row whose stock_price is the USD close under a label that is not USD
+(6 rows of 1 ticker, with a CAD label) gets no converted amount, and the call gives a warning.
 
 **6. Human check:**
 
@@ -1668,7 +1672,8 @@ reports about the company of the ticker.
 
 **3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_beneficial_ownership.md` (2026-12-22): PASS for the default
 own_only=True. O1 (a changed CIK hides old reports with no sign): the function gives a warning, by the rule of
-`reports/coverage_2026-12-22/o1_cik_cause.md`.
+`reports/coverage_2026-12-22/o1_cik_cause.md`, on all the dates of the ticker (a short start to end does not change the
+rule).
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections.

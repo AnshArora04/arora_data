@@ -16,10 +16,10 @@ The table holds one row for each ticker and date: 33,515 rows of 3,666 tickers o
   more than 1 %, for example companies with more than one share class.
 - enterprise_value is negative when the cash is more than the market capitalization plus the debt (518 rows).
 - A ticker with no row gives []: the table has no list of the tickers that FMP does not cover.
-- All the amounts, stock_price too, are in the currency of the company's financial statements on that date: 503 of 522
-  tested rows not in USD (Coverage proof of 2026-12-22). key_metrics() of the same ticker and date gives it as
-  reported_currency. A company that changed its currency has rows in 2 currencies. For 1 ticker the amounts are in USD
-  under a CAD label (6 rows), and 13 tested rows agree with neither currency.
+- All the amounts, stock_price too, are in the currency of the company's financial statements on that date.
+  key_metrics() of the same ticker and date gives it as reported_currency. A company that changed its currency has rows
+  in 2 currencies. Coverage tested the 522 rows with statements in another currency than USD (2026-12-22): 503 rows
+  agree, 6 rows (all of 1 ticker) are in USD under a CAD label, and 13 rows agree with neither currency.
 - No quote argument: the table stores no currency.
 """
 from __future__ import annotations

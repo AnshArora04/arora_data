@@ -143,10 +143,10 @@ async def institutional_holdings(
 
     filer is the CIK of a filer from institutional_holdings_series(), for example "0001067983" or "1067983" (Berkshire
     Hathaway): all the positions of that filer in its latest quarter. ticker, for example "AAPL" (any case and
-    spacing; "BRK.B" is "BRK-B"): the position of each filer in that ticker in the latest SEC quarter of any filer. A filer that did not
-    hold the ticker, or that did not file for that quarter yet, is not in the list. Both: the positions of the filer in
-    the ticker, in the latest quarter of the filer. An unknown filer or ticker, or a date before the first quarter,
-    raises ValueError.
+    spacing; "BRK.B" is "BRK-B"): the position of each filer in that ticker in the latest SEC quarter of any filer. A
+    filer that did not hold the ticker, or that did not file for that quarter yet, is not in the list. Both: the
+    positions of the filer in the ticker, in the latest quarter of the filer. An unknown filer or ticker, or a date
+    before the first quarter, raises ValueError.
 
     Before 2025-12-31 only 2 filers have SEC quarters (Greenlight Capital 2023-09-30 and 2023-12-31, Scion Asset
     Management 2025-06-30 and 2025-09-30). Thus a ticker with a date from 2023-09-30 to 2025-12-30 gives the positions

@@ -63,6 +63,16 @@ def test_a_share_class_with_a_dot_is_read_in_the_dash_form(db):
     assert db == [(ownership._TICKER_REPORT_SQL, "ZZ-B", TODAY)]
 
 
+def test_a_filer_and_a_dotted_ticker_give_the_positions_in_the_dash_form(monkeypatch):
+    async def read(sql, *args):
+        if sql in (ownership._FILER_REPORT_SQL, ownership._TICKER_REPORT_SQL):
+            return [{"found": args[0] in (BERKSHIRE, "ZZ-B"), "report_date": Q2}]
+        return [row("ZZ-B", "7", Q2), row("KO", "8", Q2)]
+
+    monkeypatch.setattr(ownership, "_read", read)
+    assert [h.symbol for h in asyncio.run(ownership.institutional_holdings(BERKSHIRE, " zz.b "))] == ["ZZ-B"]
+
+
 def test_a_filer_and_a_ticker_give_the_positions_of_the_filer_in_the_ticker(db):
     found = asyncio.run(ownership.institutional_holdings(BERKSHIRE, "ko", Q1))
     assert [(h.date, h.symbol, h.value) for h in found] == [(Q1, "KO", Decimal("34432000000.00"))]

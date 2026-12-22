@@ -1,6 +1,7 @@
 """Read-only checks of beneficial_ownership() against prod. Skipped when there is no .env. The asserts print no FMP
 values. Each query reads gov.beneficial_ownership (about 693,000 rows) only through its (symbol, filing_date) index."""
 import datetime as dt
+import warnings
 
 import pytest
 
@@ -41,8 +42,22 @@ def test_a_ticker_with_rows_only_under_other_ciks_gives_a_warning_not_a_silent_e
                   "gov.beneficial_ownership b WHERE b.symbol = p.ticker AND b.cik = p.cik) ORDER BY 1 LIMIT 1")
     if not found:
         pytest.skip("each ticker has rows under its present CIK")
+    ticker = found[0]["ticker"]
     with pytest.warns(UserWarning, match="are not given"):
-        assert sync._sync(bo.beneficial_ownership)(found[0]["ticker"]) == []
+        assert sync._sync(bo.beneficial_ownership)(ticker) == []
+    day = sync._sync(bo.beneficial_ownership)(ticker, own_only=False)[0].filing_date
+    with pytest.warns(UserWarning, match=f"[(]{day} to {day}[)] are not given"):
+        assert sync._sync(bo.beneficial_ownership)(ticker, day, day) == []
+
+
+def test_a_year_of_a_ticker_with_a_quiet_history_gives_no_warning():
+    # A bank has reports about many issuers, thus one year alone can look like a changed CIK.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        own = sync._sync(bo.beneficial_ownership)("JPM")
+        for year in sorted({own[0].filing_date.year, own[len(own) // 2].filing_date.year, own[-1].filing_date.year}):
+            got = sync._sync(bo.beneficial_ownership)("JPM", dt.date(year, 1, 1), dt.date(year, 12, 31))
+            assert got == [r for r in own if r.filing_date.year == year] != []
 
 
 def test_the_default_keeps_the_rows_with_the_cik_of_the_ticker():
