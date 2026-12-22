@@ -4,7 +4,8 @@ transcripts.earnings_calls. The terms of FMP do not allow publishing the text: i
 The table on 2026-12-19: 124,541 calls of 2,624 symbols, with call dates from 2001-01-24. The main repo loaded the
 table once, on 2026-07-13, and no job reads FMP again, thus the later calls are missing (the latest call of a large
 company is from about April 2026). transcripts_series() gives each symbol with its number of calls and its first and
-latest call dates.
+latest call dates. 1,022 of 3,551 active tickers have no call (Coverage proof of 2026-12-20, G2): transcripts() raises
+ValueError for them.
 
 The functions give the rows as the table stores them. These are faults of the stored data (findings for Coverage):
 - 358 (symbol, call_date) pairs have 2 or more calls. In 355 of them the texts differ, and one of the fiscal labels

@@ -1,9 +1,15 @@
 """The daily P/E and the daily average price change of each stock industry, on each US exchange. Source: FMP, via
 market.industry_pe_history and market.industry_performance_history.
 
-The 2 tables have the same keys: one row for each industry, exchange and trading day, from 1999-10-04 to 2026-12-18
+The 2 tables have the same keys: at most one row for each industry, exchange and date, from 1999-10-04 to 2026-12-18
 (1,743,455 rows each, measured on 2026-12-20 at 11:03 ET). FMP calculates the values from the stocks of the industry on
 the exchange. The functions give the rows as the tables store them, with these rules:
+- The dates are not exactly the trading days (Coverage proof of 2026-12-20, I1 and I2, on 15 pairs of 5 industries):
+  - Holidays: a pair with the full history also has a row on 25 US market holidays, from 2024-05-27 to 2026-09-07. The
+    average_change of these rows is not 0. Remove them before you add or compound average_change: if not, a holiday
+    counts as a trading day.
+  - Gaps: an AMEX pair can miss trading days. The AMEX pair with the longest history misses 95, most of them on the 10th
+    to the 12th of a month. A pair with a short history can miss some hundreds. The full NASDAQ and NYSE pairs miss none.
 - There are 142 industries (INDUSTRIES, the names of FMP) and 3 exchanges (EXCHANGES). Only 362 of the 426 pairs have
   rows (NASDAQ 139, NYSE 141, AMEX 82), thus an industry can have no rows on an exchange. The 2 tables have the same
   pairs, and each pair has the same number of rows, first date and last date in the 2 tables.
@@ -139,5 +145,6 @@ async def industry_performance_history(industry: str, start: dt.date, end: dt.da
     industry is one of INDUSTRIES, for example "Semiconductors" (any case and spacing). exchange is "NASDAQ", "NYSE" or
     "AMEX", or None for all 3. An industry has no rows on an exchange where FMP has no value. average_change is None
     when FMP gives no value, or a value above 50 or below -50. Another industry or exchange raises ValueError.
+    Some rows are on US market holidays (2024-05-27 to 2026-09-07): remove them before you compound average_change.
     """
     return [IndustryPerformance(**r) for r in await _industry_rows(_PERFORMANCE_SQL, industry, start, end, exchange)]

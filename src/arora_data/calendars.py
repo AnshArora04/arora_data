@@ -29,6 +29,9 @@ earnings_calendar():
   revenue_actual, all dated from 2026-11-01. The rows dated 2026-08 to 2026-10 have no actual value, because no read
   gave them again after their date: 30,426 of the 32,576 rows dated on or before 2026-12-20 have no eps_actual.
   62 rows dated 2026-12-21 already have an eps_actual.
+- Reports dated before 2026-12-06 are also missing: until that day, one read gave at most 4,000 rows, thus a report
+  that FMP added late did not come in. On 2026-12-20, 95 active large or mid tickers had no row in the last 120 days
+  (some of them are preferred shares or notes; Coverage proof E1). Thus no row does not show that there was no report.
 - eps_estimated is None in 24,401 rows and revenue_estimated in 18,335. EPS is per share. Revenue is in the currency of
   the report: revenue_estimated goes up to 2.2e14. No EPS or revenue value is 0.
 - 517 earnings dates are on a Saturday or a Sunday.
@@ -57,6 +60,7 @@ ipos_calendar():
   or "10.00", with no "$". market_cap is the expected market capitalization of FMP, from 0.8 million to 825 million.
   In the 23 rows with the 3 values, market_cap / (shares x the low price) has a 10th to 90th percentile of 1.0 to
   1.6 (median 1.3).
+- The table does not hold 2 fields of FMP: daa and dealSize.
 """
 from __future__ import annotations
 
@@ -160,7 +164,8 @@ async def earnings_calendar(start: dt.date, end: dt.date | None = None,
 
     The calendar has future dates: give a later end for the reports to come. symbol (the FMP symbol, for example "AAPL"
     or "BRK-B"; any case) keeps only the rows of that symbol, and None gives all symbols. A symbol with no row gives [].
-    eps_actual and revenue_actual are None until the company reports.
+    eps_actual and revenue_actual are None until the company reports. On 2026-12-20, some reports and most
+    actual values from before 2026-12-06 were missing (see the module text).
     """
     return [EarningsCalendarEvent(**r) for r in await _calendar(_EARNINGS_SQL, start, end, symbol)]
 

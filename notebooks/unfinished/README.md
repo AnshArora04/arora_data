@@ -751,7 +751,7 @@ days); one renamed ticker has its history under the old symbol (re-proof of 2026
 **3. Coverage proof:** [ ] a new proof after the load.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-18. [ ] A rerun after the open items of 1 to 3.
+internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -771,7 +771,7 @@ decides): D1 of the ETF re-proof, 189 ETF rows with the amount already split-adj
 the rows and dates, 3 findings on the FMP amounts); a new proof after the D1 decision.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
+internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -789,7 +789,7 @@ written from May to November (probably delisted; not checked one by one). Target
 **3. Coverage proof:** [ ] a new proof of the ETF splits, loaded on 2026-12-21 after the proof (189 rows more).
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
+internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 
@@ -809,7 +809,7 @@ series (the re-sync wrote it again). A new proof of the re-synced tables is nece
 **3. Coverage proof:** [ ] a new proof of the 2 tables after the re-sync of 2026-12-20.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
+internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the open items of 1 to 3.
 
 **5. Human check:**
 

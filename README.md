@@ -100,7 +100,7 @@ flowchart LR
     direction TB
     ownership["<b>ownership</b><br/>5 tables · 47.8M rows<br/>13F positions<br/><i>institutional_holdings() (unfinished)</i>"]
     holdings["<b>holdings</b><br/>4 tables · 9.5M rows<br/>ETF and fund holdings<br/><i>fund_holdings(), etf_holdings() (unfinished)</i>"]
-    panels["<b>panels</b><br/>1 table · 3.7M rows<br/>CFTC COT, FINRA short volume<br/><i>cftc_cot(), cftc_contracts() (unfinished)</i>"]
+    panels["<b>panels</b><br/>2 tables · 3.7M rows<br/>CFTC COT, FINRA short volume<br/><i>cftc_cot(), cftc_contracts() (unfinished)</i>"]
     gov["<b>gov</b><br/>4 tables · 2.1M rows<br/>insider and Congress trades<br/><i>beneficial_ownership(), congress_trades(), fmp_insider_trades() (unfinished)</i>"]
   end
   subgraph MA["Macro"]

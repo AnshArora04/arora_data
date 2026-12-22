@@ -55,7 +55,8 @@ def test_one_symbol_on_a_short_range_is_the_direct_sql(fn, table, column, model)
 @pytest.mark.parametrize(("fn", "table", "column", "model"), CASES, ids=IDS)
 def test_all_symbols_on_a_short_range_is_the_direct_sql_by_date_then_symbol(fn, table, column, model):
     day = latest(table, column)["day"]
-    start = day - timedelta(days=3 if table != "events.ipos_calendar" else 45)
+    sparse = table in ("events.splits_calendar", "events.ipos_calendar")  # few rows near the newest date
+    start = day - timedelta(days=45 if sparse else 3)
     served = [r.model_dump() for r in sync._sync(fn)(start, day)]
     assert served == direct(model, table, column, start, day)
     assert len({r["symbol"] for r in served}) > 1

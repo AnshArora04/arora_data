@@ -1,9 +1,13 @@
 """Daily stock bars as traded (raw), with the factors that adjust them for splits and dividends. Source: FMP, via
 market.daily_prices.
 
-The table holds one row for each ticker and trading day from 1990-01-02. 3,514 tickers have a bar from 2026-12-01 to
-2026-12-18. The main repo writes the last 7 days each night, and a nightly re-sync writes the full history of a ticker
-again after FMP changes it. stock() gives the rows as the table stores them, with these rules:
+The table holds one row for each ticker and trading day, from 1990-01-02 at the earliest. 3,514 tickers have a bar from
+2026-12-01 to 2026-12-18. The main repo writes the last 7 days each night, and a nightly re-sync writes the full history
+of a ticker again after FMP changes it. stock() gives the rows as the table stores them, with these rules:
+- Some histories are short or missing (Coverage proof of 2026-12-20, D1a and D1b). 47 active tickers start only in
+  2026-10 to 2026-12, because they came in after the load of the full history. 21 active tickers start years after their
+  first split-adjusted price, mostly after a merger or a symbol change, because FMP's raw series starts there. 165
+  delisted tickers have no bar: stock() raises ValueError for them.
 - open, high, low, close and volume are the raw values of that day, before any split. Thus the raw close of a stock
   falls to about one quarter on the first day after a 4:1 split.
 - split_factor = split-adjusted close / raw close. total_return_factor = dividend-adjusted close / split-adjusted close.

@@ -7,11 +7,14 @@ with its tags and tickers (6,319 articles, thus the joins are cheap). There is n
 date filter are the two filters.
 
 The tables on 2026-12-19: 6,319 articles from 2 NYT APIs (api_origin). The main repo reads the two APIs each day.
-- "topstories": 2,170 articles from 2026-06-18, each with its publication time.
+- "topstories": 2,170 articles from 2026-06-18, each with its publication time. They come from 2 section fronts only
+  (business and technology), not from all the sections of the NYT.
 - "mostpopular": 4,149 articles, the most read articles of each day, thus some are old (52 before 2026, the first of
   2001-11-11). This API gives a date only: the table stores it as 00:00 UTC, that is 19:00 US/Eastern of the day
   before. pub_date is the stored time, and start and end are US/Eastern dates, thus a "mostpopular" article comes one
   day early (a finding for Coverage).
+- From 2026-06-27 to 2026-07-13, 13 days have no "topstories" article and 11 days have no "mostpopular" article: the
+  job was new. From 2026-07-14 each day has articles (Coverage proof of 2026-12-20, G3).
 
 The functions give the rows as the tables store them, with these rules:
 - uri is the NYT id of the article ("nyt://article/..."). web_url is its page at www.nytimes.com.
