@@ -276,6 +276,13 @@ def test_e1_a_full_submission_text_gives_no_sec_header_and_no_attached_document(
     assert row.text.startswith("FORM 8-K\nItem 5.") and "BY-LAWS" in row.text  # one row: the full text, no text is lost
 
 
+def test_e2_an_item_heading_in_an_attached_document_is_not_an_item_of_the_filing(db, sec):
+    db[1][0] = _row(items=["5", "7"], url="https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/")
+    exhibit = _EXHIBIT.replace(b"BY-LAWS\n", b"BY-LAWS\nItem 1. Offices\nItem 5. Votes\n")
+    sec.answers[f"{FOLDER}/{ACC}.txt"] = [(200, {}, _8K + exhibit)]
+    assert [(r.code, r.text) for r in reports(exhibits=False)] == [("5", "news"), ("7", "list")]
+
+
 def test_e1_a_document_tag_in_a_text_without_an_sec_header_cuts_nothing_before_it():
     assert current._text(b"Item 5. x\n<DOCUMENT>\n<TEXT>\ny", "x.txt", ACC) == "Item 5. x\n<DOCUMENT>\n<TEXT>\ny"
 

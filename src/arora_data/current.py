@@ -18,7 +18,7 @@ The functions give the rows as SEC sends them, with these rules:
 - One row for each item of the main document (part "item", code "2.02", the heading as title), then one row for
   each EX-99 exhibit (part "exhibit", code "EX-99.1", the SEC description as title), in the order of the filing.
   The cover page before the first item and the signature block after the last item are in no row. In a full submission
-  text, the last item ends at the next document of the filing (an attached exhibit), which is in no row.
+  text, only the main document gives items: the next documents of the filing (attached exhibits) are in no row.
 - text is the text of the HTML (rule E1): no title, script, style, hidden inline XBRL block (ix:header) or SEC
   wrapper lines (<DOCUMENT>, <TYPE> ... <TEXT>), one line for each
   block (paragraph, table cell), and one space for each run of spaces. A .txt document is read as text.
@@ -137,7 +137,9 @@ def _exhibits(body: bytes, where: str) -> list[tuple[str, str, str | None]]:
 
 def _items(text: str, codes: list[str] | None, where: str) -> list[tuple[str | None, str | None, str]]:
     """E2: (code, title, text) of each item, or one (None, None, the full text) when the headings are not the codes."""
-    found = list(_HEADING.finditer(text))
+    end = _END.search(text)  # an attached exhibit can have its own "Item" headings
+    main = text[:end.start()] if end else text
+    found = list(_HEADING.finditer(main))
     got = [m[1] for m in found]
     same = len(got) == len(set(got)) and set(got) == set(codes or [])
     if not same:
@@ -146,10 +148,9 @@ def _items(text: str, codes: list[str] | None, where: str) -> list[tuple[str | N
     if not same or not found:
         return [(None, None, text)]
     ends = [m.start() for m in found[1:]]
-    last = _SIGNATURE.search(text, found[-1].end())
-    after = _END.search(text, found[-1].end())
-    ends.append(min(m.start() if m else len(text) for m in (last, after)))
-    return [(m[1], m[2] or None, text[m.end():end].strip()) for m, end in zip(found, ends, strict=True)]
+    last = _SIGNATURE.search(main, found[-1].end())
+    ends.append(last.start() if last else len(main))
+    return [(m[1], m[2] or None, main[m.end():stop].strip()) for m, stop in zip(found, ends, strict=True)]
 
 
 def _documents(rows: list[dict]) -> list[dict]:

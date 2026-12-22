@@ -1356,8 +1356,9 @@ def test_holdings_queries_read_through_an_index_and_never_scan_the_table(sql, ar
     assert "Seq Scan" not in plan and "Index" in plan, plan
 
 
-def test_the_fund_list_reads_only_the_index_of_the_sec_rows():
-    plan = "\n".join(r[0] for r in query(f"EXPLAIN {holdings._FUNDS_SQL}"))
+@pytest.mark.parametrize(("sql", "args"), [(holdings._FUNDS_SQL, ()), (holdings._FUND_REPORTS_SQL, (["VWITX", "ABALX"],))])
+def test_the_fund_list_reads_only_the_index_of_the_sec_rows(sql, args):
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
     assert plan.count("using uq_fund_disclosures_edgar_line") == 2, plan
 
 
