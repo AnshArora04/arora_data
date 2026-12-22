@@ -947,8 +947,9 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 32,522 annual and 34,910 quarterly rows on 2026-12-19.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_growth_proof.md` (PASS,
-2026-12-20). F1 (one quarter for each fiscal year) is confirmed and open. Gaps G1 (10 years only) and G2 (5 FMP fields
-not held). Note N1 (2 fiscal years on one date) is in the docstring.
+2026-12-20). F1 (one quarter for each fiscal year) is fixed: the main repo fetched the quarters again on 2026-12-21
+(growth step 3); 2,821 older rows with no twin stay, and the docstring says so. Gaps G1 (10 years only) and G2 (5 FMP
+fields not held). Note N1 (2 fiscal years on one date) is in the docstring.
 
 **2. Backend clean:** [ ] the Coverage report lists the open findings.
 
@@ -964,8 +965,8 @@ the docstring states the facts of 2026-12-19, with the corrections of the Covera
 31,701 quarterly rows of 3,362 tickers on 2026-12-19, dates from 1995-03-31.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/owner_earnings_proof.md` (PASS,
-2026-12-20). F1 confirmed and open; F6 (average_ppe is not an amount) confirmed. N1 for Backend: remove the annual
-owner-earnings call after the F1 fix.
+2026-12-20). F1 is fixed (growth step 3, 2026-12-21; 2,386 older rows with no twin stay); F6 (average_ppe is not an
+amount) confirmed. N1 for Backend: remove the annual owner-earnings call after the F1 fix.
 
 **2. Backend clean:** [ ] the Coverage report lists the open findings.
 

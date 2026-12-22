@@ -38,10 +38,11 @@ def _value(rng: random.Random, field: str) -> Decimal:
 def _rows(sql: str, ticker: str, period: str) -> list[dict]:
     model = _MODELS[sql]
     rng = random.Random(f"{model.__name__}/{ticker}/{period}")  # noqa: S311 - made-up data, not a secret
-    month_day = (12, 31) if period == "annual" else (3, 31)
+    # An annual row has fiscal_quarter 0 and ends on 12-31; a quarterly read gives the 4 fiscal quarters of each year.
+    ends = [(0, 12, 31)] if period == "annual" else [(1, 3, 31), (2, 6, 30), (3, 9, 30), (4, 12, 31)]
     return [{**{f: _value(rng, f) for f in model.model_fields if f not in _KEYS}, "ticker": ticker, "period": period,
-             "fiscal_year": year, "fiscal_quarter": 0, "date": dt.date(year, *month_day), "reported_currency": "USD"}
-            for year in YEARS]
+             "fiscal_year": year, "fiscal_quarter": q, "date": dt.date(year, month, day), "reported_currency": "USD"}
+            for year in YEARS for q, month, day in ends]
 
 
 async def _read(sql: str, ticker: str, period: str) -> list[dict]:
