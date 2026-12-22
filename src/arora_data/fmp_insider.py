@@ -21,9 +21,9 @@ fmp_insider_trades() gives the rows as the table stores them, with these rules:
 - reporting_cik and reporting_name are the insider. type_of_owner is the role as FMP writes it (for example
   "director, officer: President and CEO"). company_cik is the company.
 - url is the index page of the SEC filing: one filing has many rows.
-- An amended filing (form_type "3/A", "4/A" or "5/A") does not replace the first one: its line can be a second row beside the
-  first line, thus a sum of shares can count both. Use form_type to keep or drop the amendments. Some lines are only in
-  the amendment: they are lost when you drop it.
+- An amended filing (form_type "3/A", "4/A" or "5/A") does not replace the first one: its line can be a second row
+  beside the first line, thus a sum of shares can count both. Use form_type to keep or drop the amendments. Some lines
+  are only in the amendment: they are lost when you drop it.
 - FMP writes the expiry date of an option as the transaction date of some Form 3 rows, thus a row can have a date
   after today. The default end (today) leaves these rows out; a later end gives them.
 - The rows of one filing with the same values come in the order of transaction_hash, thus the order is the same on

@@ -1228,7 +1228,7 @@ def test_cftc_cot_gives_no_rows_for_a_stale_contract():
 
 # filings: indexed reads only on the 3.5M rows (2026-12-10), and never the raw_text column.
 @pytest.mark.parametrize(("sql", "args"), [
-    (filings._TICKERS_SQL, ()), (filings._FORMS_SQL, ()), (filings._TICKER_SQL, ("AAPL",)),
+    (filings._TICKERS_SQL, ("", "CNOB")), (filings._TICKERS_SQL, ("SITM", None)), (filings._FORMS_SQL, ()), (filings._TICKER_SQL, ("AAPL",)),
     (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
     (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), ["10-K"]))])
 def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, args):
@@ -1240,6 +1240,8 @@ def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, arg
 def test_filings_series_is_each_ticker_once():
     tickers = sync.filings_series()
     assert tickers == sorted(set(tickers)) and len(tickers) > 3000 and {"AAPL", "BRK-B", "GOOG", "GOOGL"} <= set(tickers)
+    # The parts give the same rows in the same order as one scan of all the tickers.
+    assert tickers == [r["ticker"] for r in query(filings._TICKERS_SQL, "", None)]
     # A DISTINCT over all the rows reads the full table: compare one range of the ticker index.
     some = query("SELECT DISTINCT ticker FROM filings.filings WHERE ticker >= 'B' AND ticker < 'BB' ORDER BY 1")
     assert [t for t in tickers if "B" <= t < "BB"] == [r["ticker"] for r in some] != []

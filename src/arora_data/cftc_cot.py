@@ -37,7 +37,8 @@ The functions give the rows as the table stores them, with these rules:
   of a trader first. Only the "total" group has them.
 - The table holds the numbers of traders and the ratios only in the reports from 2026-06-16 (measured on 150 contracts,
   2026-12-22): they are None in each older report. The legacy reports give each count, also 1 to 3. The disaggregated
-  and TFF reports withhold a count of 1 to 3 traders of a group: it is None, not 0 ("total_reportable" can have it).
+  and TFF reports withhold a count of 1 to 3 traders of a group: it is None, not 0 (only "total_reportable" can show
+  such a count).
   The "nonreportable" group has no count in any of the 6 datasets.
 - The values are numbers of contracts, with one exception: to 2010-04-27, the grain rows under 12 old legacy codes
   (3,579 CFTC report rows, for example "001601", CBOT wheat to 1997) and the disaggregated "005603" (175) are in

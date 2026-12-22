@@ -721,6 +721,11 @@ MUTATIONS = [
     ('../../tests/test_notebooks_offline.py', r'rf"(?<![\w.])', r'rf"(?<!\w)'),
     # filings: skip scans for the tickers and forms, one index probe for a ticker, the ticker and form spelling.
     ("filings.py", "    SELECT ticker FROM filings.filings WHERE ticker > t.ticker", "    SELECT ticker FROM filings.filings WHERE ticker >= t.ticker"),
+    ("filings.py", "WHERE ticker >= $1 ORDER", "WHERE ticker > $1 ORDER"),
+    ("filings.py", "   WHERE $2::text IS NULL OR t.ticker < $2)\n", ")\n"),
+    ("filings.py", "FROM t WHERE $2::text IS NULL OR ticker < $2\n", "FROM t\n"),
+    ("filings.py", "(*_TICKER_BOUNDS[1:], None)", "(*_TICKER_BOUNDS[1:], \"T\")"),
+    ("filings.py", "for part in parts for r in part]", "for part in parts[::-1] for r in part]"),
     ("filings.py", "WHERE form_type > f.form_type", "WHERE form_type >= f.form_type"),
     ("filings.py", "SELECT 1 FROM filings.filings WHERE ticker = $1", "SELECT 1 FROM filings.filings WHERE ticker >= $1"),
     ("filings.py", "($4::text[] IS NULL OR form_type = ANY($4))", "($4::text[] IS NULL OR TRUE)"),

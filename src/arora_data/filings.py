@@ -53,23 +53,29 @@ The functions give the rows as the table stores them, with these rules:
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 
 from arora_data import _readers
 from arora_data.catalog import _Row
 from arora_data.dates import EASTERN, today_et
 
-# Skip scans on the ticker and form indexes: one index probe for each value. A DISTINCT over the 1.9M rows reads the
-# full table (5 s on 2026-12-05). The 3,590 tickers took 0.1 s with a warm cache and about 3 s with a cold one,
-# because only 5 % of the table pages were all-visible, thus each probe also reads a table page.
-# shortcut: near the 5 s timeout of _db with a cold cache; a VACUUM of filings.filings (main repo) makes it fast.
+# Skip scans on the ticker and form indexes: one index probe for each value. A DISTINCT reads the full table (5 s on
+# 2026-12-05). One statement for all 3,785 tickers read 5,459 pages from disk on 2026-12-22 (3.4 s, near the 5 s
+# timeout of _db). Thus the tickers are read in 5 statements at the same time (= _db.POOL_SIZE), each for a range.
+# The bounds only balance the parts (757 tickers each on 2026-12-22): each ticker is in one range, also a new one.
+# The database compares the bounds, thus the parts in this order have its sort order.
+# The parts are 5 transactions, not one snapshot. A row added between them cannot repeat or lose a stored ticker,
+# because a ticker is in one range only: a new ticker is in the list or not, as with a call before or after it.
+_TICKER_BOUNDS = ("", "CNOB", "GYRE", "NECB", "SITM")
 _TICKERS_SQL = """
 WITH RECURSIVE t AS (
-  (SELECT ticker FROM filings.filings ORDER BY ticker LIMIT 1)
+  (SELECT ticker FROM filings.filings WHERE ticker >= $1 ORDER BY ticker LIMIT 1)
   UNION ALL
   SELECT n.ticker FROM t, LATERAL (
-    SELECT ticker FROM filings.filings WHERE ticker > t.ticker ORDER BY ticker LIMIT 1) n)
-SELECT ticker FROM t
+    SELECT ticker FROM filings.filings WHERE ticker > t.ticker ORDER BY ticker LIMIT 1) n
+   WHERE $2::text IS NULL OR t.ticker < $2)
+SELECT ticker FROM t WHERE $2::text IS NULL OR ticker < $2
 """
 
 _FORMS_SQL = """
@@ -110,7 +116,9 @@ class Filing(_Row):
 
 
 async def _tickers() -> list[str]:
-    return [r["ticker"] for r in await _readers._read(_TICKERS_SQL)]
+    ranges = zip(_TICKER_BOUNDS, (*_TICKER_BOUNDS[1:], None), strict=True)
+    parts = await asyncio.gather(*(_readers._read(_TICKERS_SQL, first, end) for first, end in ranges))
+    return [r["ticker"] for part in parts for r in part]
 
 
 async def _has_ticker(ticker: str) -> bool:

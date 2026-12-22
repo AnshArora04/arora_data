@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from arora_data import filings
+from arora_data import _db, _readers, filings
 from arora_data.dates import EASTERN
 
 # The tickers and forms are prod labels of 2026-12-05. The filings are made up.
@@ -141,6 +141,41 @@ def test_start_after_end_raises_before_any_read(db):
 def test_the_end_defaults_to_today_eastern(db):
     asyncio.run(filings.filings("AAPL", D1))
     assert db[-1] == ("AAPL", D1, TODAY, None)
+
+
+def test_the_tickers_are_read_in_parts_at_the_same_time_and_come_once_in_order(monkeypatch):
+    stored = ["0AA", "A", "CNO", "CNOB", "CNOBA", "GYRE", "MM", "NECB", "SITE", "SITM", "ZZZZ"]  # each bound, and its neighbors
+    parts = []
+
+    async def read(sql, first, end):
+        assert sql == filings._TICKERS_SQL
+        parts.append(first)
+        await asyncio.sleep(0)
+        assert len(parts) == _db.POOL_SIZE  # each part starts before the first one ends
+        return [{"ticker": t} for t in stored if first <= t and (end is None or t < end)]
+
+    monkeypatch.setattr(_readers, "_read", read)
+    assert asyncio.run(filings.filings_series()) == stored
+
+
+def test_a_ticker_added_between_the_parts_repeats_or_loses_no_ticker(monkeypatch):
+    stored, reads = ["A", "CNOB", "GYRE", "NECB", "SITM"], []
+
+    async def read(sql, first, end):
+        got = [{"ticker": t} for t in sorted(stored) if first <= t and (end is None or t < end)]
+        reads.append(first)
+        stored.extend([f"B{len(reads)}", f"T{len(reads)}"])  # other rows arrive after each part
+        return got
+
+    monkeypatch.setattr(_readers, "_read", read)
+    got = asyncio.run(filings.filings_series())
+    assert got == sorted(set(got)) and {"A", "CNOB", "GYRE", "NECB", "SITM"} <= set(got) <= set(stored)
+    assert "T1" in got and "B1" not in got  # the last part sees the new rows, the first part does not
+
+
+def test_a_part_stops_its_scan_at_its_end():
+    # With no stop in the step, each part reads all the later tickers too: the same rows, but up to 5 times the pages.
+    assert "WHERE $2::text IS NULL OR t.ticker < $2)" in filings._TICKERS_SQL
 
 
 def test_filings_series_is_the_stored_tickers(db):

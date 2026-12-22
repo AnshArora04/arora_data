@@ -29,11 +29,13 @@ With quote (a currency that forex() can price), 3 more fields are set and value 
 - quote_value is value times forex(currency, quote) at the close of end, or of the latest earlier day, for at most 7
   days; quote_date names that day. The currency is the unit ("EUR"), or its first part for an amount for each share
   ("EUR/shares"). A fact already in quote keeps its value, with quote_date None.
+- A converted quote_value has 12 significant digits, as forex(). value has all the digits of the file.
 - Limit: a flow (for example the revenue of a year) is also converted at the close of its last day. A company
   converts a flow at the average rate of the period, thus its own figure in that currency is different.
 - A fact in another unit ("shares", "pure", "USD/warrant", "TWD/EUR") is no amount to convert: the 3 fields are None.
 - A fact with no such rate, or in a currency that forex() cannot price, has quote_value None, and the call gives a
-  warning.
+  warning. Each unit of 3 capital letters counts as a currency, thus a unit such as "BOE" (barrels of oil
+  equivalent) also gives the warning.
 """
 from __future__ import annotations
 

@@ -385,7 +385,9 @@ The operator can drop a gap in writing.
       vacuum or analyze on record. Thus the ticker list in `filings_series()` reads one table page for each ticker:
       0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it. Fixed by
       the VACUUM of FIL-ADD step P7 (2026-12-10 12:36 ET): 108,316 of 108,316 pages are all-visible
-      (`reports/fil_add_147_2026-12-10/p7_after_out.txt`).
+      (`reports/fil_add_147_2026-12-10/p7_after_out.txt`). The rows after the VACUUM brought the slow cold read back
+      (2026-12-22: 5,459 pages from disk, 3.4 s, and one timeout). Thus `filings_series()` reads the tickers in 5
+      parts at the same time, with the same rows and order.
 
 The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
 
