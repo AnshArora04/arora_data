@@ -45,6 +45,7 @@ The functions give the rows as the tables store them, with these rules:
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 from decimal import Decimal
 
@@ -53,20 +54,32 @@ from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
 # holdings.fund_disclosures is a large table (5.2M rows): read it only through uq_fund_disclosures_edgar_line, the
-# index (fund_symbol, report_date, line_no) of the SEC rows. A skip scan gives each report with one index probe (0.1 s
-# with a warm cache, 3.5 s with a cold one on 2026-12-05).
-# shortcut: near the 5 s timeout of _db with a cold cache; a list table of the fund reports (main repo) makes it fast.
+# index (fund_symbol, report_date, line_no) of the SEC rows. A skip scan gives each fund, then each report, with one
+# index probe. With a cold cache the 5,308 reports take 4.6 s one after the other, near the 5 s statement timeout of
+# _db. Thus the reports are read in _PARTS statements at the same time, each for a part of the funds.
 _FUNDS_SQL = """
-WITH RECURSIVE r AS (
-  (SELECT fund_symbol, report_date FROM holdings.fund_disclosures WHERE source = 'edgar'
-    ORDER BY fund_symbol, report_date LIMIT 1)
+WITH RECURSIVE f AS (
+  (SELECT fund_symbol FROM holdings.fund_disclosures WHERE source = 'edgar' ORDER BY fund_symbol LIMIT 1)
   UNION ALL
-  SELECT n.fund_symbol, n.report_date FROM r, LATERAL (
-    SELECT fund_symbol, report_date FROM holdings.fund_disclosures
-     WHERE source = 'edgar' AND (fund_symbol, report_date) > (r.fund_symbol, r.report_date)
-     ORDER BY fund_symbol, report_date LIMIT 1) n)
+  SELECT n.fund_symbol FROM f, LATERAL (
+    SELECT fund_symbol FROM holdings.fund_disclosures
+     WHERE source = 'edgar' AND fund_symbol > f.fund_symbol ORDER BY fund_symbol LIMIT 1) n)
+SELECT fund_symbol FROM f ORDER BY fund_symbol
+"""
+_PARTS = 5  # = _db.POOL_SIZE: more parts only wait for a connection
+
+_FUND_REPORTS_SQL = """
+WITH RECURSIVE r AS (
+  SELECT f.fund_symbol, n.report_date FROM unnest($1::text[]) f(fund_symbol), LATERAL (
+    SELECT report_date FROM holdings.fund_disclosures d
+     WHERE d.source = 'edgar' AND d.fund_symbol = f.fund_symbol ORDER BY report_date LIMIT 1) n
+  UNION ALL
+  SELECT r.fund_symbol, n.report_date FROM r, LATERAL (
+    SELECT report_date FROM holdings.fund_disclosures d
+     WHERE d.source = 'edgar' AND d.fund_symbol = r.fund_symbol AND d.report_date > r.report_date
+     ORDER BY report_date LIMIT 1) n)
 SELECT fund_symbol AS symbol, count(*) AS reports, min(report_date) AS first_date, max(report_date) AS latest_date
-  FROM r GROUP BY fund_symbol ORDER BY fund_symbol
+  FROM r GROUP BY fund_symbol
 """
 
 _FUND_REPORT_SQL = """
@@ -184,7 +197,9 @@ async def _report(sql: str, kind: str, symbol: object, on: dt.date | None) -> tu
 async def fund_holdings_series() -> list[HoldingsSeries]:
     """Each mutual fund, with its number of reports and its first and latest report dates. Source: SEC EDGAR
     (Form N-PORT), via holdings.fund_disclosures."""
-    return [HoldingsSeries(**r) for r in await _read(_FUNDS_SQL)]
+    funds = [r["fund_symbol"] for r in await _read(_FUNDS_SQL)]
+    parts = await asyncio.gather(*(_read(_FUND_REPORTS_SQL, funds[n::_PARTS]) for n in range(_PARTS)))
+    return sorted((HoldingsSeries(**r) for part in parts for r in part), key=lambda s: s.symbol)
 
 
 async def etf_holdings_series() -> list[HoldingsSeries]:

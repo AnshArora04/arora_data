@@ -265,11 +265,12 @@ domain, thus the notebook shows real values. `cftc_cot()` gives no rows and one 
 - [x] 2 (high). The contract name, units and commodity: in each CFTC row, but not stored. Done: CFTC-ADD stores them
       in panels.cftc_contracts, and cftc_contracts() gives them (integration wave 6). The text needs a place
       outside `measures` (a reference table, which is a migration). Then `cftc_cot()` can find a contract by name.
-- [ ] 3 (medium). The number of traders of each group: not stored, and it cannot be derived. 2026-12-11: stored in
+- [x] 3 (medium). The number of traders of each group: not stored, and it cannot be derived. 2026-12-11: stored in
       `measures` (`traders_long`, `traders_short`, `traders_spread`, and `traders` in the `total` group), but
-      `cftc_cot()` does not give it.
-- [ ] 4 (medium). The concentration ratios (the 4 and 8 largest traders): not stored. 2026-12-11: stored in
+      `cftc_cot()` does not give it. Done 2026-12-22: `cftc_cot()` gives it (stored from 2026-06-16 only).
+- [x] 4 (medium). The concentration ratios (the 4 and 8 largest traders): not stored. 2026-12-11: stored in
       `measures` of the `total` group (`top4_gross_long` to `top8_net_short`), but `cftc_cot()` does not give them.
+      Done 2026-12-22: `cftc_cot()` gives them (stored from 2026-06-16 only).
 - [ ] 5 (medium). The futures-and-options combined reports (legacy from 1995, disaggregated, TFF): not held.
       2026-12-11: `cot_legacy_combined` (404 contracts), `cot_disaggregated_combined` (305) and `cot_tff_combined`
       (99) hold the reports from 2026-11-10 only; the history is not held. 2026-12-20: 444, 332 and 112 contracts from
@@ -304,8 +305,8 @@ The low and info findings (B to H) close with a fix, or when the operator drops 
 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Interim proof:
 `reports/coverage_2026-12-20/main_cftc_cot_proof.md` (PASS for the values, 2026-12-20). Waits for Backend (the TFF and
-combined history) and Functions (gaps 3 and 4 are stored but not given; X1, `cftc_cot_series()` is near the 5 s
-statement timeout); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 5.
+combined history). X1 is fixed (2026-12-22): one statement for each dataset, not one for all contracts; target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 5.
 
 **4. Notebook, docstring and tests:** [ ] the rerun and the update for the new data. A new dataset (for example TFF)
 needs its trader groups in `tests/test_prod.py` `_COT_GROUPS`, and a stored name needs a name lookup in `cftc_cot()`.
@@ -513,7 +514,8 @@ not a gap.
       The functions do not read this table.
 - [ ] E (low). No vacuum: `holdings.fund_disclosures` has 780,613 dead rows (the weekly job writes about 400K rows
       also when nothing changed), and `holdings.etf_holdings_history` has no vacuum and no analyze. This makes the
-      skip scan of `fund_holdings_series()` slow with a cold cache (3.5 s of the 5 s limit).
+      skip scan of `fund_holdings_series()` slow with a cold cache (3.5 s of the 5 s limit). 2026-12-22: the
+      function reads in 5 parts now, thus the limit is no longer near; the vacuum is still open.
 - [ ] F (low). `holdings.fund_disclosures` has no accession number, filing date or form. The `fund_holdings()`
       docstring says so.
 - [ ] G (low). `holdings.etf_holdings.shares_number` holds the face amount of the PA lines (#477).
@@ -533,9 +535,9 @@ not a gap.
 The low and info findings (D to P) close with a fix, or when the operator drops them in writing.
 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Interim proof:
-`reports/coverage_2026-12-20/main_holdings_proof.md` (PASS, 2026-12-20; N1: `fund_holdings_series()` took 5.3 s with
-its connection, near the 5 s timeout, for Functions). Waits for Backend (gap 2) and a decision on gap 3 (the deep
-history); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 8.
+`reports/coverage_2026-12-20/main_holdings_proof.md` (PASS, 2026-12-20; N1, `fund_holdings_series()` near the 5 s
+timeout, is fixed: it reads the reports in 5 parts at the same time). Waits for Backend (gap 2) and a decision on gap
+3 (the deep history); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 8.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
@@ -736,8 +738,8 @@ shows real values.
 **2. Backend clean:** [x] nothing to load. The main repo stores only the item codes (`filings.filings.items`).
 
 **3. Coverage proof:** [x] `reports/coverage_2026-12-20/main_current_proof.md` (P4-PROOF, 2026-12-20): PASS. 191 of
-191 item rows and 31 of 31 exhibit rows against the SEC files of the pilot. 2 low notes are open for Functions: P4-N1
-(a full-submission `.txt` keeps the SEC header block) and P4-N2 (its last item runs over the attached exhibits).
+191 item rows and 31 of 31 exhibit rows against the SEC files of the pilot. The 2 low notes are fixed (2026-12-22):
+P4-N1 (a full-submission `.txt` gives no SEC header block) and P4-N2 (its last item ends at the next document).
 
 **4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
 code and the offline tests are in P4 (no SEC call). Test fixtures: the real main document and EX-99.1 of the AAPL 8-K

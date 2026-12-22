@@ -71,7 +71,8 @@ def test_etf_holdings_on_a_date_give_the_latest_report_on_or_before_it(db):
 
 
 @pytest.mark.parametrize(("reader", "kind", "bad"), [
-    (holdings.fund_holdings, "fund", "VFIAX"), (holdings.fund_holdings, "fund", ""), (holdings.fund_holdings, "fund", 5),
+    (holdings.fund_holdings, "fund", "VFIAX"), (holdings.fund_holdings, "fund", ""),
+    (holdings.fund_holdings, "fund", 5),
     (holdings.etf_holdings, "etf", "SPYX"), (holdings.etf_holdings, "etf", " "), (holdings.etf_holdings, "etf", None)])
 def test_an_unknown_symbol_raises_before_any_read_of_holdings(db, reader, kind, bad):
     message = f"^{re.escape(repr(bad))} is not a stored {kind}: use one from {kind}_holdings_series\\(\\)$"
@@ -90,8 +91,25 @@ def test_a_date_before_the_first_report_raises(db, reader):
     assert len(db) == 1
 
 
-@pytest.mark.parametrize(("series", "sql"), [(holdings.fund_holdings_series, holdings._FUNDS_SQL),
-                                             (holdings.etf_holdings_series, holdings._ETFS_SQL)])
-def test_the_series_are_each_symbol_with_its_report_count_and_dates(db, series, sql):
-    assert [s.model_dump() for s in asyncio.run(series())] == SERIES
-    assert db == [(sql,)]
+def test_the_etf_series_are_each_etf_with_its_report_count_and_dates(db):
+    assert [s.model_dump() for s in asyncio.run(holdings.etf_holdings_series())] == SERIES
+    assert db == [(holdings._ETFS_SQL,)]
+
+
+@pytest.mark.parametrize("count", [0, 3, 12])
+def test_the_fund_series_reads_the_funds_in_parts_and_gives_each_fund_once_in_order(monkeypatch, count):
+    funds = [f"FUND{n:02}" for n in range(count)]
+    parts = []
+
+    async def read(sql, *args):
+        if sql == holdings._FUNDS_SQL:
+            return [{"fund_symbol": f} for f in funds]
+        assert sql == holdings._FUND_REPORTS_SQL
+        parts.append(args[0])
+        await asyncio.sleep(0)
+        assert len(parts) == holdings._PARTS  # each part starts before the first one ends
+        return [{"symbol": f, "reports": 2, "first_date": D1, "latest_date": D2} for f in args[0]]
+
+    monkeypatch.setattr(holdings, "_read", read)
+    assert [s.symbol for s in asyncio.run(holdings.fund_holdings_series())] == funds
+    assert max(map(len, parts)) - min(map(len, parts)) <= 1

@@ -29,8 +29,15 @@ dataset=.
 The functions give the rows as the table stores them, with these rules:
 - One row for each report date and trader group. long, short and spread are the open positions of the group. The
   "total" group has open_interest (all the open contracts), and in the legacy report also rept_long (the long
-  positions of all the reportable traders). A field that a group does not have is None. The table also holds the
-  number of traders and the concentration ratios (the 4 and 8 largest traders), but the functions do not give them.
+  positions of all the reportable traders). A field that a group does not have is None.
+- traders_long, traders_short and traders_spread are the numbers of traders of the group; a trader can be in more than
+  one. The "total" group has traders (all the reportable traders), and in the legacy report also rept_traders_long and
+  rept_traders_short. top4_ and top8_ are the parts of the open interest, in percent (12.5 is 12.5 %), that the 4 and 8
+  largest traders hold, long or short: gross counts all their positions, net sets the long against the short positions
+  of a trader first. Only the "total" group has them.
+- The table holds the numbers of traders and the ratios only in the reports from 2026-06-16 (measured on 5 contracts,
+  2026-12-22): they are None in each older report. The CFTC withholds a count under 4
+  traders: it is None, not 0.
 - The values are numbers of contracts, with one exception: to 2010-04-27, the grain rows under 12 old legacy codes
   (3,579 CFTC report rows, for example "001601", CBOT wheat to 1997) and the disaggregated "005603" (175) are in
   thousand bushels. The table does not hold the units, thus the functions cannot mark these rows.
@@ -48,32 +55,44 @@ The functions give the rows as the table stores them, with these rules:
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 from decimal import Decimal
 
 from arora_data import _readers
-from arora_data._db import connection, fetch
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
-# A skip scan on the primary key: the recursive part finds each (dataset, contract) with one index probe, and each
-# report has a "total" row, thus 2 more probes give the first and latest report dates. A GROUP BY over the 2.5M CFTC
-# rows takes about 4 s, near the 5 s statement timeout of _db; this takes about 1 s.
-_SERIES_SQL = """
-WITH RECURSIVE pairs AS (
-  (SELECT dataset, entity_id FROM panels.snapshots WHERE provider = 'cftc' ORDER BY dataset, entity_id LIMIT 1)
+# Skip scans on the primary key (provider, dataset, entity_id, component_id, as_of_date): one index probe for each
+# dataset and each contract, and 2 more for its first and latest "total" row (each report has one). With a cold cache
+# the probes of all 2,635 contracts take 3.5 s one after the other, near the 5 s statement timeout of _db. Thus there is
+# one statement for each dataset, at the same time, and cftc_cot() probes only its own contract.
+# One contract: a row for each dataset, with no date where the dataset does not have the contract.
+_CONTRACT_SQL = """
+WITH RECURSIVE d AS (
+  (SELECT dataset FROM panels.snapshots WHERE provider = 'cftc' ORDER BY dataset LIMIT 1)
   UNION ALL
-  SELECT n.dataset, n.entity_id FROM pairs p, LATERAL (
-    SELECT dataset, entity_id FROM panels.snapshots
-     WHERE provider = 'cftc' AND (dataset, entity_id) > (p.dataset, p.entity_id)
-     ORDER BY dataset, entity_id LIMIT 1) n)
-SELECT p.dataset, p.entity_id AS contract,
-       (SELECT min(as_of_date) FROM panels.snapshots s WHERE s.provider = 'cftc' AND s.dataset = p.dataset
-           AND s.entity_id = p.entity_id AND s.component_id = 'total') AS first_date,
-       (SELECT max(as_of_date) FROM panels.snapshots s WHERE s.provider = 'cftc' AND s.dataset = p.dataset
-           AND s.entity_id = p.entity_id AND s.component_id = 'total') AS latest_date
-  FROM pairs p
- ORDER BY p.dataset, p.entity_id
+  SELECT n.dataset FROM d, LATERAL (
+    SELECT dataset FROM panels.snapshots WHERE provider = 'cftc' AND dataset > d.dataset ORDER BY dataset LIMIT 1) n)
+SELECT d.dataset, $1::text AS contract,
+       (SELECT max(as_of_date) FROM panels.snapshots s WHERE s.provider = 'cftc' AND s.dataset = d.dataset
+           AND s.entity_id = $1 AND s.component_id = 'total') AS latest_date
+  FROM d ORDER BY d.dataset
+"""
+
+_SERIES_SQL = """
+WITH RECURSIVE c AS (
+  (SELECT entity_id FROM panels.snapshots WHERE provider = 'cftc' AND dataset = $1 ORDER BY entity_id LIMIT 1)
+  UNION ALL
+  SELECT n.entity_id FROM c, LATERAL (
+    SELECT entity_id FROM panels.snapshots
+     WHERE provider = 'cftc' AND dataset = $1 AND entity_id > c.entity_id ORDER BY entity_id LIMIT 1) n)
+SELECT $1::text AS dataset, c.entity_id AS contract,
+       (SELECT min(as_of_date) FROM panels.snapshots s WHERE s.provider = 'cftc' AND s.dataset = $1
+           AND s.entity_id = c.entity_id AND s.component_id = 'total') AS first_date,
+       (SELECT max(as_of_date) FROM panels.snapshots s WHERE s.provider = 'cftc' AND s.dataset = $1
+           AND s.entity_id = c.entity_id AND s.component_id = 'total') AS latest_date
+  FROM c ORDER BY c.entity_id
 """
 
 # The measures are JSON text: the casts to numeric give Decimal, never float.
@@ -81,7 +100,19 @@ _VALUES_SQL = """
 SELECT as_of_date AS date, component_id AS "group",
        (measures->>'long')::numeric AS long, (measures->>'short')::numeric AS short,
        (measures->>'spread')::numeric AS spread, (measures->>'open_interest')::numeric AS open_interest,
-       (measures->>'rept_long')::numeric AS rept_long
+       (measures->>'rept_long')::numeric AS rept_long,
+       (measures->>'traders')::int AS traders, (measures->>'traders_long')::int AS traders_long,
+       (measures->>'traders_short')::int AS traders_short, (measures->>'traders_spread')::int AS traders_spread,
+       (measures->>'rept_traders_long')::int AS rept_traders_long,
+       (measures->>'rept_traders_short')::int AS rept_traders_short,
+       (measures->>'top4_gross_long')::numeric AS top4_gross_long,
+       (measures->>'top4_gross_short')::numeric AS top4_gross_short,
+       (measures->>'top4_net_long')::numeric AS top4_net_long,
+       (measures->>'top4_net_short')::numeric AS top4_net_short,
+       (measures->>'top8_gross_long')::numeric AS top8_gross_long,
+       (measures->>'top8_gross_short')::numeric AS top8_gross_short,
+       (measures->>'top8_net_long')::numeric AS top8_net_long,
+       (measures->>'top8_net_short')::numeric AS top8_net_short
   FROM panels.snapshots
  WHERE provider = 'cftc' AND dataset = $1 AND entity_id = $2 AND as_of_date >= $3 AND as_of_date <= $4
  ORDER BY as_of_date, component_id
@@ -101,7 +132,8 @@ class CftcCotSeries(_Row):
 
 
 class CftcCotPosition(_Row):
-    """The positions of one trader group in one contract on one report date, in contracts."""
+    """The positions of one trader group in one contract on one report date, in contracts, with the numbers of traders
+    and, for the "total" group, the concentration ratios in percent of the open interest."""
 
     contract: str
     dataset: str
@@ -112,16 +144,41 @@ class CftcCotPosition(_Row):
     spread: Decimal | None
     open_interest: Decimal | None
     rept_long: Decimal | None
+    traders: int | None
+    traders_long: int | None
+    traders_short: int | None
+    traders_spread: int | None
+    rept_traders_long: int | None
+    rept_traders_short: int | None
+    top4_gross_long: Decimal | None
+    top4_gross_short: Decimal | None
+    top4_net_long: Decimal | None
+    top4_net_short: Decimal | None
+    top8_gross_long: Decimal | None
+    top8_gross_short: Decimal | None
+    top8_net_long: Decimal | None
+    top8_net_short: Decimal | None
 
 
-async def _stored() -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, _SERIES_SQL)]
+async def _stored(dataset: str) -> list[dict]:
+    return await _readers._read(_SERIES_SQL, dataset)
+
+
+async def _reports(contract: str) -> list[dict]:
+    return await _readers._read(_CONTRACT_SQL, contract)
+
+
+def _stale(row: dict) -> bool:
+    return (today_et() - row["latest_date"]).days > _STALE_DAYS
+
+
+def _check_dataset(dataset: str | None, known: list[str]) -> None:
+    if dataset is not None and dataset not in known:
+        raise ValueError(f"{dataset!r} is not a stored CFTC dataset: use one of {', '.join(known)}")
 
 
 async def _positions(dataset: str, contract: str, start: dt.date, end: dt.date) -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, _VALUES_SQL, dataset, contract, start, end)]
+    return await _readers._read(_VALUES_SQL, dataset, contract, start, end)
 
 
 async def cftc_cot_series(dataset: str | None = None) -> list[CftcCotSeries]:
@@ -131,14 +188,10 @@ async def cftc_cot_series(dataset: str | None = None) -> list[CftcCotSeries]:
     dataset (for example "cot_legacy_futures") keeps only the contracts of that dataset. A dataset that the table does
     not have raises ValueError.
     """
-    today = today_et()
-    stored = [CftcCotSeries(**r, stale=(today - r["latest_date"]).days > _STALE_DAYS) for r in await _stored()]
-    if dataset is None:
-        return stored
-    known = sorted({s.dataset for s in stored})
-    if dataset not in known:
-        raise ValueError(f"{dataset!r} is not a stored CFTC dataset: use one of {', '.join(known)}")
-    return [s for s in stored if s.dataset == dataset]
+    known = [r["dataset"] for r in await _reports("")]  # each dataset has a row, also for no contract
+    _check_dataset(dataset, known)
+    parts = await asyncio.gather(*(_stored(d) for d in ([dataset] if dataset else known)))
+    return [CftcCotSeries(**r, stale=_stale(r)) for part in parts for r in part]
 
 
 async def cftc_cot(contract: str, start: dt.date, end: dt.date | None = None,
@@ -153,16 +206,17 @@ async def cftc_cot(contract: str, start: dt.date, end: dt.date | None = None,
     """
     end = end or today_et()
     _readers._check_range(start, end)
-    key = contract.strip().upper() if isinstance(contract, str) else None
-    found = [s for s in await cftc_cot_series(dataset) if s.contract == key]
+    reports = await _reports(contract.strip().upper() if isinstance(contract, str) else "")
+    _check_dataset(dataset, [r["dataset"] for r in reports])
+    found = [r for r in reports if r["latest_date"] and dataset in (None, r["dataset"])]
     if not found:
         raise ValueError(f"{contract!r} is not a stored CFTC contract code: use a code from cftc_cot_series(), "
                          "such as 001602")
     if len(found) > 1:
         raise ValueError(f"{contract!r} is a contract of {len(found)} datasets: give dataset=, one of "
-                         f"{', '.join(s.dataset for s in found)}")
+                         f"{', '.join(r['dataset'] for r in found)}")
     picked = found[0]
-    if picked.stale:
-        return _readers._hidden(picked.contract, picked.latest_date, "stale")
-    rows = await _positions(picked.dataset, picked.contract, start, end)
-    return [CftcCotPosition(contract=picked.contract, dataset=picked.dataset, **r) for r in rows]
+    if _stale(picked):
+        return _readers._hidden(picked["contract"], picked["latest_date"], "stale")
+    rows = await _positions(picked["dataset"], picked["contract"], start, end)
+    return [CftcCotPosition(contract=picked["contract"], dataset=picked["dataset"], **r) for r in rows]

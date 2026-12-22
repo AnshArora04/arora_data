@@ -256,6 +256,30 @@ def test_e5_a_row_that_links_to_the_folder_reads_the_full_submission_text(db, se
                                                                            ("9.01", "x", "b")]
 
 
+# HAND-MADE in the form of the full submission texts of 1994 to 2000: the SEC header, the 8-K, then an exhibit.
+_8K = b"<DOCUMENT>\n<TYPE>8-K\n<SEQUENCE>1\n<TEXT>\nFORM 8-K\nItem 5. Other Events\nnews\nItem 7. Exhibits\nlist\n"
+_EXHIBIT = b"</TEXT>\n</DOCUMENT>\n<DOCUMENT>\n<TYPE>EX-3\n<SEQUENCE>2\n<TEXT>\nBY-LAWS\nSIGNATURES\n</TEXT>\n"
+
+
+@pytest.mark.parametrize("header", [
+    b"-----BEGIN PRIVACY-ENHANCED MESSAGE-----\nMIC-Info: x\n\n<SEC-DOCUMENT>a.txt\n<SEC-HEADER>\nFILER:\n",
+    b"<SEC-DOCUMENT>a.txt : 19990101\n<SEC-HEADER>\nFILER:\n</SEC-HEADER>\n",
+    b"<IMS-DOCUMENT>a.txt : 19950101\n<IMS-HEADER>\nFILER:\n</IMS-HEADER>\n",
+    b"<SEC-HEADER>\nFILER:\n</SEC-HEADER>\n", b""])
+def test_e1_a_full_submission_text_gives_no_sec_header_and_no_attached_document(db, sec, header):
+    db[1][0] = _row(items=["5", "7"], url="https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/")
+    sec.answers[f"{FOLDER}/{ACC}.txt"] = [(200, {}, header + _8K + _EXHIBIT)]
+    assert [(r.code, r.text) for r in reports(exhibits=False)] == [("5", "news"), ("7", "list")]
+    db[1][0] = _row(items=["1"], url="https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/")
+    with pytest.warns(UserWarning, match=f"E2 {ACC}"):
+        (row,) = reports(exhibits=False)
+    assert row.text.startswith("FORM 8-K\nItem 5.") and "BY-LAWS" in row.text  # one row: the full text, no text is lost
+
+
+def test_e1_a_document_tag_in_a_text_without_an_sec_header_cuts_nothing_before_it():
+    assert current._text(b"Item 5. x\n<DOCUMENT>\n<TEXT>\ny", "x.txt", ACC) == "Item 5. x\n<DOCUMENT>\n<TEXT>\ny"
+
+
 @pytest.mark.parametrize("url", [
     STORED.replace("000032019326000024", "000032019326000025"),                      # another accession
     STORED.replace("0000320193/", "0001104659/"),                                     # another CIK

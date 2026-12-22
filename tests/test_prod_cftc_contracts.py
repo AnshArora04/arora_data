@@ -1,9 +1,9 @@
 """Read-only checks of cftc_contracts() against prod. Skipped when there is no .env. panels.cftc_contracts is small
-(6,342 rows on 2026-12-20), thus a full read is permitted. panels.snapshots is big: only cftc_cot._stored() reads it,
+(6,342 rows on 2026-12-20), thus a full read is permitted. panels.snapshots is big: only cftc_cot_series() reads it,
 with its skip scan of the primary key."""
 import pytest
 
-from arora_data import _db, cftc_contracts, cftc_cot, sync
+from arora_data import _db, cftc_contracts, sync
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
 
@@ -53,7 +53,7 @@ def test_dataset_and_search_are_the_rows_that_sql_finds():
 
 
 def test_each_contract_of_cftc_cot_is_here_and_the_others_are_combined_or_tff_contracts():
-    stored = {(r["dataset"], r["contract"]): r["latest_date"] for r in sync._sync(cftc_cot._stored)()}
+    stored = {(s.dataset, s.contract): s.latest_date for s in sync.cftc_cot_series()}
     got = served()
     latest = {(r["dataset"], r["contract"]): r["last_date"] for r in got if r["latest"]}
     assert stored and {k: latest.get(k) for k in stored} == stored, "a cftc_cot() contract has no rows, or other dates"

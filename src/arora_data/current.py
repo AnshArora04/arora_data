@@ -17,7 +17,8 @@ How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.3 an
 The functions give the rows as SEC sends them, with these rules:
 - One row for each item of the main document (part "item", code "2.02", the heading as title), then one row for
   each EX-99 exhibit (part "exhibit", code "EX-99.1", the SEC description as title), in the order of the filing.
-  The cover page before the first item and the signature block after the last item are in no row.
+  The cover page before the first item and the signature block after the last item are in no row. In a full submission
+  text, the last item ends at the next document of the filing (an attached exhibit), which is in no row.
 - text is the text of the HTML (rule E1): no title, script, style, hidden inline XBRL block (ix:header) or SEC
   wrapper lines (<DOCUMENT>, <TYPE> ... <TEXT>), one line for each
   block (paragraph, table cell), and one space for each run of spaces. A .txt document is read as text.
@@ -56,8 +57,11 @@ _DOCUMENT = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/(\d{1,10})/(\
 _ENTRY = re.compile(r"^<DOCUMENT>\n<TYPE>([^\n]*)\n<SEQUENCE>\d+\n<FILENAME>([^\n]*)\n(?:<DESCRIPTION>([^\n]*)\n)?",
                     re.MULTILINE)
 _SKIP = frozenset({"title", "script", "style", "ix:header"})
-# The SGML lines before the text of a document that is not the first one: <DOCUMENT>, <TYPE>EX-99.1 ... <TEXT>.
-_WRAPPER = re.compile(r"\A\s*<DOCUMENT>.*?<TEXT>", re.DOTALL)
+# The SGML lines before the text of a document: <DOCUMENT>, <TYPE>EX-99.1 ... <TEXT>. In a full submission text, also
+# the SEC header before them (the PEM block, <SEC-DOCUMENT> or <IMS-DOCUMENT>, <SEC-HEADER> or <IMS-HEADER>).
+_WRAPPER = re.compile(r"\A\s*(?:(?:-----BEGIN PRIVACY|<(?:SEC|IMS)-(?:DOCUMENT|HEADER)>).*?)?<DOCUMENT>.*?<TEXT>",
+                      re.DOTALL)
+_END = re.compile(r"^</TEXT>$", re.MULTILINE)  # of the main document in a full submission text
 _BLOCK = frozenset({"br", "p", "div", "table", "tr", "td", "th", "li", "h1", "h2", "h3", "h4", "h5", "h6", "hr"})
 
 
@@ -143,7 +147,8 @@ def _items(text: str, codes: list[str] | None, where: str) -> list[tuple[str | N
         return [(None, None, text)]
     ends = [m.start() for m in found[1:]]
     last = _SIGNATURE.search(text, found[-1].end())
-    ends.append(last.start() if last else len(text))
+    after = _END.search(text, found[-1].end())
+    ends.append(min(m.start() if m else len(text) for m in (last, after)))
     return [(m[1], m[2] or None, text[m.end():end].strip()) for m, end in zip(found, ends, strict=True)]
 
 

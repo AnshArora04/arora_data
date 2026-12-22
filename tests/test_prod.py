@@ -1179,7 +1179,7 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
                      " ORDER BY as_of_date, component_id", dataset, start, end, contract)
         assert rows, f"no {contract} report in the last 60 days of {dataset}"
         served = sync.cftc_cot(contract, start, end, dataset=dataset)
-        fields = ("long", "short", "spread", "open_interest", "rept_long")
+        fields = [f for f in cftc_cot.CftcCotPosition.model_fields if f not in ("contract", "dataset", "date", "group")]
         expected = []
         for r in rows:
             measures = json.loads(r["measures"]) if isinstance(r["measures"], str) else r["measures"]
@@ -1187,8 +1187,23 @@ def test_cftc_cot_is_the_tables_rows_for_each_group_and_a_shared_code_needs_the_
                              *(None if measures.get(f) is None else Decimal(str(measures[f])) for f in fields)))
         assert [(p.date, p.group, *(getattr(p, f) for f in fields)) for p in served] == expected
         assert {p.group for p in served} == groups
+        total = [p for p in served if p.group == "total"]
+        assert total and all(p.traders and p.top4_net_long and p.top8_net_long and p.top4_net_long <= p.top8_net_long
+                             for p in total)
     with pytest.raises(ValueError, match=r"^'001602' is a contract of \d+ datasets: give dataset="):
         sync.cftc_cot("001602", start, end)
+
+
+@pytest.mark.parametrize(("sql", "args"), [
+    (cftc_cot._SERIES_SQL, ("cot_legacy_futures",)), (cftc_cot._CONTRACT_SQL, ("001602",))])
+def test_cftc_cot_queries_probe_the_primary_key_and_never_scan_the_table(sql, args):
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
+    assert "Seq Scan" not in plan and "snapshots_pkey" in plan, plan
+
+
+def test_cftc_cot_has_no_trader_counts_before_2026_06_16():
+    older = sync.cftc_cot("001602", date(2026, 5, 1), date(2026, 6, 15), dataset="cot_legacy_futures")
+    assert older and {p.traders for p in older} == {None}
 
 
 def test_cftc_cot_gives_no_rows_for_a_stale_contract():
@@ -1333,12 +1348,17 @@ def test_events_filter_by_feed_and_ticker_and_raise_on_an_unknown_one():
 # holdings: fund_disclosures (5.2M rows) and etf_holdings_history (3,586,724) are read only through an index; the direct
 # SQL of each test reads one symbol through an index too. etf_nport_filings is small (11,944 rows).
 @pytest.mark.parametrize(("sql", "args"), [
-    (holdings._FUNDS_SQL, ()), (holdings._FUND_REPORT_SQL, ("VWITX", date(2026, 12, 5))),
+    (holdings._FUNDS_SQL, ()), (holdings._FUND_REPORTS_SQL, (["VWITX", "ABALX"],)), (holdings._FUND_REPORT_SQL, ("VWITX", date(2026, 12, 5))),
     (holdings._FUND_HOLDINGS_SQL, ("VWITX", date(2026, 7, 31))), (holdings._ETF_REPORT_SQL, ("AGG", date(2026, 12, 5))),
     (holdings._ETF_HOLDINGS_SQL, ("AGG", date(2026, 8, 31)))])
 def test_holdings_queries_read_through_an_index_and_never_scan_the_table(sql, args):
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
     assert "Seq Scan" not in plan and "Index" in plan, plan
+
+
+def test_the_fund_list_reads_only_the_index_of_the_sec_rows():
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {holdings._FUNDS_SQL}"))
+    assert plan.count("using uq_fund_disclosures_edgar_line") == 2, plan
 
 
 def _fmp_only_funds():
