@@ -1747,12 +1747,12 @@ The FMP earnings-call text, loaded once on 2026-07-13 (no job reads FMP again).
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/transcripts_proof.md` and
 `reports/coverage_2026-12-20/transcripts_series_proof.md` (PASS, 2026-12-20). G1: no load after 2026-07-13 (a paged
-read for Backend, go-gated); G2: tickers with no calls; D1: 852 'fiscal 2023 Q1' rows with a wrong call date (in the
-docstring; a Backend fix, go-gated). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 60 and 61 (a
+read for Backend, go-gated); G2: tickers with no calls; D1: 852 'fiscal 2023 Q1' rows with a wrong call date
+(corrected in the main repo on 2026-12-22; 1 is left). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 60 and 61 (a
 proposal of Coverage). Open (Backend): G1, the calls after 2026-07-13 (0 rows on 2026-12-22); G2, the active tickers
 with no calls.
 
-**2. Backend clean:** [ ] open: D1, the wrong call dates (not fixed yet on 2026-12-22); no job reads FMP again.
+**2. Backend clean:** [ ] open: no job reads FMP again. D1, the wrong call dates, is corrected (2026-12-22).
 
 **3. Coverage proof:** [ ] a new proof after 1 and 2.
 

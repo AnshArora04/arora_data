@@ -8,12 +8,9 @@ latest call dates. 1,022 of 3,551 active tickers have no call (Coverage proof of
 ValueError for them.
 
 The functions give the rows as the table stores them. These are faults of the stored data (findings for Coverage):
-- 358 (symbol, call_date) pairs have 2 or more calls. In 355 of them the texts differ, and one of the fiscal labels
-  is far from the date (for example 2 fiscal years 11 years apart on one date). One of the call dates is wrong.
-- 852 calls with the label fiscal 2023 Q1 have a wrong call date (years too early; the text is the right call,
-  Coverage D1, a Backend fix is open). Thus latest_date of transcripts_series() does not show them.
-- One call has a date in the year 3009 (a typo of FMP). The default end (today) does not give it, and
-  transcripts_series() shows that date as the latest date of its symbol.
+- 129 (symbol, call_date) pairs have 2 or more calls (2026-12-22, after the main repo corrected the wrong call
+  dates). One of the dates or fiscal labels can be wrong.
+- 5 calls have a call date 2 or more calendar years from their fiscal year label (2026-12-22).
 - symbol is the FMP symbol: a class of shares has a dash ("BF-B"). The table has no CIK.
 """
 from __future__ import annotations

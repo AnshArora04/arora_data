@@ -25,7 +25,7 @@ research layer on top of it.
 | | |
 |---|---|
 | Sources | 20, including FMP, FRED, SEC EDGAR, BLS, BEA, CFTC, FINRA, DBnomics, the NYT API and Damodaran |
-| Storage | 114 tables in Supabase PostgreSQL, about 112M rows |
+| Storage | 112 tables in Supabase PostgreSQL, about 112M rows |
 | Coverage | Equities, fundamentals, SEC filings, institutional positioning, FX, rates, commodities, macro and alternative data |
 | Scheduling | About 75 daily and weekly jobs on Celery and Redis, with a FastAPI service |
 | Data quality | Validation sweeps, an independent watchdog, and daily status emails on freshness and data quality |
@@ -33,7 +33,7 @@ research layer on top of it.
 ```mermaid
 flowchart LR
   SRC["20 data sources<br/>market · macro · filings · positioning"] --> ING["Ingestion<br/>Celery beat · ~75 jobs"]
-  ING --> DB[("Supabase PostgreSQL<br/>114 tables · ~112M rows")]
+  ING --> DB[("Supabase PostgreSQL<br/>112 tables · ~112M rows")]
   ING --> DQ["Validation sweeps<br/>watchdog · status emails"]
   DQ --> DB
   DB -->|readonly_user, read-only transactions| LIB["arora_data<br/>(this repo)"]
@@ -57,7 +57,7 @@ flowchart TB
     redis[("<b>Redis</b><br/>job queue and cache<br/><i>+ volume</i>")]
     worker["<b>worker</b><br/>Celery worker: runs the jobs"]
   end
-  DB[("<b>Supabase PostgreSQL</b><br/>114 tables · ~112M rows")]
+  DB[("<b>Supabase PostgreSQL</b><br/>112 tables · ~112M rows")]
   MAIL["Email"]
 
   SRC --> worker
@@ -74,7 +74,7 @@ flowchart TB
 
 ### The database
 
-114 tables in 19 schemas, about 112M rows (Postgres's own row estimates, November 2026). Green schemas are the
+112 tables in 19 schemas, about 112M rows (Postgres's own row estimates, November 2026). Green schemas are the
 ones `arora_data` reads (all 13 tables of `indicators`); a dashed border means it reads only some of their rows so far
 (`panels`: the CFTC rows, not the FINRA rows).
 
@@ -82,7 +82,7 @@ ones `arora_data` reads (all 13 tables of `indicators`); a dashed border means i
 flowchart LR
   subgraph PR["Prices"]
     direction TB
-    market["<b>market</b><br/>16 tables · 38.3M rows<br/>stocks, dividends, splits, sector data<br/><i>stock(), industry_pe_history() and more (unfinished)</i>"]
+    market["<b>market</b><br/>12 tables · 38.1M rows<br/>stocks, dividends, splits, sector data<br/><i>stock(), industry_pe_history() and more (unfinished)</i>"]
     equity_indexes["<b>equity_indexes</b><br/>1 table · 0.5M rows<br/><i>index()</i>"]
     forex["<b>forex</b><br/>1 table · 1.0M rows<br/><i>forex()</i>"]
     commodities["<b>commodities</b><br/>1 table · 0.4M rows<br/><i>commodities()</i>"]

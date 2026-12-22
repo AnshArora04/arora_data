@@ -69,9 +69,13 @@ def test_every_selected_column_exists():
     assert selected - {(r["t"], r["c"]) for r in rows} == set()
 
 
+# Migration 155 of the main repo drops these 4 tables. Until it runs, prod still has them. Remove this set after it.
+_TO_DROP = {f"market.{kind}_{what}_snapshots" for kind in ("sector", "industry") for what in ("pe", "performance")}
+
+
 def test_described_tables_match_prod():
     live = {f"{s}.{t}" for s in catalog.SCHEMAS for t in live_tables(s)}
-    assert live ^ set(catalog.TABLES) == set()
+    assert (live - _TO_DROP) ^ set(catalog.TABLES) == set()
 
 
 @pytest.mark.parametrize("table", sorted(catalog.SERIES))
@@ -901,6 +905,12 @@ def test_usda_series_is_every_series_with_its_latest_labels_and_value_dates():
     assert len(stored) >= 19 and {s.dataset for s in stored} >= {
         "usda/corn", "usda/soybeans", "usda/wheat", "usda/cotton", "usda/cattle", "usda/hogs", "usda/milk"}
     assert all(s.name and _readers._resolve(s.name, stored, usda._HINT) is s for s in stored)
+
+
+@pytest.mark.parametrize(("sql", "provider"), [(eia._SERIES_SQL, "eia"), (usda._SERIES_SQL, "usda")])
+def test_the_eia_and_usda_lists_use_the_index_in_each_of_their_5_reads(sql, provider):
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}"))
+    assert "Seq Scan" not in plan and plan.count(f"(provider = '{provider}'") == 5, plan
 
 
 def test_usda_does_not_serve_the_stale_wheat_yield_sep_forecast():

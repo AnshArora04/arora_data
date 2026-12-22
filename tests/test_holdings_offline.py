@@ -96,6 +96,10 @@ def test_the_etf_series_are_each_etf_with_its_report_count_and_dates(db):
     assert db == [(holdings._ETFS_SQL,)]
 
 
+def test_the_fund_reports_query_reads_the_sec_rows_only_in_its_first_read_and_in_each_step():
+    assert holdings._FUND_REPORTS_SQL.count("WHERE d.source = 'edgar' AND") == 2
+
+
 @pytest.mark.parametrize("count", [0, 3, 12])
 def test_the_fund_series_reads_the_funds_in_parts_and_gives_each_fund_once_in_order(monkeypatch, count):
     funds = [f"FUND{n:02}" for n in range(count)]

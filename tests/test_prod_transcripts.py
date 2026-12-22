@@ -1,6 +1,6 @@
 """Read-only checks of transcripts() against prod. Skipped when there is no .env."""
 import hashlib
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -46,12 +46,10 @@ def test_transcripts_of_one_symbol_are_its_rows_by_the_index_oldest_first():
 def test_transcripts_take_a_dotted_class_and_raise_on_an_unknown_symbol():
     dashed = next(s.symbol for s in sync._sync(transcripts.transcripts_series)() if "-" in s.symbol)
     assert sync._sync(transcripts.transcripts)(dashed.lower().replace("-", ".")) != []
-    # A call dated after today (an FMP typo), found from the series: no stored symbol or date is named here.
-    late = next(s for s in sync._sync(transcripts.transcripts_series)() if s.latest_date and s.latest_date > today_et())
-    day = late.latest_date
-    assert day is not None
-    assert all(c.call_date and c.call_date <= today_et() for c in sync._sync(transcripts.transcripts)(late.symbol))
-    far = sync._sync(transcripts.transcripts)(late.symbol, day, day)  # an end after today gives it
-    assert [c.call_date for c in far] == [day]
+    # The end is inclusive: the day before the latest call hides that call, its own day gives it.
+    day = max(c.call_date for c in sync._sync(transcripts.transcripts)(dashed) if c.call_date)
+    before = sync._sync(transcripts.transcripts)(dashed, None, day - timedelta(days=1))
+    assert before and all(c.call_date and c.call_date < day for c in before)
+    assert {c.call_date for c in sync._sync(transcripts.transcripts)(dashed, day, day)} == {day}
     with pytest.raises(ValueError, match=r"^'NOPE1' is not a stored symbol: transcripts_series\(\) gives the symbols$"):
         sync._sync(transcripts.transcripts)("NOPE1")
