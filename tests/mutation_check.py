@@ -801,6 +801,8 @@ MUTATIONS = [
     ("sync.py", "etf_holdings = _sync(_holdings.etf_holdings)", "etf_holdings = None"),
     ("sync.py", "etf_holdings_series = _sync(_holdings.etf_holdings_series)", "etf_holdings_series = None"),
     ("ownership.py", " WHERE source = 'edgar'\n GROUP BY cik, filer_name", " GROUP BY cik, filer_name"),
+    ("ownership.py", "WHERE cik = $1 AND source = 'edgar') AS found", "WHERE cik = $1) AS found"),
+    ("ownership.py", "WHERE cik = $1 AND date = $2 AND source = 'edgar'\n", "WHERE cik = $1 AND date = $2\n"),
     ("ownership.py", "min(date) AS first_date", "max(date) AS first_date"),
     ("ownership.py", "WHERE cik = $1 AND source = 'edgar' AND date <= $2", "WHERE cik = $1 AND date <= $2"),
     ("ownership.py", "<= $2) AS report_date\n\"\"\"\n\n# The quarter", "<= $2 + 400) AS report_date\n\"\"\"\n\n# The quarter"),

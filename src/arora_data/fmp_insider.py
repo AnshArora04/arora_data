@@ -8,10 +8,9 @@ EDGAR (public data), with all the lines of Tables I and II, the owners and the f
 2003. fmp_insider_trades() reads only the stored FMP rows: one flat row for each transaction, with no call to SEC, thus
 it is fast, but it has fewer fields and a shorter history.
 
-The table on 2026-12-19: about 1.2 million rows, all from FMP. It is large: fmp_insider_trades() reads it only through
-its index on (symbol, transaction_date). Each ticker has about its latest 500 to 600 rows, thus its first date is
-different for each ticker: from some months ago for a company with many insider trades, from about 20 years ago for
-one with few.
+All the rows of the table are from FMP. It is large: fmp_insider_trades() reads it only through its index on (symbol,
+transaction_date). On 2026-12-19 each ticker had about its latest 500 to 600 rows, thus its first date is different
+for each ticker: from some months ago for a company with many insider trades, from about 20 years ago for one with few.
 
 fmp_insider_trades() gives the rows as the table stores them, with these rules:
 - transaction_type is the SEC code and a word, for example "S-Sale", "P-Purchase", "A-Award", "M-Exempt",
@@ -22,7 +21,7 @@ fmp_insider_trades() gives the rows as the table stores them, with these rules:
 - reporting_cik and reporting_name are the insider. type_of_owner is the role as FMP writes it (for example
   "director, officer: President and CEO"). company_cik is the company.
 - url is the index page of the SEC filing: one filing has many rows.
-- An amended filing (form_type "4/A" or "3/A") does not replace the first one: its line can be a second row beside the
+- An amended filing (form_type "3/A", "4/A" or "5/A") does not replace the first one: its line can be a second row beside the
   first line, thus a sum of shares can count both. Use form_type to keep or drop the amendments. Some lines are only in
   the amendment: they are lost when you drop it.
 - FMP writes the expiry date of an option as the transaction date of some Form 3 rows, thus a row can have a date
@@ -39,7 +38,7 @@ from arora_data._readers import _check_range, _read, _ticker
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
-# The (symbol, transaction_date DESC) index serves this read: the table has about 1.2 million rows.
+# The (symbol, transaction_date DESC) index serves this read: the table is large.
 _SQL = """
 SELECT symbol, transaction_date, filing_date, form_type, company_cik, reporting_cik, reporting_name, type_of_owner,
        transaction_type, acquisition_or_disposition, direct_or_indirect, security_name, securities_transacted, price,

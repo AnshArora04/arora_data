@@ -107,3 +107,10 @@ def test_the_series_is_each_filer_with_its_quarters(db):
     assert [f.model_dump() for f in asyncio.run(ownership.institutional_holdings_series())] == [
         {"cik": BERKSHIRE, "filer_name": "BERKSHIRE HATHAWAY INC", "quarters": 2, "first_date": Q1, "latest_date": Q2}]
     assert db == [(ownership._FILERS_SQL,)]
+
+
+@pytest.mark.parametrize(("sql", "reads"), [
+    (ownership._FILERS_SQL, 1), (ownership._FILER_REPORT_SQL, 2), (ownership._TICKER_REPORT_SQL, 2),
+    (ownership._FILER_HOLDINGS_SQL, 1), (ownership._TICKER_HOLDINGS_SQL, 1)])
+def test_each_read_keeps_the_sec_rows_only(sql, reads):
+    assert sql.count("FROM ownership.") == sql.count("source = 'edgar'") == reads

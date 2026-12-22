@@ -1,5 +1,5 @@
 """Read-only checks of fmp_insider_trades() against prod. Skipped when there is no .env. The asserts print no FMP
-values. Each query reads gov.insider_trades (about 1.2 million rows) only through its (symbol, transaction_date)
+values. Each query reads gov.insider_trades (a large table) only through its (symbol, transaction_date)
 index."""
 import datetime as dt
 

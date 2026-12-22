@@ -1,7 +1,7 @@
 """Earnings-call transcripts: the full text of each call of a company, by fiscal year and quarter. Source: FMP, via
 transcripts.earnings_calls. The terms of FMP do not allow publishing the text: internal use only.
 
-The table on 2026-12-19: 124,541 calls of 2,624 symbols, with call dates from 2001-01-24. The main repo loaded the
+The table on 2026-12-22: 124,541 calls of 2,624 symbols, with call dates from 2005-10-11. The main repo loaded the
 table once, on 2026-07-13, and no job reads FMP again, thus the later calls are missing (the latest call of a large
 company is from about April 2026). transcripts_series() gives each symbol with its number of calls and its first and
 latest call dates. 1,022 of 3,551 active tickers have no call (Coverage proof of 2026-12-20, G2): transcripts() raises
