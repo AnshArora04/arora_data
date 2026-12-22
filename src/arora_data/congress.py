@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from arora_data._readers import _check_range, _read
+from arora_data._readers import _check_range, _read, _ticker_forms
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -74,12 +74,6 @@ class CongressTrade(_Row):
     link: str | None
 
 
-def _forms(ticker: str) -> list[str]:
-    """The 3 forms in which FMP writes a share class: "BRK-B", "BRK.B" and "BRK/B"."""
-    key = ticker.strip().upper().replace(".", "-").replace("/", "-")
-    return [key] if "-" not in key else [key, key.replace("-", "."), key.replace("-", "/")]
-
-
 async def congress_trades(
     chamber: str, ticker: str | None = None, start: dt.date | None = None, end: dt.date | None = None
 ) -> list[CongressTrade]:
@@ -97,7 +91,7 @@ async def congress_trades(
     if ticker is None:
         rows = await _read(_RANGE_SQL[chamber], start, end)
     elif isinstance(ticker, str) and ticker.strip():
-        rows = await _read(_TICKER_SQL[chamber], _forms(ticker), start, end)
+        rows = await _read(_TICKER_SQL[chamber], _ticker_forms(ticker), start, end)
     else:
         raise ValueError(f"{ticker!r} is not a ticker")
     return [CongressTrade(**r) for r in rows]

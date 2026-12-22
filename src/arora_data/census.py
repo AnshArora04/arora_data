@@ -49,7 +49,6 @@ import datetime as dt
 from typing import Any, cast
 
 from arora_data import _readers
-from arora_data._db import connection, fetch
 from arora_data.dates import today_et
 
 # The Census timeseries datasets are under CC0 1.0 (the license field of the Census API catalog). The Census Bureau Data
@@ -118,8 +117,7 @@ CensusValue = _readers.IndicatorValue
 
 
 async def _stored() -> list[dict[str, Any]]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, _SERIES_SQL)]
+    return await _readers._read(_SERIES_SQL)
 
 
 async def census_series(dataset: str | None = None, frequency: str | None = None) -> list[CensusSeries]:

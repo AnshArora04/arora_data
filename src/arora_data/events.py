@@ -45,7 +45,6 @@ import datetime as dt
 import json
 
 from arora_data import _readers
-from arora_data._db import connection, fetch
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -98,19 +97,16 @@ class Event(_Row):
 
 
 async def _stored() -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, _SERIES_SQL)]
+    return await _readers._read(_SERIES_SQL)
 
 
 async def _has_ticker(ticker: str) -> bool:
-    async with connection() as conn:
-        return (await fetch(conn, _TICKER_SQL, ticker))[0]["found"]
+    return (await _readers._read(_TICKER_SQL, ticker))[0]["found"]
 
 
 async def _events(provider: str | None, start: dt.date | None, end: dt.date, ticker: str | None,
                   payload: bool) -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, _EVENTS_SQL, provider, start, end, ticker, payload)]
+    return await _readers._read(_EVENTS_SQL, provider, start, end, ticker, payload)
 
 
 async def events_series() -> list[EventsSeries]:

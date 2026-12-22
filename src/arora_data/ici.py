@@ -37,7 +37,6 @@ import datetime as dt
 from typing import Any, cast
 
 from arora_data import _readers
-from arora_data._db import connection, fetch
 from arora_data.dates import today_et
 
 # ICI terms (https://www.ici.org/copyright-and-linking-policies): storage for personal use only, a citation with
@@ -72,8 +71,7 @@ IciValue = _readers.IndicatorValue
 
 
 async def _stored() -> list[dict[str, Any]]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, _SERIES_SQL)]
+    return await _readers._read(_SERIES_SQL)
 
 
 async def ici_series(dataset: str | None = None, frequency: str | None = None) -> list[IciSeries]:

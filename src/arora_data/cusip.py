@@ -22,7 +22,7 @@ one company). cusip_tickers() gives the rows of both maps, the SEC rows first: i
 """
 from __future__ import annotations
 
-from arora_data._readers import _read
+from arora_data._readers import _read, _ticker_forms
 from arora_data.catalog import _Row
 
 # The unique index on cusip and the index on ticker of each table serve this read (a BitmapOr of the 2).
@@ -53,12 +53,6 @@ class CusipTicker(_Row):
     source: str
 
 
-def _forms(ticker: str) -> list[str]:
-    """The forms of a share class in the 2 maps: "BRK-B" (SEC), "BRK/B" (OpenFIGI) and "BRK.B"."""
-    key = ticker.strip().upper().replace(".", "-").replace("/", "-")
-    return [key] if "-" not in key else [key, key.replace("-", "/"), key.replace("-", ".")]
-
-
 async def cusip_tickers(cusip: str | None = None, ticker: str | None = None) -> list[CusipTicker]:
     """The rows of the SEC and the OpenFIGI CUSIP maps for one CUSIP or one ticker, the SEC rows first. Sources: SEC
     EDGAR (13F Securities List) and OpenFIGI.
@@ -75,5 +69,5 @@ async def cusip_tickers(cusip: str | None = None, ticker: str | None = None) -> 
     if cusip is not None:
         rows = await _read(_SQL, key.strip().upper(), [])
     else:
-        rows = await _read(_SQL, None, _forms(key))
+        rows = await _read(_SQL, None, _ticker_forms(key))
     return [CusipTicker(**r) for r in rows]

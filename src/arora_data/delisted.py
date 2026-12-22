@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from arora_data._readers import _read
+from arora_data._readers import _check_range, _read, _ticker
 from arora_data.catalog import _Row
 
 # One query for all the filters. Each call is a new unnamed statement, so Postgres plans it with the values: a NULL
@@ -53,9 +53,8 @@ async def delisted_companies(
     symbol. A ticker with no delisting gives an empty list, not an error: most symbols are not delisted. A blank
     ticker, or a start after end, raises ValueError. end can be in the future: FMP lists announced delistings.
     """
-    if ticker is not None and not (isinstance(ticker, str) and ticker.strip()):
+    key = _ticker(ticker)
+    if ticker is not None and not key:
         raise ValueError(f"{ticker!r} is not a ticker")
-    if start is not None and end is not None and start > end:
-        raise ValueError("start must be on or before end")
-    key = ticker.strip().upper().replace(".", "-") if ticker is not None else None
+    _check_range(start or dt.date.min, end or dt.date.max)
     return [Delisting(**r) for r in await _read(_DELISTED_SQL, key, start, end)]

@@ -34,7 +34,7 @@ from decimal import Decimal
 from typing import Any
 
 from arora_data import _sec, industry
-from arora_data._db import connection, fetch
+from arora_data._readers import _read
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -71,8 +71,7 @@ class Fact(_Row):
 
 
 async def _newest_xbrl(ticker: str, cik: str) -> str | None:
-    async with connection() as conn:
-        rows = await fetch(conn, _NEWEST_XBRL_SQL, ticker, cik)
+    rows = await _read(_NEWEST_XBRL_SQL, ticker, cik)
     return rows[0]["accession_number"] if rows else None
 
 

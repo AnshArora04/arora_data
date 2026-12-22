@@ -169,8 +169,7 @@ Backend: gaps 3 to 10; target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md`
 table (for example for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new
 dataset of an ended survey needs `census._ENDED`.
 
-**5. Reuse check:** [ ] uses `_readers`. No quote: the unit is free text (D3). Batch 2 of the audit (fewer lines, no
-change for the caller) is open: `_readers._read`.
+**5. Reuse check:** [x] uses `_readers`. No quote: the unit is free text (D3).
 
 **6. Human check:**
 
@@ -239,8 +238,7 @@ gaps 2 to 9), then Backend; target: `reports/coverage_2026-12-21/DESIRED_COVERAG
 example the fund flows) needs its synthetic data in `notebooks/_synthetic.py` first, because the notebook must not
 show real values.
 
-**5. Reuse check:** [ ] uses `_readers`. No quote: national totals, one daily rate gives a misleading value (D3).
-Batch 2 of the audit (fewer lines, no change for the caller) is open: `_readers._read`.
+**5. Reuse check:** [x] uses `_readers`. No quote: national totals, one daily rate gives a misleading value (D3).
 
 **6. Human check:**
 
@@ -467,8 +465,7 @@ the loads of 2026-12-20 and 2026-12-21.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
-**5. Reuse check:** [ ] text only, no amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open:
-`_readers._read`.
+**5. Reuse check:** [x] uses `_readers`. Text only, no amounts.
 
 **6. Human check:**
 
@@ -720,8 +717,7 @@ closed in this change.
 cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
 are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18.
 
-**5. Reuse check:** [ ] uses `industry()` and `_sec`. A quote for value waits for the operator (D1). Batch 2 of the
-audit (fewer lines, no change for the caller) is open: `_readers._read`.
+**5. Reuse check:** [ ] uses `industry()`, `_read` and `_sec`. Open: a quote for value waits for the operator (D1).
 
 **6. Human check:**
 
@@ -1282,8 +1278,7 @@ to the empty page (the FULL-DEPTH plan, decided by the operator on 2026-12-21).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Reuse check:** [ ] no amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open:
-`_check_range` and `_ticker`.
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. No amounts.
 
 **6. Human check:**
 
@@ -1304,7 +1299,7 @@ all the FMP changes from 1998 (the FULL-DEPTH plan, decided by the operator on 2
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Reuse check:** [ ] no amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open: `_ticker`.
+**5. Reuse check:** [x] uses `_read` and `_ticker`. No amounts.
 
 **6. Human check:**
 
@@ -1699,8 +1694,8 @@ for Backend, go-gated). N1 (the order ties) is fixed. Target: `reports/coverage_
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `_check_range` and `_read`. amount is a text range: no quote. Batch 2 of the audit (fewer
-lines, no change for the caller) is open: one `_forms` with `cusip_tickers()`.
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker_forms` (shared with `cusip_tickers()`). amount is a
+text range: no quote.
 
 **6. Human check:**
 
@@ -1742,8 +1737,7 @@ D2, the newest SEC list of each quarter.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `_read`. No amounts. Batch 2 of the audit (fewer lines, no change for the caller) is
-open: one `_forms` with `congress_trades()`.
+**5. Reuse check:** [x] uses `_read` and `_ticker_forms` (shared with `congress_trades()`). No amounts.
 
 **6. Human check:**
 

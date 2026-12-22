@@ -34,7 +34,7 @@ def test_by_cusip(db):
 @pytest.mark.parametrize("ticker", ["zz.b", " ZZ-B ", "zz/b"])
 def test_by_ticker_matches_each_form_of_the_class(db, ticker):
     asyncio.run(cusip.cusip_tickers(ticker=ticker))
-    assert db == [(cusip._SQL, None, ["ZZ-B", "ZZ/B", "ZZ.B"])]
+    assert db == [(cusip._SQL, None, ["ZZ-B", "ZZ.B", "ZZ/B"])]
 
 
 def test_a_ticker_with_no_class_has_one_form(db):

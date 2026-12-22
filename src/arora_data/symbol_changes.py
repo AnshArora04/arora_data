@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from arora_data._readers import _read
+from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
 # One query with and without a ticker. Each call is a new unnamed statement, so Postgres plans it with the value: a
@@ -48,7 +48,7 @@ async def symbol_changes(ticker: str | None = None) -> list[SymbolChange]:
     the old or the new symbol. A ticker with no change gives an empty list, not an error. A blank ticker raises
     ValueError.
     """
-    if ticker is not None and not (isinstance(ticker, str) and ticker.strip()):
+    key = _ticker(ticker)
+    if ticker is not None and not key:
         raise ValueError(f"{ticker!r} is not a ticker")
-    key = ticker.strip().upper().replace(".", "-") if ticker is not None else None
     return [SymbolChange(**r) for r in await _read(_CHANGES_SQL, key)]

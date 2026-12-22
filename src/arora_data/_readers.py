@@ -74,6 +74,12 @@ def _ticker(ticker: object) -> str | None:
     return ticker.strip().upper().replace(".", "-") if isinstance(ticker, str) else None
 
 
+def _ticker_forms(ticker: str) -> list[str]:
+    """The forms in which the sources write a share class: "BRK-B", "BRK.B" and "BRK/B"."""
+    key = ticker.strip().upper().replace(".", "-").replace("/", "-")
+    return [key] if "-" not in key else [key, key.replace("-", "."), key.replace("-", "/")]
+
+
 async def _read(sql: str, *args: object) -> list[dict]:
     """The rows of one SQL query, as dicts. Caller input reaches the SQL only as $n parameters."""
     async with connection() as conn:
