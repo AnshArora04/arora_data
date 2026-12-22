@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from arora_data._readers import _read, _ticker
+from arora_data._readers import _check_range, _read, _ticker
 from arora_data.catalog import _Row
 
 _FIRST, _LAST = dt.date(1, 1, 1), dt.date(9999, 12, 31)
@@ -72,8 +72,7 @@ async def mergers_acquisitions(
     no end, the range has no limit on that side. start after end raises ValueError.
     """
     first, last = start or _FIRST, end or _LAST
-    if first > last:
-        raise ValueError("start must be on or before end")
+    _check_range(first, last)
     if ticker is None:
         return [MergerFiling(**r) for r in await _read(_ALL_SQL, first, last)]
     key = _ticker(ticker) or ""

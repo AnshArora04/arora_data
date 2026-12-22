@@ -56,7 +56,6 @@ from __future__ import annotations
 import datetime as dt
 
 from arora_data import _readers
-from arora_data._db import connection, fetch
 from arora_data.catalog import _Row
 from arora_data.dates import EASTERN, today_et
 
@@ -111,23 +110,19 @@ class Filing(_Row):
 
 
 async def _tickers() -> list[str]:
-    async with connection() as conn:
-        return [r["ticker"] for r in await fetch(conn, _TICKERS_SQL)]
+    return [r["ticker"] for r in await _readers._read(_TICKERS_SQL)]
 
 
 async def _has_ticker(ticker: str) -> bool:
-    async with connection() as conn:
-        return (await fetch(conn, _TICKER_SQL, ticker))[0]["found"]
+    return (await _readers._read(_TICKER_SQL, ticker))[0]["found"]
 
 
 async def _forms() -> list[str]:
-    async with connection() as conn:
-        return [r["form_type"] for r in await fetch(conn, _FORMS_SQL)]
+    return [r["form_type"] for r in await _readers._read(_FORMS_SQL)]
 
 
 async def _filings(ticker: str, start: dt.date, end: dt.date, forms: list[str] | None) -> list[dict]:
-    async with connection() as conn:
-        return [dict(r) for r in await fetch(conn, _FILINGS_SQL, ticker, start, end, forms)]
+    return await _readers._read(_FILINGS_SQL, ticker, start, end, forms)
 
 
 async def filings_series() -> list[str]:

@@ -1478,7 +1478,7 @@ MUTATIONS = [
     ('mergers.py', ' WHERE transaction_date >= $1 AND transaction_date <= $2\n ORDER BY transaction_date,', ' WHERE transaction_date >= $1 AND transaction_date <= $2\n ORDER BY transaction_date DESC,'),
     ('mergers.py', '_FIRST, _LAST = dt.date(1, 1, 1), dt.date(9999, 12, 31)', '_FIRST, _LAST = dt.date(1990, 1, 1), dt.date(9999, 12, 31)'),
     ('mergers.py', '_FIRST, _LAST = dt.date(1, 1, 1), dt.date(9999, 12, 31)', '_FIRST, _LAST = dt.date(1, 1, 1), dt.date(2026, 1, 1)'),
-    ('mergers.py', '    if first > last:\n', '    if first > last and False:\n'),
+    ('mergers.py', '    _check_range(first, last)\n', ''),
     ('mergers.py', 'first, last = start or _FIRST, end or _LAST', 'first, last = start or _FIRST, _LAST'),
     ('mergers.py', '    if ticker is None:\n        return', '    if not ticker:\n        return'),
     ('mergers.py', '_read(_TICKER_SQL, first, last, key)', '_read(_TICKER_SQL, first, last, ticker)'),

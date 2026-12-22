@@ -398,9 +398,8 @@ rows have the legacy form "13F". Newest proof: `reports/coverage_2026-12-20/main
 FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
 acceptance time (P8-2).
 
-**5. Reuse check:** [ ] uses `_check_range` and `_ticker`. Does not use `industry()`: its CIK is the latest one only,
-wrong for old rows. No amounts. Batch 2 of the audit (fewer lines, no change for the caller) is open:
-`_readers._read`.
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `industry()`: its CIK is the latest
+one only, wrong for old rows. No amounts.
 
 **6. Human check:**
 
@@ -1411,8 +1410,8 @@ Coverage). No load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [ ] uses `_read` and `_ticker`. Does not use `filings()`: it has no merger forms. No amounts.
-Batch 2 of the audit (fewer lines, no change for the caller) is open: `_check_range`.
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `filings()`: it has no merger forms.
+No amounts.
 
 **6. Human check:**
 
