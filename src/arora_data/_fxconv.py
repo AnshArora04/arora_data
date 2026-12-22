@@ -76,27 +76,32 @@ class Amounts(NamedTuple):
     day: str = "date"
     until: str = "date"  # the words of the warning for day and money
     lost: str = "amounts"
+    unknown: str = ""  # why a row can have no known currency, for its warning; "" raises for such a row
 
 
 async def in_quote(rows: list[dict], quote: str, amounts: Amounts, what: str, stacklevel: int = 3) -> list[dict]:
-    """rows with their amounts in quote, at the closing rate of their day, and with quote and quote_date set. A row with
-    no currency raises ValueError: it is never guessed. A row already in quote stays as stored. A row with no rate
-    (rates()) keeps its row with None amounts, and the call gives one warning about what. stacklevel points the
-    warning at the caller of the public function."""
-    money, currency, day, until, lost = amounts
-    if missing := sum(r[currency] is None for r in rows):
-        raise ValueError(f"{missing} {what} have no {currency}: leave quote out")
-    days = [r[day] for r in rows]
-    fx = await read_rates({r[currency] for r in rows}, quote, min(days), max(days))
+    """rows with their amounts in quote, at the closing rate of their day, and with quote and quote_date set. A currency
+    is never guessed: a row with none raises ValueError, or with amounts.unknown keeps its row with None amounts and
+    the call gives one warning. A row already in quote stays as stored. A row with no rate (rates()) keeps its row with
+    None amounts, and the call gives one warning about what. stacklevel points the warnings at the caller of the public
+    function."""
+    money, currency, day, until, lost, unknown = amounts
+    known = [r for r in rows if r[currency] is not None]
+    if missing := len(rows) - len(known):
+        if not unknown:
+            raise ValueError(f"{missing} {what} have no {currency}: leave quote out")
+        warnings.warn(f"{missing} {what} {unknown}: their {lost} are None", stacklevel=stacklevel)
+    days = [r[day] for r in known]
+    fx = await read_rates({r[currency] for r in known}, quote, min(days), max(days)) if known else {}
     rate = {c: rates(bars) for c, bars in fx.items()}
     out, early = [], 0
     for r in rows:
         if r[currency] == quote:
             out.append({**r, "quote": quote, "quote_date": None})
             continue
-        got = rate[r[currency]](r[day])
-        if got is None:  # before the first rate, or after a gap of more than 7 days: the row stays, with no amounts
-            early += 1
+        got = None if r[currency] is None else rate[r[currency]](r[day])
+        if got is None:  # no currency, or no rate in the 7 days up to the day: the row stays, with no amounts
+            early += r[currency] is not None
             out.append({**r, **dict.fromkeys(money), "quote": quote, "quote_date": None})
             continue
         _, close, on = got

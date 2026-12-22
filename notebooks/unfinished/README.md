@@ -817,9 +817,8 @@ the rows and dates, 3 findings on the FMP amounts); a new proof after the D1 dec
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()`, with the currency of the bar in
-`stock()`. Guard: a row gets no converted amount, and the call gives a warning, when the price has no step on the
-ex-date that agrees with the dividend, or when there is no bar (the bar can be of another company).
+**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote, with the currency of the `stock()` bar of the
+ex-date). A dividend with no bar or with a price step below half of it has no known currency: no amount and a warning.
 
 **6. Human check:**
 
@@ -908,9 +907,8 @@ quarterly rows.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()`, with the currency of the
-`key_metrics()` row of the same date. Exception: a row whose stock_price is the USD close under a label that is not USD
-(6 rows of 1 ticker, with a CAD label) gets no converted amount, and the call gives a warning.
+**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote, with the currency of the `key_metrics()` row of
+the same date). A row with no such row, or with a USD price under another label, has no amounts and a warning.
 
 **6. Human check:**
 

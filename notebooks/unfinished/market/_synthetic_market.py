@@ -2,7 +2,9 @@
 
 use() points dividends() at made-up dividends. Each ticker of TICKERS pays a made-up quarterly dividend on the 10th of
 February, May, August and November from 2000, and one declared dividend in the next quarter. The amount grows each
-year. Each ticker has a made-up 4:1 split on 2020-06-15: dividend is 4 times adj_dividend before it. Nothing here is
+year. Each ticker has a made-up 4:1 split on 2020-06-15: dividend is 4 times adj_dividend before it. For a quote, the price
+step of a past ex-date equals the dividend, in USD, and the made-up EURUSD rate of _synthetic_stock.py serves the
+conversion. Nothing here is
 FMP data, and only the read of the function is replaced: its code runs unchanged.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used.
@@ -11,9 +13,12 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import warnings
 from decimal import Decimal
 
-from arora_data import _db, dividends
+import _synthetic_stock
+
+from arora_data import _db, _readers, dividends, forex
 from arora_data.dates import today_et
 
 SYNTHETIC = "Data: synthetic"
@@ -38,14 +43,19 @@ def _dividends(ticker: str) -> list[dict]:
 
 
 async def _dividends_read(sql: str, *args: object) -> list[dict]:
-    if sql != dividends._DIVIDENDS_SQL:
+    if sql not in (dividends._DIVIDENDS_SQL, dividends._STEP_SQL):
         raise RuntimeError("synthetic data has no other dividends read")
     key, start, end = args
-    return [r for r in (_dividends(key) if key in TICKERS else []) if start <= r["ex_date"] <= end]
+    rows = [r for r in (_dividends(key) if key in TICKERS else []) if start <= r["ex_date"] <= end]
+    if sql == dividends._STEP_SQL:  # a declared dividend has no bar yet
+        return [{"ex_date": r["ex_date"], "currency": "USD", "step": r["dividend"]} for r in rows if r["ex_date"] < today_et()]
+    return rows
 
 
 def use() -> None:
-    """Point the market functions at the synthetic data, unless ARORA_REAL_DATA=1, and print which data is in use."""
+    """Point the market functions at the synthetic data, unless ARORA_REAL_DATA=1, and print which data is in use.
+    Warnings print without the file path they come from either way."""
+    warnings.formatwarning = lambda message, category, *_, **__: f"{category.__name__}: {message}\n"
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)
         return
@@ -56,4 +66,6 @@ def use() -> None:
     # Every connection goes through _db._pool, thus a read not replaced below fails here instead of showing real data.
     _db._pool = no_database
     dividends._read = _dividends_read
+    forex._stored = _synthetic_stock._fx_stored
+    _readers._read_prices = _synthetic_stock._fx_read
     print(SYNTHETIC)

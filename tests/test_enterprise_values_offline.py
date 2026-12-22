@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import enterprise_values as ev
+from arora_data import _readers, enterprise_values as ev, forex
 
 # Made-up rows in the shape of the table: a positive and a negative enterprise value.
 ROWS = [
@@ -35,7 +35,7 @@ def db(monkeypatch):
 
 def test_enterprise_values_gives_the_stored_rows_with_the_ticker_and_no_limit_by_default(db):
     got = asyncio.run(ev.enterprise_values(" aapl "))
-    assert [r.model_dump() for r in got] == [{"ticker": "AAPL", **r} for r in ROWS]
+    assert [r.model_dump() for r in got] == [{"ticker": "AAPL", **r, "quote": None, "quote_date": None} for r in ROWS]
     assert db == [(ev._ENTERPRISE_VALUES_SQL, "AAPL", date.min, date.max)]
 
 
@@ -67,7 +67,7 @@ def test_start_after_end_raises_before_any_read(db):
 def test_synthetic_enterprise_values_replaces_the_enterprise_values_read_and_blocks_the_database(monkeypatch):
     # use() patches these globally: setting each to itself first makes monkeypatch restore them afterwards.
     from arora_data import _db, fred
-    for obj, attr in [(_db, "_pool"), (ev, "_read")]:
+    for obj, attr in [(_db, "_pool"), (ev, "_read"), (forex, "_stored"), (_readers, "_read_prices")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "market"))
@@ -81,5 +81,7 @@ def test_synthetic_enterprise_values_replaces_the_enterprise_values_read_and_blo
         assert d["enterprise_value"] == d["market_capitalization"] - d["minus_cash"] + d["add_total_debt"]
     assert asyncio.run(ev.enterprise_values("AAPL", date(2020, 1, 1), date(2020, 12, 31)))[0].date == date(2020, 9, 30)
     assert asyncio.run(ev.enterprise_values("ZZZZ")) == []
+    eur = asyncio.run(ev.enterprise_values("AAPL", quote="EUR"))
+    assert all(r.quote_date and r.stock_price not in (None, s.stock_price) for r, s in zip(eur, got, strict=True))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(fred.fred("DFF", date(2026, 1, 1)))  # a read it does not replace must not reach prod

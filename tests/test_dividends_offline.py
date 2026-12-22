@@ -1,13 +1,14 @@
 """dividends(): the SQL and its arguments, the ticker key, the open range, the row mapping and the ticker with no row,
 with the database faked."""
 import asyncio
+import warnings
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from arora_data import dividends
+from arora_data import _readers, dividends, forex
 from arora_data.dates import today_et
 
 # Made-up rows in the shape of the table: one before a 4:1 split, one declared with no dates yet.
@@ -35,7 +36,7 @@ def db(monkeypatch):
 
 def test_dividends_gives_the_stored_rows_with_the_ticker_and_no_limit_by_default(db):
     got = asyncio.run(dividends.dividends(" aapl "))
-    assert [d.model_dump() for d in got] == [{"ticker": "AAPL", **r} for r in ROWS]
+    assert [d.model_dump() for d in got] == [{"ticker": "AAPL", **r, "quote": None, "quote_date": None} for r in ROWS]
     assert db == [(dividends._DIVIDENDS_SQL, "AAPL", date.min, date.max)]
 
 
@@ -67,7 +68,8 @@ def test_start_after_end_raises_before_any_read(db):
 def test_synthetic_market_replaces_the_dividends_read_and_blocks_the_database(monkeypatch):
     # use() patches these globally: setting each to itself first makes monkeypatch restore them afterwards.
     from arora_data import _db, fred
-    for obj, attr in [(_db, "_pool"), (dividends, "_read")]:
+    for obj, attr in [(_db, "_pool"), (dividends, "_read"), (forex, "_stored"), (_readers, "_read_prices"),
+                      (warnings, "formatwarning")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "market"))
@@ -75,8 +77,11 @@ def test_synthetic_market_replaces_the_dividends_read_and_blocks_the_database(mo
 
     _synthetic_market.use()
     got = asyncio.run(dividends.dividends("aapl", date(2020, 1, 1), date(2020, 12, 31)))
-    assert [(d.ex_date.month, d.dividend / d.adj_dividend) for d in got if d.adj_dividend] == [(2, 4), (5, 4), (8, 1), (11, 1)]
+    assert [(d.ex_date.month, d.dividend / d.adj_dividend) for d in got if d.dividend and d.adj_dividend] == [(2, 4), (5, 4), (8, 1), (11, 1)]
     assert asyncio.run(dividends.dividends("AAPL"))[-1].ex_date > today_et()  # a declared dividend
     assert asyncio.run(dividends.dividends("ZZZZ")) == []
+    with pytest.warns(UserWarning, match="^1 dividends of AAPL have no known currency"):  # the declared dividend
+        eur = asyncio.run(dividends.dividends("AAPL", date(2020, 1, 1), quote="EUR"))
+    assert [r.dividend is None for r in eur] == [r.ex_date >= today_et() for r in eur]
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(fred.fred("DFF", date(2026, 1, 1)))  # a read it does not replace must not reach prod

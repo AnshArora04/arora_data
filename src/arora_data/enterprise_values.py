@@ -20,13 +20,22 @@ The table holds one row for each ticker and date: 33,515 rows of 3,666 tickers o
   key_metrics() of the same ticker and date gives it as reported_currency. A company that changed its currency has rows
   in 2 currencies. Coverage tested the 522 rows with statements in another currency than USD (2026-12-22): 503 rows
   agree, 6 rows (all of 1 ticker) are in USD under a CAD label, and 13 rows agree with neither currency.
-- No quote argument: the table stores no currency.
+
+With quote (a currency that forex() can price), the 5 amounts (all the fields but number_of_shares) are in quote: the
+stored amount times forex(currency, quote) at the close of date, or of the latest earlier day, for at most 7 days;
+quote_date names that day. The table stores no currency: it is the reported_currency of key_metrics() for the same
+ticker and date. A row already in quote stays as stored. These rows keep no amounts, and the call gives a warning:
+- a row with no key_metrics() row of the same date (1,131 of 33,557 rows of 273 tickers on 2026-12-22);
+- a row whose stock_price equals the USD close of its date (to 0.1 %) under another currency: its amounts are in USD
+  (the 6 rows above, and no other row on 2026-12-22);
+- a row with no rate in the 7 days up to date.
 """
 from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
 
+from arora_data import _fxconv
 from arora_data._readers import _check_range, _read, _ticker
 from arora_data.catalog import _Row
 
@@ -37,6 +46,23 @@ SELECT date, stock_price, number_of_shares, market_capitalization, minus_cash, a
  WHERE ticker = $1 AND date >= $2 AND date <= $3
  ORDER BY date
 """
+
+# For a quote only: the currency of each row, and the USD close (split-adjusted, as stock_price) on or before its date.
+# key_metrics can have 2 fiscal years on one date (33 pairs, each with 1 currency), thus max() and not a join.
+_CURRENCY_SQL = """
+SELECT e.date,
+       (SELECT max(k.reported_currency) FROM fundamentals.key_metrics k
+         WHERE k.ticker = e.ticker AND k.period = 'annual' AND k.date = e.date) AS currency,
+       (SELECT p.close * p.split_factor FROM market.daily_prices p
+         WHERE p.ticker = e.ticker AND p.region = 'us' AND p.currency = 'USD' AND p.date <= e.date AND p.date > e.date - 8
+         ORDER BY p.date DESC LIMIT 1) AS usd_close
+  FROM market.enterprise_values e
+ WHERE e.ticker = $1 AND e.date >= $2 AND e.date <= $3
+"""
+_SAME = Decimal("0.001")  # a stock_price this near the USD close is the USD close
+_AMOUNTS = _fxconv.Amounts(
+    ("stock_price", "market_capitalization", "minus_cash", "add_total_debt", "enterprise_value"), currency="currency",
+    unknown="have no known currency (no key_metrics() row of their date, or a USD price under another currency)")
 
 
 class EnterpriseValue(_Row):
@@ -50,18 +76,38 @@ class EnterpriseValue(_Row):
     minus_cash: Decimal | None
     add_total_debt: Decimal | None
     enterprise_value: Decimal | None
+    quote: str | None = None  # None: the stored amounts
+    quote_date: dt.date | None = None
 
 
-async def enterprise_values(ticker: str, start: dt.date | None = None,
-                            end: dt.date | None = None) -> list[EnterpriseValue]:
+def _currency(price: Decimal | None, currency: str | None, usd_close: Decimal | None) -> str | None:
+    """currency, or None when price is the USD close under another currency (see the module text)."""
+    if currency != "USD" and price and usd_close and abs(price / usd_close - 1) < _SAME:
+        return None
+    return currency
+
+
+async def enterprise_values(ticker: str, start: dt.date | None = None, end: dt.date | None = None,
+                            quote: str | None = None) -> list[EnterpriseValue]:
     """The enterprise value of one company at each fiscal year end from start to end, oldest first. Source: FMP.
 
     ticker is the FMP ticker, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"). start and end
     are None for no limit: thus the default gives all the stored years. enterprise_value = market_capitalization -
     minus_cash + add_total_debt. stock_price and number_of_shares are split-adjusted. A ticker with no stored row
     gives [], also a ticker that is not stored.
+    quote is None (the stored amounts) or a currency that forex() can price, such as "EUR": the amounts are then in
+    quote, and a row with no known currency or no rate has no amounts (a warning; see the module text). Another quote
+    raises ValueError before the read.
     """
     start, end = start or dt.date.min, end or dt.date.max
     _check_range(start, end)
+    quote = await _fxconv.check_quote(quote, "amounts")
     key = _ticker(ticker) or ""
-    return [EnterpriseValue(ticker=key, **r) for r in await _read(_ENTERPRISE_VALUES_SQL, key, start, end)]
+    rows = await _read(_ENTERPRISE_VALUES_SQL, key, start, end)
+    if quote is not None and rows:
+        found = {r["date"]: _currency(r["stock_price"], c["currency"], c["usd_close"])
+                 for c in await _read(_CURRENCY_SQL, key, start, end) for r in rows if r["date"] == c["date"]}
+        rows = await _fxconv.in_quote([{**r, "currency": found.get(r["date"])} for r in rows], quote, _AMOUNTS,
+                                      f"enterprise values of {key}")
+        rows = [{k: v for k, v in r.items() if k != "currency"} for r in rows]
+    return [EnterpriseValue(ticker=key, **r) for r in rows]

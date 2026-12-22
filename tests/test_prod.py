@@ -1670,11 +1670,11 @@ def test_dividends_is_the_table_with_the_later_splits_in_adj_dividend():
                  " ORDER BY ex_date", date(2020, 1, 1), date(2020, 12, 31))
     keep = ("ex_date", "record_date", "payment_date", "declaration_date", "dividend", "adj_dividend", "yield_pct",
             "frequency")
-    assert got and [d.model_dump(exclude={"ticker"}) for d in got] == [{k: r[k] for k in keep} for r in rows]
+    assert got and [d.model_dump(include=set(keep)) for d in got] == [{k: r[k] for k in keep} for r in rows]
     # dividend / adj_dividend is the product of the ratios of the later splits (no stored value is named here).
     later = sync._sync(splits.splits)("AAPL")
     for d in got:
-        if d.adj_dividend:
+        if d.dividend and d.adj_dividend:
             expected = Decimal(1)
             for sp in later:
                 if sp.date > d.ex_date:
@@ -1752,7 +1752,7 @@ def test_enterprise_values_is_the_table_and_its_parts_add_up():
                  " ORDER BY date", date(2016, 1, 1), date(2020, 12, 31))
     keep = ("date", "stock_price", "number_of_shares", "market_capitalization", "minus_cash", "add_total_debt",
             "enterprise_value")
-    assert got and [r.model_dump(exclude={"ticker"}) for r in got] == [{k: r[k] for k in keep} for r in rows]
+    assert got and [r.model_dump(include=set(keep)) for r in got] == [{k: r[k] for k in keep} for r in rows]
     assert len({r.date.month for r in got}) == 1  # one fiscal year end (no stored date is named here)
     for r in got:
         assert r.enterprise_value is not None and r.market_capitalization is not None

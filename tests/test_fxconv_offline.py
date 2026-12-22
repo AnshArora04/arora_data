@@ -68,13 +68,13 @@ def test_read_rates_raises_the_error_of_forex(monkeypatch):
         asyncio.run(_fxconv.read_rates(["USD"], "XXX", FRI, MON))
 
 
-def test_the_warning_of_in_quote_points_at_the_caller_of_the_public_function(monkeypatch):
+def test_the_warnings_of_in_quote_point_at_the_caller_of_the_public_function(monkeypatch):
     async def no_rate(base, quote, start, end):
         return []
 
     async def public():  # in_quote() is 1 frame below the public function
-        return await _fxconv.in_quote([{"date": FRI, "reported_currency": "EUR", "x": Decimal(1)}], "USD",
-                                      _fxconv.Amounts(["x"]), "rows")
+        return await _fxconv.in_quote([{"date": FRI, "reported_currency": c, "x": Decimal(1)} for c in ("EUR", None)],
+                                      "USD", _fxconv.Amounts(["x"], unknown="have no currency"), "rows")
 
     async def caller():
         return await public()
@@ -83,7 +83,9 @@ def test_the_warning_of_in_quote_points_at_the_caller_of_the_public_function(mon
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         got = asyncio.run(caller())
-    assert got == [{"date": FRI, "reported_currency": "EUR", "x": None, "quote": "USD", "quote_date": None}]
+    assert got == [{"date": FRI, "reported_currency": c, "x": None, "quote": "USD", "quote_date": None}
+                   for c in ("EUR", None)]
     line = caller.__code__.co_firstlineno + 1
     assert [(str(w.message), w.filename, w.lineno) for w in caught] == [
+        ("1 rows have no currency: their amounts are None", __file__, line),
         ("1 rows have no USD rate in the 7 days up to their date: their amounts are None", __file__, line)]

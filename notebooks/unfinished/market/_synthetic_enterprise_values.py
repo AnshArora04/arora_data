@@ -2,7 +2,8 @@
 
 use() points enterprise_values() at made-up rows. Each ticker of TICKERS has one row on each 30 September from 2016 to
 2025. The price grows 10 % each year, the share count falls 2 % each year, and the cash and the debt are fixed parts of
-the market capitalization. Nothing here is FMP data, and only the read of the function is replaced: its code runs
+the market capitalization. The amounts are in USD, and the made-up EURUSD rate of _synthetic_stock.py serves a
+quote. Nothing here is FMP data, and only the read of the function is replaced: its code runs
 unchanged.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used.
@@ -13,7 +14,9 @@ import datetime as dt
 import os
 from decimal import Decimal
 
-from arora_data import _db, enterprise_values
+import _synthetic_stock
+
+from arora_data import _db, _readers, enterprise_values, forex
 
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
@@ -34,10 +37,13 @@ def _enterprise_values(ticker: str) -> list[dict]:
 
 
 async def _enterprise_values_read(sql: str, *args: object) -> list[dict]:
-    if sql != enterprise_values._ENTERPRISE_VALUES_SQL:
+    if sql not in (enterprise_values._ENTERPRISE_VALUES_SQL, enterprise_values._CURRENCY_SQL):
         raise RuntimeError("synthetic data has no other enterprise_values read")
     key, start, end = args
-    return [r for r in (_enterprise_values(key) if key in TICKERS else []) if start <= r["date"] <= end]
+    rows = [r for r in (_enterprise_values(key) if key in TICKERS else []) if start <= r["date"] <= end]
+    if sql == enterprise_values._CURRENCY_SQL:
+        return [{"date": r["date"], "currency": "USD", "usd_close": r["stock_price"]} for r in rows]
+    return rows
 
 
 def use() -> None:
@@ -52,4 +58,6 @@ def use() -> None:
     # Every connection goes through _db._pool, thus a read not replaced below fails here instead of showing real data.
     _db._pool = no_database
     enterprise_values._read = _enterprise_values_read
+    forex._stored = _synthetic_stock._fx_stored
+    _readers._read_prices = _synthetic_stock._fx_read
     print(SYNTHETIC)
