@@ -19,7 +19,7 @@ from arora_data.fred import FredSeries
 NOTEBOOKS = Path(__file__).resolve().parents[1] / "notebooks"
 # The FMP and ICI functions are the public ones whose docstring names FMP or ICI as the source; an FMP or ICI notebook
 # calls one of them.
-RESTRICTED = ("Source: FMP", "Source: Investment Company Institute")
+RESTRICTED = ("Source: FMP", "Source: Investment Company Institute", "Source: The New York Times")
 FMP_FUNCTIONS = sorted(n for n in dir(sync) if not n.startswith("_") and callable(getattr(sync, n))
                        and any(source in (getattr(sync, n).__doc__ or "") for source in RESTRICTED))
 _MODULES = "|".join(m.name for m in pkgutil.iter_modules(arora_data.__path__))

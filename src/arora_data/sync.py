@@ -53,6 +53,7 @@ from arora_data import index_constituents as _index_constituents
 from arora_data import industry as _industry
 from arora_data import insider as _insider
 from arora_data import mergers as _mergers
+from arora_data import news as _news
 from arora_data import nyfed as _nyfed
 from arora_data import ofr as _ofr
 from arora_data import ownership as _ownership
@@ -72,6 +73,7 @@ from arora_data import statements as _statements
 from arora_data import stock as _stock
 from arora_data import stock_list as _stock_list
 from arora_data import symbol_changes as _symbol_changes
+from arora_data import transcripts as _transcripts
 from arora_data import treasury as _treasury
 from arora_data import treasury_curve as _treasury_curve
 from arora_data import treasury_fiscal as _treasury_fiscal
@@ -199,6 +201,9 @@ beneficial_ownership = _sync(_beneficial_ownership.beneficial_ownership)
 congress_trades = _sync(_congress.congress_trades)
 fmp_insider_trades = _sync(_fmp_insider.fmp_insider_trades)
 cusip_tickers = _sync(_cusip.cusip_tickers)
+transcripts = _sync(_transcripts.transcripts)
+transcripts_series = _sync(_transcripts.transcripts_series)
+news = _sync(_news.news)
 # Not async: they only read or remove the local SEC cache folder.
 clear_sec_cache = _sec.clear_sec_cache
 sec_cache_info = _sec.sec_cache_info

@@ -94,7 +94,7 @@ flowchart LR
     fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments<br/><i>income_statements() and 10 more (unfinished)</i>"]
     estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets<br/><i>consensus_estimates() and 7 more (unfinished)</i>"]
     filings["<b>filings</b><br/>3 tables · 1.9M rows<br/>SEC filing metadata, SIC codes<br/><i>filings(), industry() (unfinished)</i>"]
-    transcripts["<b>transcripts</b><br/>1 table · 0.1M rows<br/>earnings calls"]
+    transcripts["<b>transcripts</b><br/>1 table · 0.1M rows<br/>earnings calls<br/><i>transcripts() (unfinished)</i>"]
   end
   subgraph OW["Ownership and positioning"]
     direction TB
@@ -111,7 +111,7 @@ flowchart LR
   subgraph EV["Events and news"]
     direction TB
     events["<b>events</b><br/>4 tables · 73K rows<br/>earnings, dividend, IPO calendars"]
-    news["<b>news</b><br/>3 tables · 68K rows<br/>NYT articles"]
+    news["<b>news</b><br/>3 tables · 68K rows<br/>NYT articles<br/><i>news() (unfinished)</i>"]
     feeds["<b>feeds</b><br/>2 tables · 1K rows<br/>SEC, FDA, NHTSA events<br/><i>events() (unfinished)</i>"]
   end
   PR ~~~ CO ~~~ OW ~~~ MA ~~~ EV
@@ -124,7 +124,7 @@ flowchart LR
   classDef read fill:#d3f0dc,stroke:#2e8b57,color:#111
   classDef part fill:#eef7f0,stroke:#2e8b57,stroke-dasharray:4 3,color:#111
   class equity_indexes,forex,commodities,crypto,macro,indicators read
-  class panels,filings,feeds,holdings,ownership,fundamentals,reference,estimates,gov part
+  class panels,filings,feeds,holdings,ownership,fundamentals,reference,estimates,gov,transcripts,news part
 ```
 
 ## Functions
@@ -187,6 +187,8 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `congress_trades(chamber, ticker=None, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP stock trades that members of the Senate or the House disclose (STOCK Act reports): member, transaction and disclosure dates, owner, asset, type and the amount range as text. By chamber, ticker (all 3 forms of a share class) and transaction-date range. The House has few rows before 2024. FMP data is internal: the public outputs are synthetic |
 | `fmp_insider_trades(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP insider transactions of one ticker from Forms 3, 4 and 5, one flat row each: insider, role, SEC code, shares, price, shares owned after, filing link. Stored rows only, about the latest 500 to 600 for each ticker; for the full SEC history use `insider_trades()`. FMP data is internal: the public outputs are synthetic |
 | `cusip_tickers(cusip=None, ticker=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The ticker of a CUSIP, or the CUSIPs of a ticker, from the 2 maps of the 13F ownership data: the SEC 13F Securities List (universe share classes) and OpenFIGI (fallback). The SEC rows first; `source` tells the map. A CUSIP can have a different ticker in each map. The notebook is synthetic until the OpenFIGI terms are checked |
+| `transcripts(symbol, start=None, end=None)`, `transcripts_series()` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP earnings-call text of one symbol, oldest first, with the fiscal year and quarter and the call date; the series list gives each symbol with its call count and first and latest dates. The table was loaded once (2026-07-13). FMP data is internal: the public outputs are synthetic |
+| `news(start=None, end=None, ticker=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). New York Times articles (Top Stories and Most Popular APIs), each with its NYT tags and the tickers that it names; filter by US/Eastern dates or ticker. The NYT API terms do not allow publishing the data: the public outputs are synthetic |
 | `index_constituents(index_name, date=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The members of the S&P 500 (`sp500`), the Nasdaq-100 (`nasdaq`) or the Dow Jones Industrial Average (`dowjones`) on a date, with the date each member came in and went out. The history is not complete before about 2020. FMP data is internal: the public outputs are synthetic |
 | `company_notes(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The securities that one company registers under Section 12(b) of its 10-K (notes, shares, units, warrants), as FMP lists them, with the note symbol, the exchange and `as_of`. A matured note can stay in the list. FMP data is internal: the public outputs are synthetic |
 | `employee_counts(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP number of employees of one ticker at the end of each fiscal year, from the annual report at SEC (10-K, 20-F, 40-F), with the form, filing date and link, oldest first. FMP data is internal: the public outputs are synthetic |

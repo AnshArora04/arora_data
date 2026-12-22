@@ -8,9 +8,10 @@ notebook is in the folder of the prod schema of its table: `indicators/` (census
 valuation and enterprise_values), `fundamentals/` (the statements, statements_as_reported, the ratios and key metrics,
 financial_growth, owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and
 the other 13 reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the
-2 price target functions and financial_ratings), `gov/` (beneficial_ownership, congress_trades and fmp_insider_trades)
-and `sec_content/` (insider_trades, company_facts, current_reports and report_sections, the functions that read the
-content of SEC filings at call time).
+2 price target functions and financial_ratings), `gov/` (beneficial_ownership, congress_trades and
+fmp_insider_trades), `transcripts/` (transcripts and transcripts_series), `news/` (news) and `sec_content/`
+(insider_trades, company_facts, current_reports and report_sections, the functions that read the content of SEC
+filings at call time).
 
 ## The graduation rule
 
@@ -1434,6 +1435,41 @@ terms.
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/cusip_tickers_proof.md` (PASS, 2026-12-20).
 D1 (the SEC map holds the old ticker after a rename, 18 active tickers, for Backend) and D2 (the SEC list is of
 2026q2).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
+facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## transcripts() and transcripts_series(): transcripts/function_transcripts.ipynb
+
+The FMP earnings-call text, loaded once on 2026-07-13 (no job reads FMP again).
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/transcripts_proof.md` and
+`reports/coverage_2026-12-20/transcripts_series_proof.md` (PASS, 2026-12-20). G1: no load after 2026-07-13 (a paged
+read for Backend, go-gated); G2: tickers with no calls; D1: 852 'fiscal 2023 Q1' rows with a wrong call date (in the
+docstring; a Backend fix, go-gated).
+
+**2. Backend clean:** [ ] the Coverage report lists the open findings.
+
+**3. Coverage proof:** [ ] after 1 and 2.
+
+**4. Notebook, docstring and tests:** [ ] the notebook runs with 0 errors on synthetic data; the docstring states the
+facts of the Coverage report, with its corrections. Rerun after 1 to 3.
+
+**5. Human check:**
+
+## news(): news/function_news.ipynb
+
+The NYT articles of the Top Stories and Most Popular APIs, with their tags and tickers.
+
+**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/news_proof.md` (PASS, 2026-12-20). The
+known findings are confirmed (the Eastern date edge, the NULL columns). G1: 2 Top Stories sections not read; G2: no
+history before 2026-06; G3: 13 days with no run in 2026-06 and 07.
 
 **2. Backend clean:** [ ] the Coverage report lists the open findings.
 
