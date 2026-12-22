@@ -112,6 +112,6 @@ async def company_profiles(ticker: str | None = None, quote: str | None = None) 
         rows = await _read(_PROFILE_SQL, key) if key else []
         if not rows:
             raise ValueError(f"{ticker!r} is not a ticker of reference.company_profiles")
-    if quote is not None and rows:
+    if quote is not None:
         rows = await _fxconv.in_quote(rows, quote, _AMOUNTS, "profiles")
     return [CompanyProfile(**r) for r in rows]

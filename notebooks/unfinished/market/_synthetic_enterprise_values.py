@@ -42,7 +42,7 @@ async def _enterprise_values_read(sql: str, *args: object) -> list[dict]:
     key, start, end = args
     rows = [r for r in (_enterprise_values(key) if key in TICKERS else []) if start <= r["date"] <= end]
     if sql == enterprise_values._CURRENCY_SQL:
-        return [{"date": r["date"], "currency": "USD", "usd_close": r["stock_price"]} for r in rows]
+        return [{"date": r["date"], "stock_price": r["stock_price"], "currency": "USD", "usd_close": r["stock_price"]} for r in rows]
     return rows
 
 

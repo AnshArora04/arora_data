@@ -25,10 +25,13 @@ With quote (a currency that forex() can price), the 5 amounts (all the fields bu
 stored amount times forex(currency, quote) at the close of date, or of the latest earlier day, for at most 7 days;
 quote_date names that day. The table stores no currency: it is the reported_currency of key_metrics() for the same
 ticker and date. A row already in quote stays as stored. These rows keep no amounts, and the call gives a warning:
-- a row with no key_metrics() row of the same date (1,131 of 33,557 rows of 273 tickers on 2026-12-22);
+- a row with no key_metrics() row of the same date (1,131 of 33,557 rows of 273 tickers on 2026-12-22), or with 2
+  currencies there (none on 2026-12-22);
 - a row whose stock_price equals the USD close of its date (to 0.1 %) under another currency: its amounts are in USD
   (the 6 rows above, and no other row on 2026-12-22);
 - a row with no rate in the 7 days up to date.
+The 13 tested rows above that agree with neither currency are converted from reported_currency with no warning: their
+amounts in quote can be wrong.
 """
 from __future__ import annotations
 
@@ -47,11 +50,13 @@ SELECT date, stock_price, number_of_shares, market_capitalization, minus_cash, a
  ORDER BY date
 """
 
-# For a quote only: the currency of each row, and the USD close (split-adjusted, as stock_price) on or before its date.
-# key_metrics can have 2 fiscal years on one date (33 pairs, each with 1 currency), thus max() and not a join.
+# For a quote only (key_metrics() reads it too): the price and currency of each row, and the USD close (split-adjusted,
+# as stock_price) on or before its date. key_metrics can have 2 fiscal years on one date (33 pairs, each with 1
+# currency), thus an aggregate and not a join; 2 different currencies give NULL.
 _CURRENCY_SQL = """
-SELECT e.date,
-       (SELECT max(k.reported_currency) FROM fundamentals.key_metrics k
+SELECT e.date, e.stock_price,
+       (SELECT CASE WHEN min(k.reported_currency) = max(k.reported_currency) THEN max(k.reported_currency) END
+          FROM fundamentals.key_metrics k
          WHERE k.ticker = e.ticker AND k.period = 'annual' AND k.date = e.date) AS currency,
        (SELECT p.close * p.split_factor FROM market.daily_prices p
          WHERE p.ticker = e.ticker AND p.region = 'us' AND p.currency = 'USD' AND p.date <= e.date AND p.date > e.date - 8
@@ -62,7 +67,8 @@ SELECT e.date,
 _SAME = Decimal("0.001")  # a stock_price this near the USD close is the USD close
 _AMOUNTS = _fxconv.Amounts(
     ("stock_price", "market_capitalization", "minus_cash", "add_total_debt", "enterprise_value"), currency="currency",
-    unknown="have no known currency (no key_metrics() row of their date, or a USD price under another currency)")
+    unknown="have no known currency (no key_metrics() row or 2 currencies on their date, or a USD price under another "
+            "currency)")
 
 
 class EnterpriseValue(_Row):
@@ -105,8 +111,8 @@ async def enterprise_values(ticker: str, start: dt.date | None = None, end: dt.d
     key = _ticker(ticker) or ""
     rows = await _read(_ENTERPRISE_VALUES_SQL, key, start, end)
     if quote is not None and rows:
-        found = {r["date"]: _currency(r["stock_price"], c["currency"], c["usd_close"])
-                 for c in await _read(_CURRENCY_SQL, key, start, end) for r in rows if r["date"] == c["date"]}
+        found = {c["date"]: _currency(c["stock_price"], c["currency"], c["usd_close"])
+                 for c in await _read(_CURRENCY_SQL, key, start, end)}
         rows = await _fxconv.in_quote([{**r, "currency": found.get(r["date"])} for r in rows], quote, _AMOUNTS,
                                       f"enterprise values of {key}")
         rows = [{k: v for k, v in r.items() if k != "currency"} for r in rows]

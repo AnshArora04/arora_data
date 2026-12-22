@@ -17,9 +17,9 @@ dividends() gives the rows as the table stores them, with these rules:
 - frequency is FMP's label, for example Quarterly (155,250 rows), Monthly, Semi-Annual, Annual, Weekly, Special or
   Irregular. It is None in 458 rows.
 - A ticker with no row gives []: the table has no list of the tickers that pay no dividend.
-- A company can pay 2 dividends with one ex-date (for example a regular and a special one). The table keeps one row
-  for each ticker and ex-date, thus one of them can be missing: in 50 of 2,373 sampled US rows the price step is larger
-  than the dividend (Coverage DV1 of 2026-12-22; the cause is probable, not proved).
+- A company can pay 2 dividends with one ex-date (for example a regular and a special one). The key of the table is
+  (ticker, ex_date), thus only the last one that FMP sends stays: about 1,633 rows of 452 tickers are missing (DV1,
+  2026-12-22; the fix in the main repo is open). A sum of the dividends of such a company is too low.
 - The amount of an ADR is probably the gross amount, before the fee of the depositary bank.
 - The table stores no currency for the amounts. It is usually the currency of the US listing (USD), but the rows of 1
   tested ticker from before its US listing are in EUR (Coverage proof of 2026-12-22).
@@ -31,8 +31,8 @@ step of total_return_factor on that day must be half of dividend or more. yield_
 amounts, and the call gives a warning:
 - a dividend with no bar on its ex-date (a declared dividend, or a history that starts later);
 - a dividend with no such step. Its currency is not known: the bar can be of another company that had the ticker.
-  Prices are in cents, thus a very small dividend can have no step too (39 of 3,638 sampled rows on 2026-12-22 fail
-  the test, 27 of them below 0.25 % of the price);
+  Prices are in cents, thus a very small dividend can have no step too. On 2026-12-22, 38 of 3,638 sampled rows fail
+  the test, 27 of them below 0.25 % of the price (reports/functions_reuse_2026-12-22/dividend_step_sample.py);
 - a row with no rate in the 7 days up to ex_date.
 """
 from __future__ import annotations

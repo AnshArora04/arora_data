@@ -28,15 +28,17 @@ quote_date names that day. A row already in quote stays as stored. A row with no
 amounts, and the call gives 1 warning. The ratios and days stay as stored. The 2 free cash flows are flows: they use the
 closing rate too, not the average rate of the year. Each row has a reported_currency (32,531 rows on 2026-12-22); a row
 with none makes a quote raise ValueError.
-Known exception: 1 company has market_cap and enterprise_value in USD in the 6 rows where its reported_currency is CAD
-(2026-12-22). The table has no price that shows this, thus a quote gives wrong values for these 2 fields there.
+market_cap and enterprise_value can be in USD under another reported_currency (6 rows of 1 company on 2026-12-22). With a
+quote, the function finds these rows with the price of enterprise_values() on the same date, by the same test: the 2
+fields are then None, and the call gives a warning. A date with no enterprise_values() row cannot be tested.
 """
 from __future__ import annotations
 
 import datetime as dt
+import warnings
 from decimal import Decimal
 
-from arora_data import _fxconv
+from arora_data import _fxconv, enterprise_values
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
@@ -229,8 +231,23 @@ async def key_metrics(ticker: str, quote: str | None = None) -> list[KeyMetrics]
     quote = await _fxconv.check_quote(quote, "amounts")
     rows = await _rows(_METRICS_SQL, ticker, "annual key metrics")
     if quote is not None:
-        rows = await _fxconv.in_quote(rows, quote, _AMOUNTS, f"annual key metrics of {rows[0]['ticker']}")
+        what = f"annual key metrics of {rows[0]['ticker']}"
+        rows = await _fxconv.in_quote(rows, quote, _AMOUNTS, what)
+        if usd := await _usd_dates(rows):
+            rows = [{**r, "market_cap": None, "enterprise_value": None} if r["date"] in usd else r for r in rows]
+            warnings.warn(f"{sum(r['date'] in usd for r in rows)} {what} have a USD price under another currency: their "
+                          "market_cap and enterprise_value are None", stacklevel=2)
     return [KeyMetrics(**r) for r in rows]
+
+
+async def _usd_dates(rows: list[dict]) -> set[dt.date]:
+    """The dates whose enterprise_values() price is the USD close, but whose reported_currency is not USD."""
+    label = {r["date"]: r["reported_currency"] for r in rows if r["reported_currency"] != "USD"}
+    if not label:
+        return set()
+    prices = await _read(enterprise_values._CURRENCY_SQL, rows[0]["ticker"], min(label), max(label))
+    return {p["date"] for p in prices if p["date"] in label
+            and enterprise_values._currency(p["stock_price"], label[p["date"]], p["usd_close"]) is None}
 
 
 async def key_metrics_ttm(ticker: str) -> list[KeyMetricsTtm]:

@@ -1062,8 +1062,8 @@ internal); the docstring states the facts of 2026-12-19, with the corrections of
 after the open items of 1 to 3.
 
 **5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote for the 10 amounts, with reported_currency of
-the row). Ratios and days are never converted. 6 rows of 1 company have market_cap and enterprise_value in USD under
-another label (docstring).
+the row) and `enterprise_values()` (its price test: market_cap and enterprise_value in USD under another label give no
+value and a warning). Ratios and days are never converted.
 
 **6. Human check:**
 

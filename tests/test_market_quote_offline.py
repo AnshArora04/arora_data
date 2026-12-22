@@ -44,8 +44,8 @@ def value(day, price="10"):
             "minus_cash": Decimal(20), "add_total_debt": None, "enterprise_value": Decimal(50)}
 
 
-def currency(day, code, usd_close=None):
-    return {"date": day, "currency": code, "usd_close": None if usd_close is None else Decimal(usd_close)}
+def currency(day, code, usd_close=None, price="10"):
+    return {"date": day, "stock_price": Decimal(price), "currency": code, "usd_close": None if usd_close is None else Decimal(usd_close)}
 
 
 def run(call):
@@ -72,9 +72,17 @@ def test_enterprise_values_uses_the_currency_of_the_same_date(db):
 def test_a_usd_price_under_another_currency_gives_no_amounts(db, price, kept):
     tables, _ = db
     tables[ev._ENTERPRISE_VALUES_SQL] = [value(D1, price)]
-    tables[ev._CURRENCY_SQL] = [currency(D1, "CAD", "10")]
+    tables[ev._CURRENCY_SQL] = [currency(D1, "CAD", "10", price)]
     (row,), warned = run(ev.enterprise_values("ZZ-B", quote="USD"))
     assert (row.enterprise_value is not None, warned == []) == (kept, kept)
+
+
+def test_a_row_with_no_price_keeps_its_label(db):
+    tables, _ = db
+    tables[ev._ENTERPRISE_VALUES_SQL] = [{**value(D1), "stock_price": None}]
+    tables[ev._CURRENCY_SQL] = [{**currency(D1, "CAD", "10"), "stock_price": None}]
+    (row,), warned = run(ev.enterprise_values("ZZ-B", quote="USD"))
+    assert (row.stock_price, row.enterprise_value, row.quote_date, warned) == (None, Decimal("12.5"), D1, [])
 
 
 def test_enterprise_values_with_no_currency_or_no_rate_have_no_amounts_and_2_warnings(db):
@@ -83,8 +91,8 @@ def test_enterprise_values_with_no_currency_or_no_rate_have_no_amounts_and_2_war
     tables[ev._CURRENCY_SQL] = [currency(D1, None, "10"), currency(LATE, "EUR")]  # D2 is not in the read at all
     rows, warned = run(ev.enterprise_values("ZZ-B", quote="USD"))
     assert [text for text, _ in warned] == [
-        "2 enterprise values of ZZ-B have no known currency (no key_metrics() row of their date, or a USD price under"
-        " another currency): their amounts are None",
+        "2 enterprise values of ZZ-B have no known currency (no key_metrics() row or 2 currencies on their date, or"
+        " a USD price under another currency): their amounts are None",
         "1 enterprise values of ZZ-B have no USD rate in the 7 days up to their date: their amounts are None"]
     assert [(r.stock_price, r.enterprise_value, r.number_of_shares, r.quote, r.quote_date) for r in rows] == [
         (None, None, 7, "USD", None)] * 3

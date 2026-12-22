@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from arora_data import _db, _fxconv, dividends, enterprise_values as ev, stock, sync
+from arora_data import _db, _fxconv, dividends, enterprise_values as ev, ratios, stock, sync
 from arora_data.dates import today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -54,7 +54,7 @@ def test_enterprise_values_in_another_currency_come_near_the_usd_close():
 
 
 def test_the_guard_finds_the_usd_prices_under_another_currency():
-    # Each row not in USD whose price is the USD close to 2 %: the guard must drop it, and the drop must be rare.
+    # Each row not in USD whose price is the USD close to 0.1 %: the guard must drop it, and the drop must be rare.
     found = query("""
 SELECT e.ticker, e.date FROM market.enterprise_values e
   JOIN (SELECT DISTINCT ticker, date FROM fundamentals.key_metrics
@@ -63,10 +63,15 @@ SELECT e.ticker, e.date FROM market.enterprise_values e
                       WHERE p.ticker = e.ticker AND p.region = 'us' AND p.date <= e.date AND p.date > e.date - 8
                       ORDER BY p.date DESC LIMIT 1) p
  WHERE abs(e.stock_price / nullif(p.usd, 0) - 1) < 0.001""")
-    assert len(found) < 20
+    assert 0 < len(found) < 20  # 0: the data has no such row now, thus this test checks nothing
     for ticker in {r["ticker"] for r in found}:
         dropped = {r.date for r in quoted(ev.enterprise_values, ticker, "EUR") if r.enterprise_value is None}
-        assert {r["date"] for r in found if r["ticker"] == ticker} <= dropped
+        wrong = {r["date"] for r in found if r["ticker"] == ticker}
+        assert wrong <= dropped
+        with pytest.warns(UserWarning, match="have a USD price under another currency"):
+            metrics = sync._sync(ratios.key_metrics)(ticker, quote="EUR")
+        assert {r.date for r in metrics if r.market_cap is None and r.enterprise_value is None} >= wrong
+        assert any(r.working_capital is not None for r in metrics if r.date in wrong)
 
 
 def test_most_dividends_of_large_payers_have_a_known_currency_from_2015():
@@ -86,6 +91,25 @@ def test_the_price_step_is_the_step_from_the_last_bar_before_the_ex_date():
         assert before.close is not None
         want = before.close * before.split_factor / on.split_factor * (1 - before.total_return_factor / on.total_return_factor)
         assert abs(s["step"] - want) < Decimal("1e-8") and s["currency"] == on.currency, s["ex_date"]
+
+
+def test_the_currency_read_takes_only_usd_bars_and_only_1_currency_for_a_date():
+    # The SQL of the function on made-up rows in place of its 3 tables. The newest bar is in CAD, thus it must not count.
+    made_up = """
+WITH ev(ticker, date, stock_price) AS (VALUES ('ZZ', date '2025-06-30', 9.0), ('ZZ', date '2025-12-31', 8.0)),
+     km(ticker, date, period, reported_currency) AS (VALUES
+       ('ZZ', date '2025-06-30', 'annual', 'CAD'), ('ZZ', date '2025-06-30', 'annual', 'CAD'),
+       ('ZZ', date '2025-12-31', 'annual', 'CAD'), ('ZZ', date '2025-12-31', 'annual', 'USD')),
+     px(ticker, date, region, currency, close, split_factor) AS (VALUES
+       ('ZZ', date '2025-06-27', 'us', 'USD', 20.0, 0.5), ('ZZ', date '2025-06-30', 'us', 'CAD', 28.0, 0.5),
+       ('ZZ', date '2025-12-31', 'us', 'CAD', 30.0, 1.0))"""
+    sql = ev._CURRENCY_SQL
+    for table, name in (("market.enterprise_values", "ev"), ("fundamentals.key_metrics", "km"), ("market.daily_prices", "px")):
+        assert sql.count(table) == 1
+        sql = sql.replace(table, name)
+    rows = query(made_up + sql + " ORDER BY e.date", "ZZ", date.min, date.max)
+    assert [tuple(r.values()) for r in rows] == [
+        (date(2025, 6, 30), Decimal(9), "CAD", Decimal(10)), (date(2025, 12, 31), Decimal(8), None, None)]
 
 
 @pytest.mark.parametrize("sql", [ev._CURRENCY_SQL, dividends._STEP_SQL], ids=["enterprise_values", "dividends"])

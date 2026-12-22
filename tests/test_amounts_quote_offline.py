@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from arora_data import _readers, forex, growth, ratios
+from arora_data import _readers, enterprise_values as ev, forex, growth, ratios
 
 # 1 EUR is 2 USD at the close of Friday 2024-12-27, thus the row of Tuesday 2024-12-31 carries it 4 days.
 FRI, END = date(2024, 12, 27), date(2024, 12, 31)
@@ -35,7 +35,7 @@ def db(monkeypatch):
 
     async def read(sql, *args):
         reads.append(args)
-        return [dict(r) for r in rows]
+        return [] if sql == ev._CURRENCY_SQL else [dict(r) for r in rows]
 
     async def pairs():
         return {"EURUSD"}
@@ -86,3 +86,33 @@ def test_no_quote_gives_the_stored_amounts_and_a_bad_quote_raises_before_the_rea
     with pytest.raises(ValueError, match="or None for the stored amounts$"):
         asyncio.run(fn("ZZ-B", quote="XXX"))
     assert db[1] == []
+
+
+def test_key_metrics_gives_no_market_cap_for_a_usd_price_under_another_currency(db, monkeypatch):
+    # 2 rows with the label EUR: the price of FRI is the USD close, the price of END is not. The USD row is not tested.
+    rows = [stored_row(ratios.KeyMetrics, day, code) for day, code in ((FRI, "EUR"), (END, "EUR"), (date(2025, 12, 31), "USD"))]
+    prices = [{"date": day, "stock_price": Decimal(price), "currency": None, "usd_close": Decimal(20)}
+              for day, price in ((date(2024, 12, 30), "20"), (END, "10"), (FRI, "20"))]
+    reads = []
+
+    async def read(sql, *args):
+        reads.append((sql, *args))
+        return [dict(r) for r in (prices if sql == ev._CURRENCY_SQL else rows)]
+
+    async def caller():
+        return await ratios.key_metrics("ZZ-B", quote="USD")
+
+    monkeypatch.setattr(ratios, "_read", read)
+    with pytest.warns(UserWarning) as caught:
+        got = asyncio.run(caller())
+    assert [(str(w.message), w.filename) for w in caught] == [
+        ("1 annual key metrics of ZZ-B have a USD price under another currency: their market_cap and enterprise_value are"
+         " None", __file__)]
+    assert [(r.market_cap, r.enterprise_value, r.working_capital, r.quote_date) for r in got] == [
+        (None, None, 20, FRI), (20, 20, 20, FRI), (10, 10, 10, None)]
+    assert reads == [(ratios._METRICS_SQL, "ZZ-B"), (ev._CURRENCY_SQL, "ZZ-B", FRI, END)]
+    reads.clear()
+    assert [r.market_cap for r in asyncio.run(ratios.key_metrics("ZZ-B"))] == [10, 10, 10]  # no quote: as stored
+    rows[:] = rows[2:]
+    asyncio.run(ratios.key_metrics("ZZ-B", quote="USD"))
+    assert [r[0] for r in reads] == [ratios._METRICS_SQL] * 2  # only USD rows: no price read
