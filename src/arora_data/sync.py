@@ -14,15 +14,18 @@ from arora_data import series
 from arora_data import actively_trading as _actively_trading
 from arora_data import as_reported as _as_reported
 from arora_data import bea as _bea
+from arora_data import beneficial_ownership as _beneficial_ownership
 from arora_data import bls as _bls
 from arora_data import census as _census
 from arora_data import cftc_cot as _cftc_cot
 from arora_data import commodities as _commodities
 from arora_data import company_notes as _company_notes
+from arora_data import congress as _congress
 from arora_data import consensus as _consensus
 from arora_data import country_risk_premium as _country_risk_premium
 from arora_data import crypto as _crypto
 from arora_data import current as _current
+from arora_data import cusip as _cusip
 from arora_data import damodaran_editions as _damodaran_editions
 from arora_data import dbnomics as _dbnomics
 from arora_data import dcf as _dcf
@@ -38,6 +41,7 @@ from arora_data import executive_compensation as _executive_compensation
 from arora_data import facts as _facts
 from arora_data import filings as _filings
 from arora_data import financial_scores as _financial_scores
+from arora_data import fmp_insider as _fmp_insider
 from arora_data import forex as _forex
 from arora_data import fred as _fred
 from arora_data import grades as _grades
@@ -191,6 +195,10 @@ grades_historical = _sync(_grades.grades_historical)
 price_target_consensus = _sync(_price_targets.price_target_consensus)
 price_target_summary = _sync(_price_targets.price_target_summary)
 financial_ratings = _sync(_ratings.financial_ratings)
+beneficial_ownership = _sync(_beneficial_ownership.beneficial_ownership)
+congress_trades = _sync(_congress.congress_trades)
+fmp_insider_trades = _sync(_fmp_insider.fmp_insider_trades)
+cusip_tickers = _sync(_cusip.cusip_tickers)
 # Not async: they only read or remove the local SEC cache folder.
 clear_sec_cache = _sec.clear_sec_cache
 sec_cache_info = _sec.sec_cache_info
