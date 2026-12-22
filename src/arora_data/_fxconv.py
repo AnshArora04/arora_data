@@ -113,6 +113,13 @@ async def in_quote(rows: list[dict], quote: str, amounts: Amounts, what: str, st
     return out
 
 
+async def usd_in_quote(rows: list[dict], quote: str, field: str, day: str, what: str) -> list[dict]:
+    """in_quote() for one field in US dollars, for rows that have no field with its currency."""
+    amounts = Amounts((field,), currency="_usd", day=day, until=day)
+    out = await in_quote([{**r, "_usd": "USD"} for r in rows], quote, amounts, what, stacklevel=4)
+    return [{k: v for k, v in r.items() if k != "_usd"} for r in out]
+
+
 async def read_rates(currencies: Iterable[str], quote: str, start: dt.date, end: dt.date
                      ) -> dict[str, list[forex.FxBar]]:
     """forex(c, quote, start - FX_LOOKBACK, end) for each currency c other than quote, one read for each currency.

@@ -39,6 +39,10 @@ The functions give the rows as the table stores them, with these rules:
   adds new holdings to the quarter. One row is one position: (security_cusip, share_type, put_call_share).
 - value is in US dollars. Before 2023-01-03 the SEC filings gave the value in thousands of dollars, and some filers
   (for example Baupost and Duquesne) still do. The main repo multiplies these values by 1,000.
+  The rule: a filer rounds each dollar value of Form 13F to the nearest dollar (Federal Register 2022-13936).
+- With quote (a currency that forex() can price), value is the US dollar value times forex("USD", quote) at the close
+  of date (the end of the quarter), or of the latest earlier day, for at most 7 days; quote_date names that day. With
+  quote "USD" it is the stored value. When there is no such rate, value is None and the call gives a warning.
 - shares is the number of shares (share_type "SH") or the principal amount (share_type "PRN"). put_call_share is "Put"
   or "Call" for an option position (shares are the shares under the option), else None. (The FMP rows, which the
   functions leave out, write "PUT" and "CALL".)
@@ -50,6 +54,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 
+from arora_data import _fxconv
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
@@ -117,6 +122,8 @@ class InstitutionalHolding(_Row):
     share_type: str | None
     put_call_share: str | None
     value: Decimal | None
+    quote: str | None = None  # None: the stored value, in US dollars
+    quote_date: dt.date | None = None
 
 
 async def _report(sql: str, kind: str, given: object, key: str, on: dt.date) -> dt.date:
@@ -136,7 +143,7 @@ async def institutional_holdings_series() -> list[Filer]:
 
 
 async def institutional_holdings(
-    filer: str | None = None, ticker: str | None = None, date: dt.date | None = None
+    filer: str | None = None, ticker: str | None = None, date: dt.date | None = None, quote: str | None = None
 ) -> list[InstitutionalHolding]:
     """The 13F positions in the latest quarter on or before date (default: today in US/Eastern), the largest value
     first. Source: SEC EDGAR (Form 13F).
@@ -151,16 +158,28 @@ async def institutional_holdings(
     Before 2025-12-31 only 2 filers have SEC quarters (Greenlight Capital 2023-09-30 and 2023-12-31, Scion Asset
     Management 2025-06-30 and 2025-09-30). Thus a ticker with a date from 2023-09-30 to 2025-12-30 gives the positions
     of 1 filer at most, or an empty list, with no error.
+
+    quote is None (US dollars) or a currency that forex() can price, such as "EUR": value is then in quote at the end
+    of the quarter (see the module text). Another quote raises ValueError before the read.
     """
     if filer is None and ticker is None:
         raise ValueError("give a filer, a ticker or both")
+    quote = await _fxconv.check_quote(quote, "values")
+    rows = await _positions(filer, ticker, date)
+    if quote is not None:
+        rows = await _fxconv.usd_in_quote(rows, quote, "value", "date", "13F positions")
+    return [InstitutionalHolding(**r) for r in rows]
+
+
+async def _positions(filer: str | None, ticker: str | None, date: dt.date | None) -> list[dict]:
+    """The stored rows of institutional_holdings()."""
     on = date or today_et()
     symbol = _ticker(ticker) or ""
     if ticker is not None:
         quarter = await _report(_TICKER_REPORT_SQL, "ticker", ticker, symbol, on)
         if filer is None:
-            return [InstitutionalHolding(**r) for r in await _read(_TICKER_HOLDINGS_SQL, symbol, quarter)]
+            return await _read(_TICKER_HOLDINGS_SQL, symbol, quarter)
     cik = filer.strip().zfill(10) if isinstance(filer, str) and filer.strip().isdigit() else ""
     quarter = await _report(_FILER_REPORT_SQL, "filer", filer, cik, on)
     rows = await _read(_FILER_HOLDINGS_SQL, cik, quarter)
-    return [InstitutionalHolding(**r) for r in rows if ticker is None or r["symbol"] == symbol]
+    return [r for r in rows if ticker is None or r["symbol"] == symbol]

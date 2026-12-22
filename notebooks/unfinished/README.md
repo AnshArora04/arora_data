@@ -541,8 +541,8 @@ timeout, is fixed: it reads the reports in 5 parts at the same time). Waits for 
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05).
 
-**5. Reuse check:** [ ] uses `_readers`. Batch 4 is open: a quote through `forex()` for the US dollar values, at the
-report date.
+**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote for the US dollar values, at the report date).
+The notebook has no quote cell: it shows real SEC data, and a converted value would publish an FMP rate.
 
 **6. Human check:**
 
@@ -610,8 +610,9 @@ CIK drift and the tickers of the SEC rows first); target: `reports/coverage_2026
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06).
 
-**5. Reuse check:** [ ] uses `_read` and `_ticker` ("BRK.B" now gives the rows of "BRK-B"). Batch 4 is open: a quote
-through `forex()` for value, after the dollar rule of Form 13F is confirmed.
+**5. Reuse check:** [x] uses `_read`, `_ticker` ("BRK.B" gives the rows of "BRK-B"), `forex()` and `_fxconv` (quote for
+value, at the end of the quarter; the dollar rule is in Federal Register 2022-13936). The notebook has no quote cell: it
+shows real SEC data, and a converted value would publish an FMP rate.
 
 **6. Human check:**
 

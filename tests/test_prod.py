@@ -9,7 +9,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, facts, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _fxconv, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, facts, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
 from arora_data._form345 import raw_xml_url
 from arora_data.dates import EASTERN, today_et
 from arora_data import cftc_cot
@@ -1384,6 +1384,14 @@ def test_fund_holdings_series_gives_the_sec_reports_of_each_fund(fund):
     assert len(funds) > 180 and list(funds) == sorted(funds) and not set(_fmp_only_funds()) & set(funds)
 
 
+def _check_quote(usd, eur, stored, served, day):
+    """Each value of eur is the value of usd times the last USDEUR close on or before day."""
+    rate = sync.forex("USD", "EUR", day - timedelta(days=7), day)[-1]
+    assert [(getattr(h, served), h.quote, h.quote_date) for h in eur] == [
+        (None if getattr(h, stored) is None else _fxconv.times(getattr(h, stored), rate.close), "EUR", rate.date)
+        for h in usd]
+
+
 def test_fund_holdings_are_the_sec_lines_of_the_latest_report_on_or_before_the_date():
     first = next(s.first_date for s in sync.fund_holdings_series() if s.symbol == "VWITX")
     latest = query("SELECT max(report_date) AS d FROM holdings.fund_disclosures"
@@ -1391,8 +1399,9 @@ def test_fund_holdings_are_the_sec_lines_of_the_latest_report_on_or_before_the_d
     rows = query("SELECT * FROM holdings.fund_disclosures WHERE fund_symbol = 'VWITX' AND report_date = $1"
                  " AND source = 'edgar' ORDER BY line_no", latest)
     served = sync.fund_holdings(" vwitx ")
-    assert [h.model_dump() for h in served] == [{k: r[k] for k in holdings.FundHolding.model_fields} for r in rows] != []
+    assert [h.model_dump() for h in served] == [{k: r.get(k) for k in holdings.FundHolding.model_fields} for r in rows] != []
     assert [h.line_no for h in served] == list(range(1, len(served) + 1))
+    _check_quote(served, sync.fund_holdings("VWITX", quote="EUR"), "value_usd", "value_quote", latest)
     assert {h.report_date for h in sync.fund_holdings("VWITX", latest - timedelta(days=1))} == {
         query("SELECT max(report_date) AS d FROM holdings.fund_disclosures WHERE fund_symbol = 'VWITX'"
               " AND source = 'edgar' AND report_date < $1", latest)[0]["d"]}
@@ -1427,7 +1436,8 @@ def test_etf_holdings_are_every_line_of_the_report_on_or_before_the_date():
     rows = query("SELECT * FROM holdings.etf_holdings_history WHERE symbol = 'IUSB' AND as_of_date = $1"
                  " ORDER BY line_no", filing["as_of_date"])
     served = sync.etf_holdings("iusb", on)
-    assert [h.model_dump() for h in served] == [{k: r[k] for k in holdings.EtfHolding.model_fields} for r in rows] != []
+    assert [h.model_dump() for h in served] == [{k: r.get(k) for k in holdings.EtfHolding.model_fields} for r in rows] != []
+    _check_quote(served, sync.etf_holdings("IUSB", on, quote="EUR"), "market_value", "market_value", filing["as_of_date"])
     assert len(served) == filing["rows_stored"] and {h.as_of_date for h in served} == {filing["as_of_date"]}
     assert sync.etf_holdings("AGG")[0].as_of_date == next(
         s.latest_date for s in sync.etf_holdings_series() if s.symbol == "AGG")
@@ -1488,8 +1498,9 @@ def test_a_filer_gives_its_sec_positions_in_its_latest_quarter_on_or_before_the_
                  berkshire.cik, berkshire.latest_date)
     served = sync.institutional_holdings(" 1067983 ")
     assert [h.model_dump() for h in served] == [
-        {k: r[k] for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
+        {k: r.get(k) for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
     assert {h.filer_name for h in served} == {berkshire.filer_name}
+    _check_quote(served, sync.institutional_holdings("1067983", quote="EUR"), "value", "value", berkshire.latest_date)
     total = query("SELECT market_value FROM ownership.institutional_filer_performance WHERE cik = $1 AND date = $2",
                   berkshire.cik, berkshire.latest_date)[0]["market_value"]
     assert sum(h.value for h in served if not h.put_call_share and h.value is not None) == total  # in US dollars, as the derived total
@@ -1511,7 +1522,7 @@ def test_a_ticker_gives_the_sec_position_of_each_filer_in_the_latest_quarter():
                  " ORDER BY value DESC NULLS LAST, cik, security_cusip, share_type, put_call_share", on)
     served = sync.institutional_holdings(ticker=" aapl ", date=on)
     assert [h.model_dump() for h in served] == [
-        {k: r[k] for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
+        {k: r.get(k) for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
     assert len({h.cik for h in served}) > 10
     before = query("SELECT max(date) AS d FROM ownership.institutional_filer_performance WHERE source = 'edgar'"
                    " AND date < $1", on)[0]["d"]  # the SEC quarter before on, of any filer

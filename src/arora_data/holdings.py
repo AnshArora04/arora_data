@@ -36,6 +36,11 @@ The functions give the rows as the tables store them, with these rules:
   ETF rows give them. When an ETF has an amendment (NPORT-P/A) for a report, the rows are those of the amendment.
 - The fund columns and the ETF columns keep the names of their tables. The value in US dollars is value_usd (fund) or
   market_value (ETF). The part of the fund in percent (1.5 is 1.5 %) is pct_value (fund) or weight_percentage (ETF).
+- With quote (a currency that forex() can price), the value is the US dollar value times forex("USD", quote) at the
+  close of the report date, or of the latest earlier day, for at most 7 days; quote_date names that day. For a fund it
+  is the field value_quote, and value_usd stays in US dollars. For an ETF it is market_value. With quote "USD" it is
+  the stored value. When there is no such rate, the value is None and the call gives a warning. balance stays as stored
+  (a face amount is in the currency of the holding).
 - balance is the number of shares or the face amount, in units: "NS" (shares), "PA" (principal amount), "NC"
   (contracts) or "OU" (other units).
 - holding_symbol (fund) and asset (ETF) are the ticker of the holding, from the filing or from a CUSIP to ticker map
@@ -49,6 +54,7 @@ import asyncio
 import datetime as dt
 from decimal import Decimal
 
+from arora_data import _fxconv
 from arora_data._readers import _read
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
@@ -155,6 +161,9 @@ class FundHolding(_Row):
     issuer_category: str | None
     inv_country: str | None
     payoff_profile: str | None
+    value_quote: Decimal | None = None  # value_usd in quote; None with no quote
+    quote: str | None = None  # None: only value_usd
+    quote_date: dt.date | None = None
 
 
 class EtfHolding(_Row):
@@ -180,6 +189,8 @@ class EtfHolding(_Row):
     market_value: Decimal | None
     asset_category: str | None
     payoff_profile: str | None
+    quote: str | None = None  # None: the stored value, in US dollars
+    quote_date: dt.date | None = None
 
 
 async def _report(sql: str, kind: str, symbol: object, on: dt.date | None) -> tuple[str, dt.date]:
@@ -208,23 +219,36 @@ async def etf_holdings_series() -> list[HoldingsSeries]:
     return [HoldingsSeries(**r) for r in await _read(_ETFS_SQL)]
 
 
-async def fund_holdings(fund: str, date: dt.date | None = None) -> list[FundHolding]:
+async def fund_holdings(fund: str, date: dt.date | None = None, quote: str | None = None) -> list[FundHolding]:
     """The holdings of one mutual fund in its latest report on or before date (default: today in US/Eastern), in the
     order of the filing. Source: SEC EDGAR (Form N-PORT).
 
     fund is a fund from fund_holdings_series(), for example "VWITX" (any case and spacing). An unknown fund, or a
     date before the fund's first report, raises ValueError.
+    quote is None or a currency that forex() can price, such as "EUR": value_quote is then the value in quote at the
+    report date (see the module text). Another quote raises ValueError before the read.
     """
+    quote = await _fxconv.check_quote(quote, "values")
     key, report_date = await _report(_FUND_REPORT_SQL, "fund", fund, date)
-    return [FundHolding(**r) for r in await _read(_FUND_HOLDINGS_SQL, key, report_date)]
+    rows = await _read(_FUND_HOLDINGS_SQL, key, report_date)
+    if quote is not None:
+        rows = await _fxconv.usd_in_quote([{**r, "value_quote": r["value_usd"]} for r in rows], quote, "value_quote",
+                                          "report_date", f"holdings of {key}")
+    return [FundHolding(**r) for r in rows]
 
 
-async def etf_holdings(etf: str, date: dt.date | None = None) -> list[EtfHolding]:
+async def etf_holdings(etf: str, date: dt.date | None = None, quote: str | None = None) -> list[EtfHolding]:
     """The holdings of one ETF in its latest report on or before date (default: today in US/Eastern), in the order of
     the filing. Source: SEC EDGAR (Form N-PORT).
 
     etf is an ETF from etf_holdings_series(), for example "AGG" (any case and spacing). An unknown ETF, or a date
     before the ETF's first report, raises ValueError.
+    quote is None (US dollars) or a currency that forex() can price, such as "EUR": market_value is then in quote at
+    the report date (see the module text). Another quote raises ValueError before the read.
     """
+    quote = await _fxconv.check_quote(quote, "values")
     key, report_date = await _report(_ETF_REPORT_SQL, "etf", etf, date)
-    return [EtfHolding(**r) for r in await _read(_ETF_HOLDINGS_SQL, key, report_date)]
+    rows = await _read(_ETF_HOLDINGS_SQL, key, report_date)
+    if quote is not None:
+        rows = await _fxconv.usd_in_quote(rows, quote, "market_value", "as_of_date", f"holdings of {key}")
+    return [EtfHolding(**r) for r in rows]

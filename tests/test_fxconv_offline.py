@@ -79,6 +79,12 @@ def test_the_warnings_of_in_quote_point_at_the_caller_of_the_public_function(mon
     async def caller():
         return await public()
 
+    async def public_usd():  # usd_in_quote() adds 1 frame
+        return await _fxconv.usd_in_quote([{"date": FRI, "x": Decimal(1)}], "EUR", "x", "date", "rows")
+
+    async def caller_usd():
+        return await public_usd()
+
     monkeypatch.setattr(forex, "forex", no_rate)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -89,3 +95,7 @@ def test_the_warnings_of_in_quote_point_at_the_caller_of_the_public_function(mon
     assert [(str(w.message), w.filename, w.lineno) for w in caught] == [
         ("1 rows have no currency: their amounts are None", __file__, line),
         ("1 rows have no USD rate in the 7 days up to their date: their amounts are None", __file__, line)]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        assert asyncio.run(caller_usd()) == [{"date": FRI, "x": None, "quote": "EUR", "quote_date": None}]
+    assert [(w.filename, w.lineno) for w in caught] == [(__file__, caller_usd.__code__.co_firstlineno + 1)]
