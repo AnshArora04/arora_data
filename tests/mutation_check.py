@@ -1410,6 +1410,7 @@ MUTATIONS = [
     ("ratios.py", "    if not rows:\n", "    if False:\n"),
     ("ratios.py", "\"ticker = $1 AND period = 'annual'\", \"fiscal_year\")\n_RATIOS_TTM_SQL", "\"ticker = $1\", \"fiscal_year\")\n_RATIOS_TTM_SQL"),
     ("ratios.py", "KeyMetrics, \"ticker = $1 AND period = 'annual'\", \"fiscal_year\")", "KeyMetrics, \"ticker = $1 AND period = 'annual'\", \"date\")"),
+    ("ratios.py", "KeyMetrics, \"ticker = $1 AND period = 'annual'\", \"fiscal_year\")", "KeyMetrics, \"ticker = $1\", \"fiscal_year\")"),
     ("ratios.py", "FinancialRatiosTtm, \"ticker = $1\", \"date\")", "FinancialRatiosTtm, \"ticker = $1\", \"date DESC\")"),
     ("ratios.py", '_METRICS_TTM_SQL = _sql("key_metrics_ttm"', '_METRICS_TTM_SQL = _sql("financial_ratios_ttm"'),
     ("ratios.py", "rows = await _rows(_METRICS_SQL,", "rows = await _rows(_RATIOS_SQL,"),

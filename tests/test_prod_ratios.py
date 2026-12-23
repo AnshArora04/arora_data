@@ -33,25 +33,29 @@ def test_ratios_read_the_index_and_give_every_column_but_the_load_columns(fn, sq
     assert f"{table}_ticker_" in plan and "Seq Scan" not in plan, plan
     columns = query("SELECT column_name::text AS c FROM information_schema.columns"
                     " WHERE table_schema = 'fundamentals' AND table_name = $1", table)
-    assert {r["c"] for r in columns} - set(model.model_fields) == {"id", "source", "ingested_at"}
+    # Main repo migration 156 adds fiscal_quarter to the 2 annual tables: 0 in each annual row, thus not in the model.
+    added = {"fiscal_quarter"} if "period" in model.model_fields else set()
+    assert {r["c"] for r in columns} - set(model.model_fields) - added == {"id", "source", "ingested_at"}
 
 
 @pytest.mark.parametrize(("fn", "sql", "table", "model"), RATIOS)
 def test_ratios_give_the_rows_of_the_table_oldest_first(fn, sql, table, model):
     order = "fiscal_year" if "fiscal_year" in model.model_fields else "date"
-    rows = query(f"SELECT * FROM fundamentals.{table} WHERE ticker = 'AAPL' ORDER BY {order}")  # noqa: S608 - constants only
+    annual = "AND period = 'annual'" if "period" in model.model_fields else ""  # quarterly rows come after 156
+    rows = query(f"SELECT * FROM fundamentals.{table} WHERE ticker = 'AAPL' {annual} ORDER BY {order}")  # noqa: S608 - constants only
     served = sync._sync(fn)(" aapl ")
     stored = [k for k in model.model_fields if k not in _fxconv.ADDED]
     assert [r.model_dump(include=set(stored)) for r in served] == [{k: r[k] for k in stored} for r in rows]
     assert len(served) >= 10 and {r["source"] for r in rows} == {"fmp"}
-    assert {r.get("period", "annual") for r in rows} == {"annual"}
 
 
-@pytest.mark.parametrize(("fn", "table", "amounts"), [
-    (ratios.key_metrics, "key_metrics", ratios._AMOUNTS), (growth.owner_earnings, "owner_earnings", growth._AMOUNTS)])
-def test_a_quote_gives_the_stored_amounts_times_the_rate_of_the_date(fn, table, amounts):
+@pytest.mark.parametrize(("fn", "table", "period", "amounts"), [
+    (ratios.key_metrics, "key_metrics", "annual", ratios._AMOUNTS),
+    (growth.owner_earnings, "owner_earnings", "quarterly", growth._AMOUNTS)])
+def test_a_quote_gives_the_stored_amounts_times_the_rate_of_the_date(fn, table, period, amounts):
     # A CAD reporter from prod at run time and a USD reporter: each amount times forex(reported_currency, "EUR").
-    (cad,) = query(f"SELECT ticker FROM fundamentals.{table} WHERE reported_currency = 'CAD' ORDER BY ticker LIMIT 1")  # noqa: S608 - constants only
+    (cad,) = query(f"SELECT ticker FROM fundamentals.{table} WHERE reported_currency = 'CAD' AND period = $1"  # noqa: S608 - constants only
+                   " ORDER BY ticker LIMIT 1", period)
     for ticker in ("AAPL", cad["ticker"]):
         stored = sync._sync(fn)(ticker)
         with warnings.catch_warnings(record=True):  # an old row can have no rate: its amounts are None, checked below
@@ -71,8 +75,9 @@ def test_a_quote_gives_the_stored_amounts_times_the_rate_of_the_date(fn, table, 
             assert e.quote_date is None or timedelta(0) <= s.date - e.quote_date <= _fxconv.MAX_CARRY
 
 
-@pytest.mark.parametrize("table", ["key_metrics", "owner_earnings"])
-def test_each_row_has_a_reported_currency(table):
-    # The quote raises ValueError for a row with none. The tables are small (below 110,000 rows).
-    (got,) = query(f"SELECT count(*) AS n, count(reported_currency) AS known FROM fundamentals.{table}")  # noqa: S608 - constants only
+@pytest.mark.parametrize(("table", "period"), [("key_metrics", "annual"), ("owner_earnings", "quarterly")])
+def test_each_row_has_a_reported_currency(table, period):
+    # The quote raises ValueError for a row with none. The tables are small (below 110,000 rows of each period).
+    (got,) = query(f"SELECT count(*) AS n, count(reported_currency) AS known FROM fundamentals.{table}"  # noqa: S608 - constants only
+                   " WHERE period = $1", period)
     assert got["n"] == got["known"] > Decimal(30000)
