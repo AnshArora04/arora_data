@@ -1,6 +1,7 @@
 """splits(): the SQL and its arguments, the ticker key, the open range, the row mapping and the ticker with no row,
 with the database faked."""
 import asyncio
+import warnings
 from datetime import date
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def db(monkeypatch):
     async def read(sql, *args):
         reads.append((sql, *args))
         assert sql == splits._SPLITS_SQL
-        return [dict(r) for r in ROWS] if args[0] == "AAPL" else []
+        return [{"ticker": t, **r} for t in ("AAPL", "MSFT") if t in args[0] for r in ROWS]
 
     monkeypatch.setattr(splits, "_read", read)
     return reads
@@ -30,21 +31,29 @@ def db(monkeypatch):
 def test_splits_gives_the_stored_rows_with_the_ticker_and_no_limit_by_default(db):
     got = asyncio.run(splits.splits(" aapl "))
     assert [s.model_dump() for s in got] == [{"ticker": "AAPL", **r} for r in ROWS]
-    assert db == [(splits._SPLITS_SQL, "AAPL", date.min, date.max)]
+    assert db == [(splits._SPLITS_SQL, ["AAPL"], date.min, date.max)]
 
 
 def test_splits_range_and_ticker_key(db):
     asyncio.run(splits.splits("brk.b", date(2020, 1, 1), date(2020, 12, 31)))
     asyncio.run(splits.splits("AAPL", end=date(2020, 12, 31)))
     asyncio.run(splits.splits("AAPL", date(2020, 1, 1)))
-    assert db == [(splits._SPLITS_SQL, "BRK-B", date(2020, 1, 1), date(2020, 12, 31)),
-                  (splits._SPLITS_SQL, "AAPL", date.min, date(2020, 12, 31)),
-                  (splits._SPLITS_SQL, "AAPL", date(2020, 1, 1), date.max)]
+    assert db == [(splits._SPLITS_SQL, ["BRK-B"], date(2020, 1, 1), date(2020, 12, 31)),
+                  (splits._SPLITS_SQL, ["AAPL"], date.min, date(2020, 12, 31)),
+                  (splits._SPLITS_SQL, ["AAPL"], date(2020, 1, 1), date.max)]
 
 
-def test_splits_sql_reads_one_ticker_in_the_range_oldest_first():
-    assert "WHERE ticker = $1 AND date >= $2 AND date <= $3" in splits._SPLITS_SQL
-    assert splits._SPLITS_SQL.rstrip().endswith("ORDER BY date")
+def test_splits_sql_reads_the_tickers_in_the_range_oldest_first():
+    assert "WHERE ticker = ANY($1) AND date >= $2 AND date <= $3" in splits._SPLITS_SQL
+    assert splits._SPLITS_SQL.rstrip().endswith("ORDER BY ticker, date")
+
+
+def test_a_list_gives_one_flat_list_with_one_read_and_no_warning_for_a_ticker_with_no_split(db):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got = asyncio.run(splits.splits(["msft", "ZZZZ", " aapl "], date(2015, 1, 1), date(2020, 12, 31)))
+    assert [(s.ticker, s.date) for s in got] == [(t, r["date"]) for t in ("AAPL", "MSFT") for r in ROWS]
+    assert db == [(splits._SPLITS_SQL, ["MSFT", "ZZZZ", "AAPL"], date(2015, 1, 1), date(2020, 12, 31))]
 
 
 @pytest.mark.parametrize("ticker", ["ZZZZ", "", None])
@@ -73,5 +82,6 @@ def test_synthetic_splits_replaces_the_splits_read_and_blocks_the_database(monke
     assert got[-1].date > today_et() and got[-1].numerator < got[-1].denominator  # a declared reverse split
     assert asyncio.run(splits.splits("AAPL", date(2001, 1, 1), date(2019, 12, 31))) == []
     assert asyncio.run(splits.splits("ZZZZ")) == []
+    assert {s.ticker for s in asyncio.run(splits.splits(["MSFT", "ZZZZ", "AAPL"]))} == {"AAPL", "MSFT"}
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(fred.fred("DFF", date(2026, 1, 1)))  # a read it does not replace must not reach prod

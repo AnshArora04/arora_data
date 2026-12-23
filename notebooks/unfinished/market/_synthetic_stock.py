@@ -63,13 +63,13 @@ def _bars(ticker: str) -> tuple[dict, ...]:
 
 
 async def _stock_read(sql: str, *args: object) -> list[dict]:
-    key = args[0]
+    keys = [t for t in TICKERS if t in args[0]]  # sorted, each one time, as in the SQL
     if sql == stock._KNOWN_SQL:
-        return [{"?column?": 1}] if key in TICKERS else []
+        return [{"ticker": t} for t in keys]
     if sql != stock._STOCK_SQL:
         raise RuntimeError("synthetic data has no other stock read")
     start, end = args[1], args[2]
-    return [dict(r) for r in (_bars(key) if key in TICKERS else ()) if start <= r["date"] <= end]
+    return [{"ticker": t, **r} for t in keys for r in _bars(t) if start <= r["date"] <= end]
 
 
 @cache

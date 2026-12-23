@@ -1694,9 +1694,21 @@ def test_stock_newest_bar_has_both_factors_1_and_an_unknown_ticker_raises():
         sync._sync(stock.stock)("ZZZZQ", date(2026, 1, 1))
 
 
+def test_stock_and_splits_of_a_list_are_the_rows_of_one_call_for_each_ticker():
+    start, tickers = today_et() - timedelta(days=31), ("AAPL", "BRK-B", "MSFT")
+    with pytest.warns(UserWarning, match="^market.daily_prices has no ticker 'ZZZZQ': no bars for it$"):
+        bars = sync._sync(stock.stock)(["msft", "ZZZZQ", "BRK.B", "AAPL"], start)
+    assert bars == [b for t in tickers for b in sync._sync(stock.stock)(t, start)]
+    assert {b.ticker for b in bars} == set(tickers)
+    got = sync._sync(splits.splits)(["msft", "ZZZZQ", "BRK.B", "AAPL"])
+    assert got and got == [s for t in tickers for s in sync._sync(splits.splits)(t)]
+
+
 def test_stock_reads_are_index_backed():
     assert ["ticker", "date", "region"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "daily_prices")]
-    for sql, args in ((stock._STOCK_SQL, ("AAPL", date(2000, 1, 1), date(2026, 12, 1))), (stock._KNOWN_SQL, ("ZZZZQ",))):
+    many = [r["ticker"] for r in query("SELECT ticker FROM reference.tickers WHERE is_active ORDER BY ticker LIMIT 100")]
+    for sql, args in ((stock._STOCK_SQL, (["AAPL"], date(2000, 1, 1), date(2026, 12, 1))), (stock._KNOWN_SQL, (["ZZZZQ"],)),
+                      (stock._STOCK_SQL, (many, today_et() - timedelta(days=31), today_et())), (stock._KNOWN_SQL, (many,))):
         plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
         # The empty partitions of future years (2027 to 2035 on 2026-12-19) get a Seq Scan of 0 rows.
         seq = re.findall(r"Seq Scan on (\S+)", plan)
@@ -1743,7 +1755,7 @@ def test_splits_is_the_table():
 
 def test_splits_read_is_index_backed():
     assert ["ticker", "date"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "stock_splits")]
-    plan = "\n".join(r[0] for r in query(f"EXPLAIN {splits._SPLITS_SQL}", "AAPL", date.min, date.max))
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {splits._SPLITS_SQL}", ["AAPL", "MSFT"], date.min, date.max))
     assert "Seq Scan" not in plan and "stock_splits_ticker_date_key" in plan, plan
 
 

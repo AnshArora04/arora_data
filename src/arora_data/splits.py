@@ -18,10 +18,10 @@ from arora_data.catalog import _Row
 
 # The unique index (ticker, date) serves this read.
 _SPLITS_SQL = """
-SELECT date, numerator, denominator
+SELECT ticker, date, numerator, denominator
   FROM market.stock_splits
- WHERE ticker = $1 AND date >= $2 AND date <= $3
- ORDER BY date
+ WHERE ticker = ANY($1) AND date >= $2 AND date <= $3
+ ORDER BY ticker, date
 """
 
 
@@ -34,15 +34,19 @@ class Split(_Row):
     denominator: int
 
 
-async def splits(ticker: str, start: dt.date | None = None, end: dt.date | None = None) -> list[Split]:
-    """The splits of one stock dated from start to end, oldest first. Source: FMP.
+async def splits(ticker: str | list[str], start: dt.date | None = None, end: dt.date | None = None) -> list[Split]:
+    """The splits of one or more stocks dated from start to end, oldest first. Source: FMP.
 
     ticker is the FMP ticker, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"). start and end
     are None for no limit: thus the default gives all the stored splits, also a declared split with a future date. A
     split gives numerator new shares for denominator old shares. A ticker with no stored split gives [], also a ticker
     that is not stored.
+
+    ticker can also be a list of tickers: one query reads them all. The result is one flat list, sorted by ticker and
+    then by date. A ticker of the list with no stored split gives no rows and no warning, also an unknown ticker: the
+    table cannot show the difference.
     """
     start, end = start or dt.date.min, end or dt.date.max
     _check_range(start, end)
-    key = _ticker(ticker) or ""
-    return [Split(ticker=key, **r) for r in await _read(_SPLITS_SQL, key, start, end)]
+    keys = [_ticker(t) or "" for t in (ticker if isinstance(ticker, list) else [ticker])]
+    return [Split(**r) for r in await _read(_SPLITS_SQL, keys, start, end)]

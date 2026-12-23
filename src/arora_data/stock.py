@@ -44,14 +44,17 @@ from arora_data.dates import today_et
 
 # shortcut: region 'us' is the only partition; add a region argument when the main repo loads a second region.
 _STOCK_SQL = """
-SELECT date, open, high, low, close, volume, split_factor, total_return_factor, currency, exchange
+SELECT ticker, date, open, high, low, close, volume, split_factor, total_return_factor, currency, exchange
   FROM market.daily_prices
- WHERE ticker = $1 AND region = 'us' AND date >= $2 AND date <= $3
- ORDER BY date
+ WHERE ticker = ANY($1) AND region = 'us' AND date >= $2 AND date <= $3
+ ORDER BY ticker, date
 """
 
-# Is the ticker stored at all? One index lookup, for the empty result only.
-_KNOWN_SQL = "SELECT 1 FROM market.daily_prices WHERE ticker = $1 AND region = 'us' LIMIT 1"
+# Which of these tickers are stored at all? One index lookup each (LATERAL with LIMIT 1), only for those with no bar.
+_KNOWN_SQL = """
+SELECT k.ticker FROM unnest($1::text[]) AS k(ticker)
+ CROSS JOIN LATERAL (SELECT 1 FROM market.daily_prices WHERE ticker = k.ticker AND region = 'us' LIMIT 1) AS stored
+"""
 
 
 class StockBar(_Row):
@@ -72,13 +75,20 @@ class StockBar(_Row):
     quote_date: dt.date | None
 
 
-async def stock(ticker: str, start: dt.date, end: dt.date | None = None, quote: str | None = None) -> list[StockBar]:
-    """Daily bars of one stock from start to end (default: today in US/Eastern), oldest first. Source: FMP.
+async def stock(ticker: str | list[str], start: dt.date, end: dt.date | None = None, quote: str | None = None
+                ) -> list[StockBar]:
+    """Daily bars of one or more stocks from start to end (default: today in US/Eastern), oldest first. Source: FMP.
 
     ticker is the FMP ticker, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"). The prices and
     volume are raw, as traded. Multiply by split_factor for split-adjusted prices, and also by total_return_factor for
     total-return prices. The factors are relative to the newest bar and change after each new split or dividend. A
     ticker that market.daily_prices does not hold raises ValueError. A stored ticker with no bar in the range gives [].
+
+    ticker can also be a list of tickers: one query reads them all, much faster than one call for each. The result is
+    one flat list, sorted by ticker and then by date. A ticker of the list that the table does not hold gives no bars,
+    and the call gives one warning that names each such ticker; when the table holds none of them, it raises ValueError.
+    A read stops after 5 seconds with an error: ask for the full history of hundreds of tickers in parts.
+
     quote is None (the stored prices) or a currency that forex() can price, for example "EUR" (any case): then open and
     close are in quote, and high and low are None. A bar with no rate in the 7 days up to it has no prices (a
     warning).
@@ -87,29 +97,37 @@ async def stock(ticker: str, start: dt.date, end: dt.date | None = None, quote: 
     end = end or today_et()
     _check_range(start, end)
     quote = await _fxconv.check_quote(quote, "prices")  # first, so a bad quote raises before the stock read
-    key = _ticker(ticker) or ""
-    rows = await _read(_STOCK_SQL, key, start, end)
-    if not rows and not await _read(_KNOWN_SQL, key):
-        raise ValueError(f"market.daily_prices has no ticker {ticker!r}")
+    given = ticker if isinstance(ticker, list) else [ticker]
+    keys = [_ticker(t) or "" for t in given]
+    rows = await _read(_STOCK_SQL, keys, start, end)
+    stored = {r["ticker"] for r in rows}
+    if no_bar := sorted(set(keys) - stored):
+        stored |= {r["ticker"] for r in await _read(_KNOWN_SQL, no_bar)}
+        unknown = [t for t, key in zip(given, keys, strict=True) if key not in stored]
+        text = f"market.daily_prices has no ticker {', '.join(map(repr, unknown))}"
+        if len(unknown) == len(given):
+            raise ValueError(text)
+        if unknown:
+            warnings.warn(f"{text}: no bars for {'it' if len(unknown) == 1 else 'them'}", stacklevel=2)
     if quote is None:
-        return [StockBar(ticker=key, **r, quote=None, quote_date=None) for r in rows]
+        return [StockBar(**r, quote=None, quote_date=None) for r in rows]
     fx = await _fxconv.read_rates({r["currency"] for r in rows}, quote, start, end)
     rate = {currency: _fxconv.rates(bars) for currency, bars in fx.items()}
-    bars, early = [], 0
+    bars, early = [], []
     for r in rows:
         if r["currency"] == quote:
-            bars.append(StockBar(ticker=key, **r, quote=quote, quote_date=None))
+            bars.append(StockBar(**r, quote=quote, quote_date=None))
             continue
         got = rate[r["currency"]](r["date"])
         if got is None:  # before the first rate, or after a gap of more than 7 days: the bar stays, with no prices
-            early += 1
+            early.append(r["ticker"])
             prices: dict = {"open": None, "close": None}
             day = None
         else:
             rate_open, rate_close, day = got
             prices = {"open": _fxconv.times(r["open"], rate_open), "close": _fxconv.times(r["close"], rate_close)}
-        bars.append(StockBar(ticker=key, **{**r, **prices, "high": None, "low": None}, quote=quote, quote_date=day))
+        bars.append(StockBar(**{**r, **prices, "high": None, "low": None}, quote=quote, quote_date=day))
     if early:
-        warnings.warn(f"{early} bars of {key} have no {quote} rate in the {_fxconv.MAX_CARRY.days} days up to their "
-                      "date: they have no prices", stacklevel=2)
+        warnings.warn(f"{len(early)} bars of {', '.join(dict.fromkeys(early))} have no {quote} rate in the "
+                      f"{_fxconv.MAX_CARRY.days} days up to their date: they have no prices", stacklevel=2)
     return bars

@@ -25,14 +25,15 @@ START, END = date(2020, 6, 1), date(2020, 7, 31)
 @pytest.fixture
 def db(monkeypatch):
     reads = []
-    stored = {"AAPL": BARS, "BRK-B": []}  # BRK-B is stored, with no bar in the range
+    stored = {"AAPL": BARS, "BRK-B": [], "MSFT": BARS[1:]}  # BRK-B is stored, with no bar in the range
 
     async def read(sql, *args):
         reads.append((sql, *args))
+        tickers = [t for t in stored if t in args[0]]
         if sql == stock._KNOWN_SQL:
-            return [{"?column?": 1}] if args[0] in stored else []
+            return [{"ticker": t} for t in tickers]
         assert sql == stock._STOCK_SQL
-        return [dict(b) for b in stored.get(args[0], [])]
+        return [{"ticker": t, **b} for t in tickers for b in stored[t]]
 
     monkeypatch.setattr(stock, "_read", read)
     return reads
@@ -41,30 +42,32 @@ def db(monkeypatch):
 def test_stock_gives_the_stored_bars_with_the_ticker(db):
     got = asyncio.run(stock.stock("AAPL", START, END))
     assert [b.model_dump() for b in got] == [{"ticker": "AAPL", **b, "quote": None, "quote_date": None} for b in BARS]
-    assert db == [(stock._STOCK_SQL, "AAPL", START, END)]
+    assert db == [(stock._STOCK_SQL, ["AAPL"], START, END)]
 
 
-def test_stock_sql_reads_one_ticker_in_the_us_region_in_the_range_oldest_first():
-    assert "WHERE ticker = $1 AND region = 'us' AND date >= $2 AND date <= $3" in stock._STOCK_SQL
-    assert stock._STOCK_SQL.rstrip().endswith("ORDER BY date")
-    assert "WHERE ticker = $1 AND region = 'us' LIMIT 1" in stock._KNOWN_SQL
+def test_stock_sql_reads_the_tickers_in_the_us_region_in_the_range_oldest_first():
+    assert "WHERE ticker = ANY($1) AND region = 'us' AND date >= $2 AND date <= $3" in stock._STOCK_SQL
+    assert stock._STOCK_SQL.rstrip().endswith("ORDER BY ticker, date")
+    assert "WHERE ticker = k.ticker AND region = 'us' LIMIT 1" in stock._KNOWN_SQL
 
 
 def test_stock_ticker_key(db):
     assert asyncio.run(stock.stock(" brk.b ", START, END)) == []
-    assert db[0] == (stock._STOCK_SQL, "BRK-B", START, END)
+    assert db[0] == (stock._STOCK_SQL, ["BRK-B"], START, END)
     assert {b.ticker for b in asyncio.run(stock.stock(" aapl ", START, END))} == {"AAPL"}
 
 
 def test_stock_default_end_is_today_in_eastern_time(db, monkeypatch):
     monkeypatch.setattr(stock, "today_et", lambda: date(2020, 9, 1))
     asyncio.run(stock.stock("AAPL", START))
-    assert db[0] == (stock._STOCK_SQL, "AAPL", START, date(2020, 9, 1))
+    assert db[0] == (stock._STOCK_SQL, ["AAPL"], START, date(2020, 9, 1))
 
 
 def test_stored_ticker_with_no_bar_in_the_range_gives_an_empty_list(db):
-    assert asyncio.run(stock.stock("BRK-B", START, END)) == []
-    assert db == [(stock._STOCK_SQL, "BRK-B", START, END), (stock._KNOWN_SQL, "BRK-B")]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a stored ticker is not an unknown one
+        assert asyncio.run(stock.stock("BRK-B", START, END)) == []
+    assert db == [(stock._STOCK_SQL, ["BRK-B"], START, END), (stock._KNOWN_SQL, ["BRK-B"])]
 
 
 @pytest.mark.parametrize("ticker", ["ZZZZ", "", None, 5])
@@ -72,6 +75,35 @@ def test_unknown_ticker_raises(db, ticker):
     with pytest.raises(ValueError, match=r"^market.daily_prices has no ticker "):
         asyncio.run(stock.stock(ticker, START, END))
     assert [sql for sql, *_ in db] == [stock._STOCK_SQL, stock._KNOWN_SQL]
+
+
+def test_a_list_gives_one_flat_list_with_one_read(db):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got = asyncio.run(stock.stock(["msft", " aapl "], START, END))
+    assert [(b.ticker, b.date) for b in got] == [("AAPL", BARS[0]["date"]), ("AAPL", BARS[1]["date"]),
+                                                 ("MSFT", BARS[1]["date"])]
+    assert db == [(stock._STOCK_SQL, ["MSFT", "AAPL"], START, END)]
+
+
+def test_a_list_names_each_unknown_ticker_in_one_warning_and_gives_the_other_bars(db):
+    with pytest.warns(UserWarning) as caught:
+        got = asyncio.run(stock.stock(["zzzz", "AAPL", "", "BRK.B"], START, END))
+    assert [str(w.message) for w in caught] == [
+        "market.daily_prices has no ticker 'zzzz', '': no bars for them"]  # not BRK-B: it is stored
+    assert [b.ticker for b in got] == ["AAPL", "AAPL"]
+    assert db[1:] == [(stock._KNOWN_SQL, ["", "BRK-B", "ZZZZ"])]
+    with pytest.warns(UserWarning, match="^market.daily_prices has no ticker 'ZZZZ': no bars for it$"):
+        assert asyncio.run(stock.stock(["ZZZZ", "BRK-B"], START, END)) == []
+
+
+def test_a_list_with_only_unknown_tickers_raises_and_names_them_all(db):
+    with pytest.raises(ValueError, match="^market.daily_prices has no ticker 'ZZZZ', 'YYYY'$"):
+        asyncio.run(stock.stock(["ZZZZ", "YYYY"], START, END))
+
+
+def test_an_empty_list_gives_an_empty_list(db):
+    assert asyncio.run(stock.stock([], START, END)) == []
 
 
 def test_start_after_end_raises_before_any_read(db):
@@ -98,6 +130,8 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
     assert before.close is not None and after.close is not None  # no quote: the stored prices
     assert Decimal("0.8") < after.close / (before.close * before.split_factor) < Decimal("1.2")  # the split, not a crash
     assert before.total_return_factor == after.total_return_factor < 1  # no quarter end between them, many after
+    both = asyncio.run(stock.stock(["MSFT", "AAPL"], date(2020, 6, 11), date(2020, 6, 16)))
+    assert both == bars + asyncio.run(stock.stock("MSFT", date(2020, 6, 11), date(2020, 6, 16)))
     newest = asyncio.run(stock.stock("MSFT", date(2026, 1, 1)))[-1]
     assert (newest.split_factor, newest.total_return_factor) == (1, 1)
     with pytest.raises(ValueError, match="market.daily_prices has no ticker"):
@@ -141,7 +175,7 @@ def test_a_quote_converts_open_and_close_with_the_carry_and_drops_high_and_low(d
         (r["volume"], r["split_factor"], r["total_return_factor"], "USD") for r in BARS]
     assert fx[0] == ["stored", ("USD", "EUR", START - timedelta(days=14), END),
                      ("USD", "EUR", date(1900, 1, 1), START - timedelta(days=15))]  # the window starts after START
-    assert db == [(stock._STOCK_SQL, "AAPL", START, END)]
+    assert db == [(stock._STOCK_SQL, ["AAPL"], START, END)]
 
 
 def test_a_bar_before_the_first_rate_stays_with_no_prices_and_a_warning(db, fx):
@@ -151,6 +185,13 @@ def test_a_bar_before_the_first_rate_stays_with_no_prices_and_a_warning(db, fx):
     assert [(b.date, b.open, b.close, b.quote_date, b.volume) for b in got] == [
         (date(2020, 6, 12), None, None, None, 1000000),
         (date(2020, 6, 15), Decimal("86.43"), Decimal("87.87"), date(2020, 6, 15), None)]
+
+
+def test_the_warning_of_a_list_names_each_ticker_with_no_rate_one_time(db, fx):
+    fx[1][:] = []
+    with pytest.warns(UserWarning, match="^3 bars of AAPL, MSFT have no EUR rate in the 7 days up to their date"):
+        got = asyncio.run(stock.stock(["AAPL", "MSFT"], START, END, quote="EUR"))
+    assert [(b.ticker, b.close) for b in got] == [("AAPL", None), ("AAPL", None), ("MSFT", None)]
 
 
 def test_a_bar_already_in_the_quote_stays_as_stored(db, fx):

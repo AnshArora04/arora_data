@@ -28,8 +28,8 @@ def _splits() -> list[dict]:
 async def _splits_read(sql: str, *args: object) -> list[dict]:
     if sql != splits._SPLITS_SQL:
         raise RuntimeError("synthetic data has no other splits read")
-    key, start, end = args
-    return [r for r in (_splits() if key in TICKERS else []) if start <= r["date"] <= end]
+    keys, start, end = args
+    return [{"ticker": t, **r} for t in TICKERS if t in keys for r in _splits() if start <= r["date"] <= end]
 
 
 def use() -> None:

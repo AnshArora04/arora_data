@@ -42,6 +42,7 @@ def write_env(tmp_path, monkeypatch, dsn):
     env = tmp_path / ".env"
     env.write_text(f"ARORA_READONLY_DSN={dsn}\n")
     monkeypatch.setattr(_db, "ENV_PATH", env)
+    monkeypatch.delenv("ARORA_READONLY_DSN", raising=False)
 
 
 @pytest.fixture
@@ -69,8 +70,29 @@ def test_dsn_accepts_readonly_user(tmp_path, monkeypatch, user):
 
 def test_dsn_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(_db, "ENV_PATH", tmp_path / ".env")
-    with pytest.raises(RuntimeError, match="not set"):
+    monkeypatch.delenv("ARORA_READONLY_DSN", raising=False)
+    with pytest.raises(RuntimeError, match="not set in the environment or in "):
         _db._dsn()
+
+
+def test_dsn_of_the_environment_wins_and_an_empty_one_does_not_count(tmp_path, monkeypatch):
+    in_file, in_env = (f"postgresql://readonly_user:pw@{host}:6543/postgres" for host in ("file", "environment"))
+    write_env(tmp_path, monkeypatch, in_file)
+    monkeypatch.setenv("ARORA_READONLY_DSN", in_env)
+    assert _db._dsn() == in_env
+    monkeypatch.setattr(_db, "ENV_PATH", tmp_path / "no.env")  # an installed package has no file
+    assert _db._dsn() == in_env
+    write_env(tmp_path, monkeypatch, in_file)
+    monkeypatch.setenv("ARORA_READONLY_DSN", "")
+    assert _db._dsn() == in_file
+
+
+def test_dsn_of_the_environment_must_be_readonly_user_too(tmp_path, monkeypatch):
+    write_env(tmp_path, monkeypatch, "postgresql://readonly_user:pw@host:6543/postgres")
+    monkeypatch.setenv("ARORA_READONLY_DSN", "postgresql://postgres:s3cret@host:6543/postgres")
+    with pytest.raises(RuntimeError, match="must log in as readonly_user") as err:
+        _db._dsn()
+    assert "s3cret" not in str(err.value)
 
 
 def test_fetch_is_read_only_with_timeout():

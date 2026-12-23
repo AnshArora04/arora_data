@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,9 +23,10 @@ _pools: dict[asyncio.AbstractEventLoop, asyncio.Task[asyncpg.Pool]] = {}
 
 
 def _dsn() -> str:
-    dsn = dotenv_values(ENV_PATH).get("ARORA_READONLY_DSN")
+    # The environment first: an installed package has no .env of its own next to it.
+    dsn = os.environ.get("ARORA_READONLY_DSN") or dotenv_values(ENV_PATH).get("ARORA_READONLY_DSN")
     if not dsn:
-        raise RuntimeError(f"ARORA_READONLY_DSN is not set in {ENV_PATH}")
+        raise RuntimeError(f"ARORA_READONLY_DSN is not set in the environment or in {ENV_PATH}")
     # The pooler's username form is readonly_user.<project-ref>.
     username = urlsplit(dsn).username or ""
     if username.split(".")[0] != "readonly_user":
