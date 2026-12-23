@@ -1,11 +1,11 @@
-"""Read-only checks of company_notes() against prod. Skipped when there is no .env. The asserts print no FMP values."""
+"""Read-only checks of company_notes() against prod. Skipped when there is no login. The asserts print no FMP values."""
 import datetime as dt
 
 import pytest
 
 from arora_data import _db, company_notes, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 
 async def _query(sql, *args):

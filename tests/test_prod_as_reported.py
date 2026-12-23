@@ -1,5 +1,5 @@
 """Read-only checks of as_reported.py against prod: the index of each read and the rows of the table. Skipped when there is no
-.env."""
+login."""
 import json
 from decimal import Decimal
 
@@ -7,7 +7,7 @@ import pytest
 
 from arora_data import _db, as_reported, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 
 async def _query(sql, *args):

@@ -1,12 +1,12 @@
 """Read-only checks of industry_pe_history() and industry_performance_history() against prod. Skipped when there is no
-.env. Each table has about 1.74M rows, thus each read here uses an index or a LIMIT."""
+login. Each table has about 1.74M rows, thus each read here uses an index or a LIMIT."""
 from datetime import date, timedelta
 
 import pytest
 
 from arora_data import _db, industry_history, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 FUNCTIONS = [(industry_history.industry_pe_history, industry_history._PE_SQL, "industry_pe_history", "pe"),
              (industry_history.industry_performance_history, industry_history._PERFORMANCE_SQL,

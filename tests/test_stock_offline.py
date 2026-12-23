@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from arora_data import forex, stock
@@ -97,6 +98,12 @@ def test_a_list_names_each_unknown_ticker_in_one_warning_and_gives_the_other_bar
         assert asyncio.run(stock.stock(["ZZZZ", "BRK-B"], START, END)) == []
 
 
+def test_a_double_ticker_gives_its_bars_one_time_and_its_name_one_time(db):
+    with pytest.warns(UserWarning, match="^market.daily_prices has no ticker 'ZZZZ': no bars for it$"):
+        got = asyncio.run(stock.stock(["AAPL", "ZZZZ", "aapl", "ZZZZ"], START, END))
+    assert [(b.ticker, b.date) for b in got] == [("AAPL", b["date"]) for b in BARS]
+
+
 def test_a_list_with_only_unknown_tickers_raises_and_names_them_all(db):
     with pytest.raises(ValueError, match="^market.daily_prices has no ticker 'ZZZZ', 'YYYY'$"):
         asyncio.run(stock.stock(["ZZZZ", "YYYY"], START, END))
@@ -104,6 +111,13 @@ def test_a_list_with_only_unknown_tickers_raises_and_names_them_all(db):
 
 def test_an_empty_list_gives_an_empty_list(db):
     assert asyncio.run(stock.stock([], START, END)) == []
+
+
+@pytest.mark.parametrize("ticker", [("AAPL",), {"AAPL"}, pl.Series(["AAPL"])], ids=["tuple", "set", "column"])
+def test_another_collection_than_a_list_raises_before_any_read(db, ticker):
+    with pytest.raises(TypeError, match=f"^ticker must be a str or a list, not {type(ticker).__name__}$"):
+        asyncio.run(stock.stock(ticker, START, END))
+    assert db == []
 
 
 def test_start_after_end_raises_before_any_read(db):

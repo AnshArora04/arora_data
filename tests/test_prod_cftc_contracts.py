@@ -1,11 +1,11 @@
-"""Read-only checks of cftc_contracts() against prod. Skipped when there is no .env. panels.cftc_contracts is small
+"""Read-only checks of cftc_contracts() against prod. Skipped when there is no login. panels.cftc_contracts is small
 (6,342 rows on 2026-12-20), thus a full read is permitted. panels.snapshots is big: only cftc_cot_series() reads it,
 with its skip scan of the primary key."""
 import pytest
 
 from arora_data import _db, cftc_contracts, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 _COLUMNS = ("dataset, contract_market_code AS contract, market_and_exchange_names, contract_market_name,"
             " commodity_name, contract_units, commodity_group_name, commodity_subgroup_name, first_date, last_date")

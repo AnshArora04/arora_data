@@ -7,7 +7,7 @@ of a ticker again after FMP changes it. stock() gives the rows as the table stor
 - Some histories are short or missing (Coverage proof of 2026-12-20, D1a and D1b). 47 active tickers start only in
   2026-10 to 2026-12, because they came in after the load of the full history. 21 active tickers start years after their
   first split-adjusted price, mostly after a merger or a symbol change, because FMP's raw series starts there. 165
-  delisted tickers have no bar: stock() raises ValueError for them.
+  delisted tickers have no bar: stock() raises ValueError for them, or gives a warning in a list with a stored ticker.
 - open, high, low, close and volume are the raw values of that day, before any split. Thus the raw close of a stock
   falls to about one quarter on the first day after a 4:1 split.
 - split_factor = split-adjusted close / raw close. total_return_factor = dividend-adjusted close / split-adjusted close.
@@ -38,7 +38,7 @@ import warnings
 from decimal import Decimal
 
 from arora_data import _fxconv
-from arora_data._readers import _check_range, _read, _ticker
+from arora_data._readers import _check_range, _read, _ticker, _tickers
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -87,6 +87,7 @@ async def stock(ticker: str | list[str], start: dt.date, end: dt.date | None = N
     ticker can also be a list of tickers: one query reads them all, much faster than one call for each. The result is
     one flat list, sorted by ticker and then by date. A ticker of the list that the table does not hold gives no bars,
     and the call gives one warning that names each such ticker; when the table holds none of them, it raises ValueError.
+    Another collection (a tuple, a set, a table column) raises TypeError.
     A read stops after 5 seconds with an error: ask for the full history of hundreds of tickers in parts.
 
     quote is None (the stored prices) or a currency that forex() can price, for example "EUR" (any case): then open and
@@ -96,19 +97,20 @@ async def stock(ticker: str | list[str], start: dt.date, end: dt.date | None = N
     """
     end = end or today_et()
     _check_range(start, end)
+    given = _tickers(ticker)
     quote = await _fxconv.check_quote(quote, "prices")  # first, so a bad quote raises before the stock read
-    given = ticker if isinstance(ticker, list) else [ticker]
     keys = [_ticker(t) or "" for t in given]
     rows = await _read(_STOCK_SQL, keys, start, end)
     stored = {r["ticker"] for r in rows}
     if no_bar := sorted(set(keys) - stored):
         stored |= {r["ticker"] for r in await _read(_KNOWN_SQL, no_bar)}
         unknown = [t for t, key in zip(given, keys, strict=True) if key not in stored]
-        text = f"market.daily_prices has no ticker {', '.join(map(repr, unknown))}"
+        names = dict.fromkeys(map(repr, unknown))  # each one time, as the caller wrote it
+        text = f"market.daily_prices has no ticker {', '.join(names)}"
         if len(unknown) == len(given):
             raise ValueError(text)
         if unknown:
-            warnings.warn(f"{text}: no bars for {'it' if len(unknown) == 1 else 'them'}", stacklevel=2)
+            warnings.warn(f"{text}: no bars for {'it' if len(names) == 1 else 'them'}", stacklevel=2)
     if quote is None:
         return [StockBar(**r, quote=None, quote_date=None) for r in rows]
     fx = await _fxconv.read_rates({r["currency"] for r in rows}, quote, start, end)

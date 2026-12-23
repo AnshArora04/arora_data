@@ -1,10 +1,10 @@
 """Read-only checks of grades.py against prod: the index of each read and the rows of the table. Skipped when there is
-no .env."""
+no login."""
 import pytest
 
 from arora_data import _db, grades, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 
 async def _query(sql, *args):

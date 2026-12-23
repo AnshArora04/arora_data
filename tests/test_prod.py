@@ -1,4 +1,4 @@
-"""Tiny read-only checks against prod. Skipped when there is no .env."""
+"""Tiny read-only checks against prod. Skipped when there is no login."""
 import json
 import os
 import re
@@ -20,7 +20,7 @@ from arora_data import sector  # market
 from arora_data import valuation  # market
 from arora_data import enterprise_values  # market
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 _INDEX_COLUMNS_SQL = """
 SELECT ARRAY(SELECT a.attname::text FROM unnest(x.indkey) WITH ORDINALITY k(n, o)

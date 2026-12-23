@@ -10,6 +10,7 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import warnings
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 
@@ -72,6 +73,16 @@ def _ticker(ticker: object) -> str | None:
     """The stored form of a ticker: no spaces at the ends, upper case, "." as "-" ("brk.b" is "BRK-B"). None for a
     value that is not a str."""
     return ticker.strip().upper().replace(".", "-") if isinstance(ticker, str) else None
+
+
+def _tickers(ticker: object) -> list:
+    """The ticker, or the list of tickers, that a caller gave, as a list. Another collection (a tuple, a set, a table
+    column) raises TypeError, because it would look like one ticker that is not stored."""
+    if isinstance(ticker, list):
+        return ticker
+    if isinstance(ticker, Iterable) and not isinstance(ticker, str):
+        raise TypeError(f"ticker must be a str or a list, not {type(ticker).__name__}")
+    return [ticker]
 
 
 def _ticker_forms(ticker: str) -> list[str]:

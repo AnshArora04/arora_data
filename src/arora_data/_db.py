@@ -22,16 +22,35 @@ CLOSE_TIMEOUT = 10  # seconds a graceful pool close may take before its connecti
 _pools: dict[asyncio.AbstractEventLoop, asyncio.Task[asyncpg.Pool]] = {}
 
 
-def _dsn() -> str:
+# The ValueError of a bad address can show the password, thus it never leaves this module.
+_BAD_ADDRESS = "ARORA_READONLY_DSN is not a valid address"
+
+
+def _found_dsn() -> str | None:
     # The environment first: an installed package has no .env of its own next to it.
-    dsn = os.environ.get("ARORA_READONLY_DSN") or dotenv_values(ENV_PATH).get("ARORA_READONLY_DSN")
+    return os.environ.get("ARORA_READONLY_DSN") or dotenv_values(ENV_PATH).get("ARORA_READONLY_DSN")
+
+
+def _dsn() -> str:
+    dsn = _found_dsn()
     if not dsn:
         raise RuntimeError(f"ARORA_READONLY_DSN is not set in the environment or in {ENV_PATH}")
     # The pooler's username form is readonly_user.<project-ref>.
-    username = urlsplit(dsn).username or ""
+    try:
+        username = urlsplit(dsn).username or ""
+    except ValueError:
+        raise RuntimeError(_BAD_ADDRESS) from None
     if username.split(".")[0] != "readonly_user":
         raise RuntimeError("ARORA_READONLY_DSN must log in as readonly_user")
     return dsn
+
+
+async def _login(dsn: str) -> asyncpg.Pool:
+    # min_size=1 logs in once up front, so a bad password fails once rather than once per waiting caller.
+    try:
+        return await asyncpg.create_pool(dsn, statement_cache_size=0, min_size=1, max_size=POOL_SIZE)
+    except ValueError:  # asyncpg reads the address again: a bad port, for example
+        raise RuntimeError(_BAD_ADDRESS) from None
 
 
 async def _pool() -> asyncpg.Pool:
@@ -41,9 +60,7 @@ async def _pool() -> asyncpg.Pool:
         del _pools[old]
     task = _pools.get(loop)
     if task is None:
-        # min_size=1 logs in once up front, so a bad password fails once rather than once per waiting caller.
-        create = asyncpg.create_pool(_dsn(), statement_cache_size=0, min_size=1, max_size=POOL_SIZE)
-        task = _pools[loop] = asyncio.ensure_future(create)
+        task = _pools[loop] = asyncio.ensure_future(_login(_dsn()))
     try:
         # shield: cancelling one waiter must not cancel the login the others share.
         return await asyncio.shield(task)

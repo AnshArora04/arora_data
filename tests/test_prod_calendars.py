@@ -1,4 +1,4 @@
-"""Read-only checks of the 4 calendar functions against prod. Skipped when there is no .env.
+"""Read-only checks of the 4 calendar functions against prod. Skipped when there is no login.
 
 Each read goes by an index: the primary key (symbol, date) or the index (date DESC). The symbols and dates come from
 prod at run time, thus no FMP value is in this file."""
@@ -8,7 +8,7 @@ import pytest
 
 from arora_data import _db, calendars, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 
 async def _query(sql, *args):

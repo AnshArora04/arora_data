@@ -1,4 +1,4 @@
-"""Read-only checks of fmp_insider_trades() against prod. Skipped when there is no .env. The asserts print no FMP
+"""Read-only checks of fmp_insider_trades() against prod. Skipped when there is no login. The asserts print no FMP
 values. Each query reads gov.insider_trades (a large table) only through its (symbol, transaction_date)
 index."""
 import datetime as dt
@@ -7,7 +7,7 @@ import pytest
 
 from arora_data import _db, fmp_insider as fi, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 
 async def _query(sql, *args):

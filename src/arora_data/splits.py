@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from arora_data._readers import _check_range, _read, _ticker
+from arora_data._readers import _check_range, _read, _ticker, _tickers
 from arora_data.catalog import _Row
 
 # The unique index (ticker, date) serves this read.
@@ -44,9 +44,9 @@ async def splits(ticker: str | list[str], start: dt.date | None = None, end: dt.
 
     ticker can also be a list of tickers: one query reads them all. The result is one flat list, sorted by ticker and
     then by date. A ticker of the list with no stored split gives no rows and no warning, also an unknown ticker: the
-    table cannot show the difference.
+    table cannot show the difference. Another collection (a tuple, a set, a table column) raises TypeError.
     """
     start, end = start or dt.date.min, end or dt.date.max
     _check_range(start, end)
-    keys = [_ticker(t) or "" for t in (ticker if isinstance(ticker, list) else [ticker])]
+    keys = [_ticker(t) or "" for t in _tickers(ticker)]
     return [Split(**r) for r in await _read(_SPLITS_SQL, keys, start, end)]

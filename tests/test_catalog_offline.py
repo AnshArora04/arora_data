@@ -1,6 +1,7 @@
 """Guard rails that need no database: every failure here means a bad query could reach prod."""
 import asyncio
 import contextlib
+import traceback
 from datetime import date
 
 import asyncpg
@@ -85,6 +86,26 @@ def test_dsn_of_the_environment_wins_and_an_empty_one_does_not_count(tmp_path, m
     write_env(tmp_path, monkeypatch, in_file)
     monkeypatch.setenv("ARORA_READONLY_DSN", "")
     assert _db._dsn() == in_file
+
+
+def test_an_address_that_cannot_be_read_raises_without_leaking_it(tmp_path, monkeypatch):
+    # A made-up login with a full-width at sign: the error of urlsplit() shows all of it.
+    write_env(tmp_path, monkeypatch, "postgresql://readonly_user:s3cret\uff20host:6543/postgres")
+    with pytest.raises(RuntimeError, match="^ARORA_READONLY_DSN is not a valid address$") as err:
+        _db._dsn()
+    assert "s3cret" not in "".join(traceback.format_exception(err.value))
+
+
+def test_a_bad_port_raises_without_its_text_and_is_not_cached(tmp_path, monkeypatch):
+    # asyncpg itself reads the port, before it opens a connection.
+    write_env(tmp_path, monkeypatch, "postgresql://readonly_user:pw@host:s3cret/postgres")
+
+    async def main():
+        with pytest.raises(RuntimeError, match="^ARORA_READONLY_DSN is not a valid address$") as err:
+            await _db._pool()
+        return err.value
+
+    assert "s3cret" not in "".join(traceback.format_exception(asyncio.run(main()))) and not _db._pools
 
 
 def test_dsn_of_the_environment_must_be_readonly_user_too(tmp_path, monkeypatch):

@@ -5,6 +5,7 @@ import warnings
 from datetime import date
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from arora_data import splits
@@ -59,6 +60,13 @@ def test_a_list_gives_one_flat_list_with_one_read_and_no_warning_for_a_ticker_wi
 @pytest.mark.parametrize("ticker", ["ZZZZ", "", None])
 def test_ticker_with_no_row_gives_an_empty_list(db, ticker):
     assert asyncio.run(splits.splits(ticker)) == []
+
+
+@pytest.mark.parametrize("ticker", [("AAPL",), {"AAPL"}, pl.Series(["AAPL"])], ids=["tuple", "set", "column"])
+def test_another_collection_than_a_list_raises_before_any_read(db, ticker):
+    with pytest.raises(TypeError, match=f"^ticker must be a str or a list, not {type(ticker).__name__}$"):
+        asyncio.run(splits.splits(ticker))
+    assert db == []
 
 
 def test_start_after_end_raises_before_any_read(db):

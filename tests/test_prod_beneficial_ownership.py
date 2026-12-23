@@ -1,4 +1,4 @@
-"""Read-only checks of beneficial_ownership() against prod. Skipped when there is no .env. The asserts print no FMP
+"""Read-only checks of beneficial_ownership() against prod. Skipped when there is no login. The asserts print no FMP
 values. Each query reads gov.beneficial_ownership (about 693,000 rows) only through its (symbol, filing_date) index."""
 import datetime as dt
 import warnings
@@ -7,7 +7,7 @@ import pytest
 
 from arora_data import _db, beneficial_ownership as bo, sync
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
 
 async def _query(sql, *args):

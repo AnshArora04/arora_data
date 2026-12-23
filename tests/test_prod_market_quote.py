@@ -1,4 +1,4 @@
-"""Read-only checks of the quote of enterprise_values(), dividends() and valuation() against prod. Skipped when there is no .env. The
+"""Read-only checks of the quote of enterprise_values(), dividends() and valuation() against prod. Skipped when there is no login. The
 tickers of the guards are found at run time: no stored value is named here."""
 import re
 import warnings
@@ -10,7 +10,7 @@ import pytest
 from arora_data import _db, _fxconv, dividends, enterprise_values as ev, ratios, stock, sync, valuation
 from arora_data.dates import today_et
 
-pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
+pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 CASES = [(ev.enterprise_values, ev._AMOUNTS), (dividends.dividends, dividends._AMOUNTS)]
 
 
