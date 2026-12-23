@@ -882,7 +882,8 @@ partial days (2,747 and 5 rows, against about 3,100 on the other days). Target:
 lost days cannot be read again (FMP gives no history).
 
 **2. Backend clean:** [ ] open: a freshness alarm for the snapshot table. [ ] open: reported_currency is wrong after FMP
-changes the currency of a company, until the next read of its statements.
+changes the currency of a company, until the next read of its statements. The rows written in those days keep the wrong
+currency.
 
 **3. Coverage proof:** [ ] a new proof after 2.
 

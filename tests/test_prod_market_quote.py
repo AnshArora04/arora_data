@@ -77,7 +77,8 @@ SELECT e.ticker, e.date FROM market.enterprise_values e
 def test_valuation_converts_a_company_with_another_currency():
     # The newest row with a currency other than USD: each amount times the rate of its date. The ratios stay.
     (row,) = query("SELECT ticker, date FROM market.valuation_snapshots WHERE reported_currency <> 'USD'"
-                   " AND date > $1 AND market_cap > 0 ORDER BY date DESC, ticker LIMIT 1", today_et() - timedelta(days=30))
+                   " AND date > $1 AND market_cap > 0 AND enterprise_value IS NOT NULL ORDER BY date DESC, ticker LIMIT 1",
+                   today_et() - timedelta(days=30))
     (stored,) = sync._sync(valuation.valuation)(row["ticker"], row["date"], row["date"])
     (usd,) = sync._sync(valuation.valuation)(row["ticker"], row["date"], row["date"], quote="USD")
     assert stored.reported_currency is not None and usd.quote_date is not None

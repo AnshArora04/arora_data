@@ -18,9 +18,11 @@ The table holds one row for each ticker and trading day: 401,017 rows of 3,699 t
 - reported_currency is that currency. The main repo stores it since 2026-12-22, when all income statements of the 2
   years before date have one currency. It is None on the older rows, with 2 currencies, with no statement, and when FMP
   converted the statements to USD but not the amounts. The main repo cannot find such a company when its exchange rate
-  is within 10 % of 1. Do not take None as USD.
+  is within 10 % of 1, or when price_to_sales, the sales, the close or the company profile is missing. Do not take None
+  as USD.
 - reported_currency can be wrong for some days after FMP changes the currency of a company, until the main repo reads
-  the statements again. The amounts are then in another currency than the label says.
+  the statements again. The amounts are then in another currency than the label says. The rows written in those days
+  keep the wrong currency.
 
 With quote (a currency that forex() can price), market_cap and enterprise_value are in quote: the stored amount times
 forex(reported_currency, quote) at the close of date, or of the latest earlier day, for at most 7 days; quote_date names
