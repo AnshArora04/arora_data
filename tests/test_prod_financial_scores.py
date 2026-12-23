@@ -31,9 +31,13 @@ def test_unknown_ticker_raises():
         sync._sync(financial_scores.financial_scores)("NOT-A-TICKER")
 
 
-def test_reported_currency_is_still_empty():
-    # The docstring says the column has no value; a value would need the column in the row.
-    assert query("SELECT count(reported_currency) AS n FROM reference.financial_scores")[0]["n"] == 0
+def test_reported_currency_is_the_stored_one_or_none():
+    # The main repo stores the currency since 2026-12-22. The other rows can have none: the test accepts both.
+    ticker = query("SELECT ticker FROM reference.financial_scores WHERE reported_currency IS NOT NULL"
+                   " ORDER BY date, ticker LIMIT 1")[0]["ticker"]
+    rows = query("SELECT date, reported_currency FROM reference.financial_scores WHERE ticker = $1 ORDER BY date", ticker)
+    got = [(r.date, r.reported_currency) for r in sync._sync(financial_scores.financial_scores)(ticker)]
+    assert got == [tuple(r) for r in rows] and any(currency for _, currency in got)
 
 
 @pytest.mark.parametrize("sql", [financial_scores._SCORES_SQL.replace("$2", "'2026-01-01'").replace("$3", "'2026-12-31'"),

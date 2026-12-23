@@ -21,6 +21,7 @@ SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 
 _SATURDAYS = [dt.date(2026, 4, 11) + dt.timedelta(weeks=w) for w in range(37)]
+_CURRENCY_FROM = dt.date(2026, 12, 12)  # made up: the older rows have no currency, as in the table
 
 
 def _rows(ticker: str) -> list[dict]:
@@ -40,7 +41,7 @@ def _rows(ticker: str) -> list[dict]:
         rows.append({"ticker": ticker, "date": day, "altman_z_score": z.quantize(Decimal("0.00000001")),
                      "piotroski_score": piotroski, "working_capital": working, "total_assets": assets,
                      "retained_earnings": retained, "ebit": ebit, "market_cap": cap, "total_liabilities": liabilities,
-                     "revenue": revenue})
+                     "revenue": revenue, "reported_currency": "USD" if day >= _CURRENCY_FROM else None})
     return rows
 
 

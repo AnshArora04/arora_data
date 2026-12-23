@@ -11,11 +11,12 @@ from arora_data import _db, financial_scores, industry
 
 D = dt.date
 FIELDS = ["ticker", "date", "altman_z_score", "piotroski_score", "working_capital", "total_assets",
-          "retained_earnings", "ebit", "market_cap", "total_liabilities", "revenue"]
+          "retained_earnings", "ebit", "market_cap", "total_liabilities", "revenue", "reported_currency"]
 ROWS = [{"ticker": "ZZ-B", "date": D(2026, 12, d), "altman_z_score": Decimal("3.1") if d != 12 else None,
          "piotroski_score": 7, "working_capital": Decimal(10), "total_assets": Decimal(100),
          "retained_earnings": Decimal(-5), "ebit": Decimal(8), "market_cap": Decimal(500),
-         "total_liabilities": Decimal(60), "revenue": Decimal(90)} for d in (5, 12, 19)]
+         "total_liabilities": Decimal(60), "revenue": Decimal(90),
+         "reported_currency": "TWD" if d == 19 else None} for d in (5, 12, 19)]
 
 
 @pytest.fixture

@@ -1467,12 +1467,12 @@ none; the Backend parser must store the 2 currencies.
 From 2026-04-11, one row for each weekly read.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_scores_proof.md` (PASS,
-2026-12-20). G1: reported_currency is NULL (a parser gap, for Backend). G2: 277 active tickers have no row. Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 43 (a proposal of Coverage). Open (Backend): the currency (0
-rows on 2026-12-22), and the active tickers with no row.
+2026-12-20). G1: reported_currency was NULL; the nightly load stores it since 2026-12-22, with no fill of the older rows. G2: 277 active tickers have no row. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 43 (a proposal of Coverage). Open (Backend): the
+active tickers with no row.
 
-**2. Backend clean:** [ ] open: G1, the parser does not store the currency (the fix is decided by the operator,
-2026-12-20).
+**2. Backend clean:** [ ] the parser stores the currency (2 rows on 2026-12-22). Open: a check after the first full
+weekend read.
 
 **3. Coverage proof:** [ ] a new proof after 1 and 2.
 
@@ -1480,8 +1480,11 @@ rows on 2026-12-22), and the active tickers with no row.
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Reuse check:** [x] uses `_readers`; no quote: the table has no currency in any row; the Backend parser must store
-it.
+**5. Reuse check:** [ ] uses `_readers`, and gives reported_currency (2026-12-22). A quote fits here: `forex()` and
+`_fxconv` can convert the 7 amounts at the close of date, as in `key_metrics()`. The 2 scores are ratios: never
+converted. Not built yet: each row before 2026-12-22 has no currency, and a quote raises ValueError for such a row. Before it is built:
+check that market_cap is in reported_currency (in `key_metrics()` 6 rows of 1 company are not). Limit: the statement
+values belong to an older day than date, thus the rate is not exact.
 
 **6. Human check:**
 
@@ -1791,16 +1794,19 @@ fact. No amounts.
 
 ## industry_pe_history() and industry_performance_history(): market/function_industry_pe_history.ipynb and market/function_industry_performance_history.ipynb
 
-The 2 tables hold 1,743,455 rows each on 2026-12-20, for 362 of the 426 industry and exchange pairs.
+The 2 tables hold about 1.7 million rows each, for 366 of the 435 industry and exchange pairs (2026-12-22, with the 3
+industries that the main repo added on that day).
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/industry_pe_history_proof.md` and
-`reports/coverage_2026-12-20/industry_performance_history_proof.md` (PASS, 2026-12-20). I1: holiday rows (the same
-fault as the sector tables, a re-sync for Backend: reports/sector_refetch_2026-12-20/INDUSTRY_PLAN.md); I2: AMEX gaps
+`reports/coverage_2026-12-20/industry_performance_history_proof.md` (PASS, 2026-12-20). I1: holiday rows.
+The 25 newer holidays are removed (2026-12-22, reports/sector_window_2026-12-22/w_holiday_rows_history.sql). Open: 1
+pair has rows on 109 older days with no trading (the pair is in the QA 2 message of 2026-12-22); I2: AMEX gaps
 about the 10th of each quarter month; I3: history from the 2026-06 full write (a risk, not measured). Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 63 and 64 (a proposal of Coverage). Open (Backend): the full
-re-fetch, as for the sector tables (I1 holiday rows, I3 old FMP values).
+re-fetch, as for the sector tables (I3, old FMP values).
 
-**2. Backend clean:** [ ] open: I1, the holiday rows.
+**2. Backend clean:** [ ] I1 is closed for the 25 newer holidays only (0 rows, 2026-12-22). Open: the 109 rows of 1
+pair in each of the 2 tables (the pair is in the QA 2 message of 2026-12-22).
 
 **3. Coverage proof:** [ ] a new proof after 1 and 2.
 

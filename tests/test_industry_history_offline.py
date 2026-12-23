@@ -69,16 +69,16 @@ def test_the_functions_name_fmp_as_the_source():
     assert all("Source: FMP" in (f.__doc__ or "") for f in (ih.industry_pe_history, ih.industry_performance_history))
 
 
-def test_the_industries_are_the_142_names_of_the_tables():
+def test_the_industries_are_the_145_names_of_the_tables():
     # The prod test compares the names with the tables; this checks the constant itself.
-    assert len(ih.INDUSTRIES) == len(set(ih.INDUSTRIES)) == len(ih._NAMES) == 142
+    assert len(ih.INDUSTRIES) == len(set(ih.INDUSTRIES)) == len(ih._NAMES) == 145
     assert {"Biotechnology", "REIT - Office", "Airlines, Airports & Air Services"} <= set(ih.INDUSTRIES)
     assert all(n == " ".join(n.split()) for n in ih.INDUSTRIES)
 
 
 @pytest.mark.parametrize("name", ["Semis", "", None, "Software-Application", "Technology"])
 def test_another_industry_raises_before_any_read(db, name):
-    with pytest.raises(ValueError, match=r"is not an industry: use a name of INDUSTRIES \(142 names\)$"):
+    with pytest.raises(ValueError, match=r"is not an industry: use a name of INDUSTRIES \(145 names\)$"):
         asyncio.run(ih.industry_pe_history(name, START, END))
     assert db == []
 

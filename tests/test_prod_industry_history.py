@@ -1,6 +1,6 @@
 """Read-only checks of industry_pe_history() and industry_performance_history() against prod. Skipped when there is no
 .env. Each table has about 1.74M rows, thus each read here uses an index or a LIMIT."""
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
@@ -35,6 +35,14 @@ def query(sql, *args):
 def test_the_industries_are_the_names_of_the_table(fn, sql, table, value):
     names = [r["industry"] for r in query(_NAMES_SQL.format(table=table))]
     assert len(names) == len(set(names)) and set(names) == set(industry_history.INDUSTRIES)
+
+
+@pytest.mark.parametrize(("fn", "sql", "table", "value"), FUNCTIONS)
+def test_the_newer_market_holidays_have_no_row(fn, sql, table, value):
+    # The docstring says so for each day after 2023-02-20, and a reader compounds average_change over all the rows.
+    for day in (date(2024, 5, 27), date(2025, 1, 9), date(2025, 12, 25), date(2026, 9, 7), date(2026, 11, 26)):
+        got = sync._sync(fn)("Biotechnology", day - timedelta(days=7), day + timedelta(days=7))
+        assert got and day not in {r.date for r in got}
 
 
 @pytest.mark.parametrize(("fn", "sql", "table", "value"), FUNCTIONS)

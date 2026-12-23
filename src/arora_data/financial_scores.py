@@ -12,9 +12,10 @@ financial_scores() gives the rows as the table stores them:
 - altman_z_score is FMP's Altman Z-score (None for 270 rows); piotroski_score is 0 to 9.
 - working_capital, total_assets, retained_earnings, ebit, total_liabilities and revenue are the statement values that
   FMP used, in the currency of the statements, and market_cap is in that currency too: for a foreign filer they are in
-  its own currency (for example TWD), not in USD. The table has a reported_currency column, but no row has a value in
-  it, thus the function leaves it out and cannot give the currency.
-- No quote: the currency is not stored.
+  its own currency (for example TWD), not in USD.
+- reported_currency is that currency, as FMP gives it. The main repo stores it since 2026-12-22: it is None on each
+  older row, and it can be None on a new row. Do not take None as USD.
+- No quote argument: too few rows have a currency now.
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ from arora_data.dates import today_et
 # The unique index on (ticker, date) serves both reads.
 _SCORES_SQL = """
 SELECT ticker, date, altman_z_score, piotroski_score, working_capital, total_assets, retained_earnings, ebit,
-       market_cap, total_liabilities, revenue
+       market_cap, total_liabilities, revenue, reported_currency
   FROM reference.financial_scores
  WHERE ticker = $1 AND date >= $2 AND date <= $3
  ORDER BY date
@@ -51,6 +52,7 @@ class FinancialScores(_Row):
     market_cap: Decimal | None
     total_liabilities: Decimal | None
     revenue: Decimal | None
+    reported_currency: str | None
 
 
 async def financial_scores(ticker: str, start: dt.date | None = None, end: dt.date | None = None) -> list[FinancialScores]:

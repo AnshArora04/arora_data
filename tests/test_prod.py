@@ -69,13 +69,9 @@ def test_every_selected_column_exists():
     assert selected - {(r["t"], r["c"]) for r in rows} == set()
 
 
-# Migration 155 of the main repo drops these 4 tables. Until it runs, prod still has them. Remove this set after it.
-_TO_DROP = {f"market.{kind}_{what}_snapshots" for kind in ("sector", "industry") for what in ("pe", "performance")}
-
-
 def test_described_tables_match_prod():
     live = {f"{s}.{t}" for s in catalog.SCHEMAS for t in live_tables(s)}
-    assert (live - _TO_DROP) ^ set(catalog.TABLES) == set()
+    assert live ^ set(catalog.TABLES) == set()
 
 
 @pytest.mark.parametrize("table", sorted(catalog.SERIES))

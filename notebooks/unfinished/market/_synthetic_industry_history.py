@@ -31,7 +31,7 @@ NO_AMEX = 0.5  # the share of industries with no AMEX rows
 @cache
 def _industry_days(name: str, exchange: str) -> tuple[tuple[dt.date, Decimal, Decimal], ...]:
     """(date, pe, average_change) of one industry on one exchange, oldest first. Only the pairs that a call reads are
-    kept: a notebook reads a few industries, not all 142."""
+    kept: a notebook reads a few industries, not all."""
     rng = random.Random(f"market.industry/{name}/{exchange}")  # noqa: S311 - made-up values, not security
     if exchange == "AMEX" and rng.random() < NO_AMEX:
         return ()
