@@ -901,7 +901,9 @@ values, row counts, order and the EV identity, 2026-12-20). Gap G1: the main rep
 thus no quarterly rows and no years before about 2016. Docstring note N1: for some companies the stock_price is never
 the close of its fiscal year end. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 18 (a proposal of
 Coverage). Open (Backend): the full FMP depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21), and
-quarterly rows.
+quarterly rows. The function gives only the annual rows; a period argument is a later step.
+The order for the quarterly rows: first the main repo applies migration 156 (the period column), then the annual filter
+goes on `main` of this repo, then the main repo loads the first quarterly row.
 
 **2. Backend clean:** [x] no open code finding in the Coverage report.
 
@@ -1012,7 +1014,8 @@ which key is money.
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/financial_ratios_proof.md` (PASS,
 2026-12-20). Gaps G1 (about 10 years only), G2 (no quarterly rows) and G3 (32 FMP fields not held). Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 26 (a proposal of Coverage). Open (Backend): G1, the full FMP
-depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterly rows; G3, the FMP fields not held.
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterly rows (the function gives only
+the annual rows; a period argument is a later step); G3, the FMP fields not held.
 
 **2. Backend clean:** [x] no open code finding in the Coverage report.
 
@@ -1054,7 +1057,8 @@ after the open items of 1 to 3.
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/key_metrics_proof.md` (PASS, 2026-12-20).
 The same gaps as financial_ratios: G1, G2 and G3 (8 FMP fields not held). Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 28 (a proposal of Coverage). Open (Backend): G1, the full FMP
-depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterly rows; G3, the FMP fields not held.
+depth (the FULL-DEPTH plan, decided by the operator on 2026-12-21); G2, quarterly rows (the function gives only
+the annual rows; a period argument is a later step); G3, the FMP fields not held.
 
 **2. Backend clean:** [x] no open code finding in the Coverage report.
 

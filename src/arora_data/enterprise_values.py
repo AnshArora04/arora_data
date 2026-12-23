@@ -1,11 +1,13 @@
 """The enterprise value of each company at the end of each fiscal year, with its parts. Source: FMP, via
 market.enterprise_values.
 
-The table holds one row for each ticker and date: 33,515 rows of 3,666 tickers on 2026-12-19, with dates from
-2006-12-31 to 2026-11-30. enterprise_values() gives the rows as the table stores them, with these rules:
+The table holds one row for each ticker, period ("annual" or "quarterly") and date. enterprise_values() gives only the
+annual rows: 33,515 rows of 3,666 tickers on 2026-12-19, with dates from 2006-12-31 to 2026-11-30. It gives them as the
+table stores them, with these rules:
 - date is the end of the fiscal year (for a 52-53 week year, for example the last Saturday of a month). Most tickers
-  have one row for each year, about 10 years. A ticker that changed its fiscal year end has 2 rows in that year (1,182
-  rows more than ticker-years).
+  have one row for each year, about 10 years. A few tickers have 2 rows in one calendar year. Rows 1 to 7 days apart
+  are one fiscal year stored two times (FMP corrected its date); the others mostly come from a change of the fiscal
+  year end.
 - stock_price and number_of_shares are adjusted for the splits up to the last write of the table: after a later 4:1
   split, an old price is the raw close divided by 4. stock_price is usually the split-adjusted close of the last
   trading day on or before date (162 of a sample of 181 rows, 2026-12-19), but not always, and for some companies
@@ -42,11 +44,11 @@ from arora_data import _fxconv
 from arora_data._readers import _check_range, _read, _ticker
 from arora_data.catalog import _Row
 
-# The unique index (ticker, date) serves this read.
+# The unique index (ticker, period, date) serves this read.
 _ENTERPRISE_VALUES_SQL = """
 SELECT date, stock_price, number_of_shares, market_capitalization, minus_cash, add_total_debt, enterprise_value
   FROM market.enterprise_values
- WHERE ticker = $1 AND date >= $2 AND date <= $3
+ WHERE ticker = $1 AND period = 'annual' AND date >= $2 AND date <= $3
  ORDER BY date
 """
 
@@ -62,7 +64,7 @@ SELECT e.date, e.stock_price,
          WHERE p.ticker = e.ticker AND p.region = 'us' AND p.currency = 'USD' AND p.date <= e.date AND p.date > e.date - 8
          ORDER BY p.date DESC LIMIT 1) AS usd_close
   FROM market.enterprise_values e
- WHERE e.ticker = $1 AND e.date >= $2 AND e.date <= $3
+ WHERE e.ticker = $1 AND e.period = 'annual' AND e.date >= $2 AND e.date <= $3
 """
 _SAME = Decimal("0.001")  # a stock_price this near the USD close is the USD close
 _AMOUNTS = _fxconv.Amounts(

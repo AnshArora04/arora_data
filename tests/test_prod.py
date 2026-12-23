@@ -1785,11 +1785,12 @@ def test_valuation_read_is_index_backed():
     assert "Seq Scan" not in plan and "valuation_snapshots_ticker_date_key" in plan, plan
 
 
-# market (Functions market): enterprise_values() reads market.enterprise_values through its unique index (ticker, date).
+# market (Functions market): enterprise_values() reads market.enterprise_values through its unique index
+# (ticker, period, date).
 def test_enterprise_values_is_the_table_and_its_parts_add_up():
     got = sync._sync(enterprise_values.enterprise_values)("aapl", date(2016, 1, 1), date(2020, 12, 31))
-    rows = query("SELECT * FROM market.enterprise_values WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2"
-                 " ORDER BY date", date(2016, 1, 1), date(2020, 12, 31))
+    rows = query("SELECT * FROM market.enterprise_values WHERE ticker = 'AAPL' AND period = 'annual'"
+                 " AND date >= $1 AND date <= $2 ORDER BY date", date(2016, 1, 1), date(2020, 12, 31))
     keep = ("date", "stock_price", "number_of_shares", "market_capitalization", "minus_cash", "add_total_debt",
             "enterprise_value")
     assert got and [r.model_dump(include=set(keep)) for r in got] == [{k: r[k] for k in keep} for r in rows]
@@ -1802,10 +1803,6 @@ def test_enterprise_values_is_the_table_and_its_parts_add_up():
 
 
 def test_enterprise_values_read_is_index_backed():
-    # Main repo migration 156 puts period in the unique key: one of the 2 keys is there, and the read uses it.
-    keys = {("ticker", "date"): "enterprise_values_ticker_date_key",
-            ("ticker", "period", "date"): "enterprise_values_ticker_period_date_key"}
-    cols = [tuple(r["cols"]) for r in query(_INDEX_COLUMNS_SQL, "market", "enterprise_values")]
-    (key,) = [name for columns, name in keys.items() if columns in cols]
+    assert ["ticker", "period", "date"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "enterprise_values")]
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {enterprise_values._ENTERPRISE_VALUES_SQL}", "AAPL", date.min, date.max))
-    assert "Seq Scan" not in plan and key in plan, plan
+    assert "Seq Scan" not in plan and "enterprise_values_ticker_period_date_key" in plan, plan

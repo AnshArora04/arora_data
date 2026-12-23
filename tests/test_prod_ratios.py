@@ -33,15 +33,15 @@ def test_ratios_read_the_index_and_give_every_column_but_the_load_columns(fn, sq
     assert f"{table}_ticker_" in plan and "Seq Scan" not in plan, plan
     columns = query("SELECT column_name::text AS c FROM information_schema.columns"
                     " WHERE table_schema = 'fundamentals' AND table_name = $1", table)
-    # Main repo migration 156 adds fiscal_quarter to the 2 annual tables: 0 in each annual row, thus not in the model.
-    added = {"fiscal_quarter"} if "period" in model.model_fields else set()
-    assert {r["c"] for r in columns} - set(model.model_fields) - added == {"id", "source", "ingested_at"}
+    # fiscal_quarter is 0 in each annual row, thus it is not in the model.
+    left = {"id", "source", "ingested_at"} | ({"fiscal_quarter"} if "period" in model.model_fields else set())
+    assert {r["c"] for r in columns} - set(model.model_fields) == left
 
 
 @pytest.mark.parametrize(("fn", "sql", "table", "model"), RATIOS)
 def test_ratios_give_the_rows_of_the_table_oldest_first(fn, sql, table, model):
     order = "fiscal_year" if "fiscal_year" in model.model_fields else "date"
-    annual = "AND period = 'annual'" if "period" in model.model_fields else ""  # quarterly rows come after 156
+    annual = "AND period = 'annual'" if "period" in model.model_fields else ""
     rows = query(f"SELECT * FROM fundamentals.{table} WHERE ticker = 'AAPL' {annual} ORDER BY {order}")  # noqa: S608 - constants only
     served = sync._sync(fn)(" aapl ")
     stored = [k for k in model.model_fields if k not in _fxconv.ADDED]

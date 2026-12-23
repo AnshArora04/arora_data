@@ -5,8 +5,9 @@ key_metrics and key_metrics_ttm.
 FMP data is not public: do not publish the rows.
 
 The tables on 2026-12-19 (all rows have source 'fmp'):
-- financial_ratios and key_metrics: 32,521 rows each, of 3,672 tickers. Only annual rows (period "annual"), fiscal
-  years 2006 to 2027, dates (the end of the fiscal year) from 2006-12-31 to 2026-11-30.
+- financial_ratios and key_metrics: 32,521 annual rows each, of 3,672 tickers, fiscal years 2006 to 2027, dates (the
+  end of the fiscal year) from 2006-12-31 to 2026-11-30. The tables can hold quarterly rows too (period "quarterly"):
+  the functions give only the annual rows.
 - financial_ratios_ttm and key_metrics_ttm: about 85,400 rows each, of 3,692 tickers, on 56 dates from 2026-04-11 to
   2026-12-19. The main repo adds a row for each ticker each week (most dates are a Sunday), thus a ticker has 30 rows
   at most. date is the day of the read, not the end of a fiscal period. reported_currency is None in all rows.

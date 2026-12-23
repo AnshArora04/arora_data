@@ -62,7 +62,7 @@ SELECT e.ticker, e.date FROM market.enterprise_values e
  CROSS JOIN LATERAL (SELECT close * split_factor AS usd FROM market.daily_prices p
                       WHERE p.ticker = e.ticker AND p.region = 'us' AND p.date <= e.date AND p.date > e.date - 8
                       ORDER BY p.date DESC LIMIT 1) p
- WHERE abs(e.stock_price / nullif(p.usd, 0) - 1) < 0.001""")
+ WHERE e.period = 'annual' AND abs(e.stock_price / nullif(p.usd, 0) - 1) < 0.001""")
     assert 0 < len(found) < 20  # 0: the data has no such row now, thus this test checks nothing
     for ticker in {r["ticker"] for r in found}:
         dropped = {r.date for r in quoted(ev.enterprise_values, ticker, "EUR") if r.enterprise_value is None}
@@ -95,10 +95,13 @@ def test_the_price_step_is_the_step_from_the_last_bar_before_the_ex_date():
 
 def test_the_currency_read_takes_only_usd_bars_and_only_1_currency_for_a_date():
     # The SQL of the function on made-up rows in place of its 3 tables. The newest bar is in CAD, thus it must not count.
+    # The quarterly rows must not count: each has another price or currency on the date of an annual row.
     made_up = """
-WITH ev(ticker, date, stock_price) AS (VALUES ('ZZ', date '2025-06-30', 9.0), ('ZZ', date '2025-12-31', 8.0)),
+WITH ev(ticker, date, period, stock_price) AS (VALUES ('ZZ', date '2025-06-30', 'annual', 9.0),
+       ('ZZ', date '2025-06-30', 'quarterly', 7.0), ('ZZ', date '2025-12-31', 'annual', 8.0)),
      km(ticker, date, period, reported_currency) AS (VALUES
        ('ZZ', date '2025-06-30', 'annual', 'CAD'), ('ZZ', date '2025-06-30', 'annual', 'CAD'),
+       ('ZZ', date '2025-06-30', 'quarterly', 'USD'),
        ('ZZ', date '2025-12-31', 'annual', 'CAD'), ('ZZ', date '2025-12-31', 'annual', 'USD')),
      px(ticker, date, region, currency, close, split_factor) AS (VALUES
        ('ZZ', date '2025-06-27', 'us', 'USD', 20.0, 0.5), ('ZZ', date '2025-06-30', 'us', 'CAD', 28.0, 0.5),

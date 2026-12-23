@@ -48,8 +48,10 @@ def test_enterprise_values_range_and_ticker_key(db):
                   (ev._ENTERPRISE_VALUES_SQL, "AAPL", date(2020, 1, 1), date.max)]
 
 
-def test_enterprise_values_sql_reads_one_ticker_in_the_range_oldest_first():
-    assert "WHERE ticker = $1 AND date >= $2 AND date <= $3" in ev._ENTERPRISE_VALUES_SQL
+def test_enterprise_values_sql_reads_the_annual_rows_of_one_ticker_in_the_range_oldest_first():
+    assert "WHERE ticker = $1 AND period = 'annual' AND date >= $2 AND date <= $3" in ev._ENTERPRISE_VALUES_SQL
+    assert "WHERE e.ticker = $1 AND e.period = 'annual' AND e.date >= $2 AND e.date <= $3" in ev._CURRENCY_SQL
+    assert "WHERE k.ticker = e.ticker AND k.period = 'annual' AND k.date = e.date" in ev._CURRENCY_SQL
     assert ev._ENTERPRISE_VALUES_SQL.rstrip().endswith("ORDER BY date")
 
 
