@@ -1,4 +1,4 @@
-"""Read-only checks of the quote of enterprise_values() and dividends() against prod. Skipped when there is no .env. The
+"""Read-only checks of the quote of enterprise_values(), dividends() and valuation() against prod. Skipped when there is no .env. The
 tickers of the guards are found at run time: no stored value is named here."""
 import re
 import warnings
@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from arora_data import _db, _fxconv, dividends, enterprise_values as ev, ratios, stock, sync
+from arora_data import _db, _fxconv, dividends, enterprise_values as ev, ratios, stock, sync, valuation
 from arora_data.dates import today_et
 
 pytestmark = pytest.mark.skipif(not _db.ENV_PATH.exists(), reason="no .env")
@@ -72,6 +72,19 @@ SELECT e.ticker, e.date FROM market.enterprise_values e
             metrics = sync._sync(ratios.key_metrics)(ticker, quote="EUR")
         assert {r.date for r in metrics if r.market_cap is None and r.enterprise_value is None} >= wrong
         assert any(r.working_capital is not None for r in metrics if r.date in wrong)
+
+
+def test_valuation_converts_a_company_with_another_currency():
+    # The newest row with a currency other than USD: each amount times the rate of its date. The ratios stay.
+    (row,) = query("SELECT ticker, date FROM market.valuation_snapshots WHERE reported_currency <> 'USD'"
+                   " AND date > $1 AND market_cap > 0 ORDER BY date DESC, ticker LIMIT 1", today_et() - timedelta(days=30))
+    (stored,) = sync._sync(valuation.valuation)(row["ticker"], row["date"], row["date"])
+    (usd,) = sync._sync(valuation.valuation)(row["ticker"], row["date"], row["date"], quote="USD")
+    assert stored.reported_currency is not None and usd.quote_date is not None
+    rate = {b.date: b.close for b in sync.forex(stored.reported_currency, "USD", row["date"] - timedelta(days=7), row["date"])}
+    assert usd.quote_date == max(rate)
+    want = {f: _fxconv.times(getattr(stored, f), rate[usd.quote_date]) for f in valuation._AMOUNTS.money}
+    assert usd.model_dump() == {**stored.model_dump(), **want, "quote": "USD", "quote_date": usd.quote_date}
 
 
 def test_most_dividends_of_large_payers_have_a_known_currency_from_2015():

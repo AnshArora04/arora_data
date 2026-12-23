@@ -1,4 +1,4 @@
-"""The quote of enterprise_values() and dividends(): the source of the currency, the 2 guards, the rows with no amounts and
+"""The quote of enterprise_values(), dividends() and valuation(): the source of the currency, the 2 guards, the rows with no amounts and
 the errors, with the database faked. The rows are made up."""
 import asyncio
 import warnings
@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from arora_data import _readers, dividends, enterprise_values as ev, forex
+from arora_data import _readers, dividends, enterprise_values as ev, forex, valuation
 
 # 1 EUR is 2 USD and 1 USD is 4 CAD at the close of each day in DAYS. A day after DAYS has no rate for 7 days or more.
 D1, D2, D3 = DAYS = [date(2024, 12, 31), date(2025, 6, 30), date(2025, 12, 31)]
@@ -32,7 +32,7 @@ def db(monkeypatch):
         return [_readers.PriceBar(date=d, open=Decimal(9), high=Decimal(9), low=close, close=close, volume=None, vwap=None,
                                   currency=None) for d in DAYS if start <= d <= end]
 
-    for module in (ev, dividends):
+    for module in (ev, dividends, valuation):
         monkeypatch.setattr(module, "_read", read)
     monkeypatch.setattr(forex, "_stored", pairs)
     monkeypatch.setattr(_readers, "_read_prices", prices)
@@ -132,8 +132,39 @@ def test_a_dividend_that_the_price_does_not_show_has_no_amount(db, quote):
         (None, None, Decimal("0.7"), quote, None)] * 3
 
 
+def snapshot(day, code):
+    return {"date": day, "trailing_pe": Decimal(12), "peg_ratio": None, "price_to_book": Decimal(2), "price_to_sales": Decimal(3),
+            "ev_to_ebitda": Decimal(4), "ev_to_revenue": Decimal(5), "enterprise_value": Decimal(50), "market_cap": Decimal(70),
+            "reported_currency": code}
+
+
+def test_valuation_converts_the_2_amounts_at_the_close_of_the_date(db):
+    tables, reads = db
+    tables[valuation._VALUATION_SQL] = [snapshot(D1, "EUR"), snapshot(D2, "CAD"), snapshot(D3, "USD")]
+    rows, warned = run(valuation.valuation("zz.b", quote=" usd "))
+    assert warned == []
+    assert [(r.date, r.enterprise_value, r.market_cap, r.reported_currency, r.quote, r.quote_date) for r in rows] == [
+        (D1, 100, 140, "EUR", "USD", D1), (D2, Decimal("12.5"), Decimal("17.5"), "CAD", "USD", D2), (D3, 50, 70, "USD", "USD", None)]
+    assert {(r.trailing_pe, r.peg_ratio, r.price_to_book, r.price_to_sales, r.ev_to_ebitda, r.ev_to_revenue) for r in rows} == {
+        (12, None, 2, 3, 4, 5)}  # a ratio has no currency
+    assert reads == [(valuation._VALUATION_SQL, "ZZ-B", date.min, date.max)]
+
+
+@pytest.mark.parametrize("quote", ["EUR", "USD"])
+def test_a_valuation_with_no_currency_or_no_rate_has_no_amounts(db, quote):
+    tables, _ = db
+    tables[valuation._VALUATION_SQL] = [snapshot(D1, None), snapshot(LATE, "CAD")]
+    rows, warned = run(valuation.valuation("ZZ-B", quote=quote))  # USD too: None does not mean USD
+    assert [text for text, _ in warned] == [
+        "1 valuations of ZZ-B have no reported_currency: their amounts are None",
+        f"1 valuations of ZZ-B have no {quote} rate in the 7 days up to their date: their amounts are None"]
+    assert [(r.enterprise_value, r.market_cap, r.trailing_pe, r.quote, r.quote_date) for r in rows] == [
+        (None, None, 12, quote, None)] * 2
+
+
 @pytest.mark.parametrize(("call", "sql"), [(ev.enterprise_values, ev._ENTERPRISE_VALUES_SQL),
-                                           (dividends.dividends, dividends._DIVIDENDS_SQL)], ids=["ev", "dividends"])
+                                           (dividends.dividends, dividends._DIVIDENDS_SQL),
+                                           (valuation.valuation, valuation._VALUATION_SQL)], ids=["ev", "dividends", "valuation"])
 def test_a_bad_quote_raises_before_the_read_and_no_rows_need_no_second_read(db, call, sql):
     tables, reads = db
     with pytest.raises(ValueError, match="or None for the stored amounts$"):

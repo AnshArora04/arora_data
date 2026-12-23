@@ -1257,6 +1257,12 @@ MUTATIONS = [
     ("valuation.py", "start, end = start or dt.date.min, end or dt.date.max", "start, end = start or dt.date.min, end or dt.date(2026, 12, 1)"),
     ("valuation.py", "    _check_range(start, end)\n", "    pass\n"),
     ("valuation.py", "Valuation(ticker=key, **r)", "Valuation(ticker=ticker, **r)"),
+    ("valuation.py", 'quote = await _fxconv.check_quote(quote, "amounts")', "quote = quote"),
+    ("valuation.py", "    if quote is not None:\n", "    if False:\n"),
+    ("valuation.py", '(("enterprise_value", "market_cap"), unknown', '(("market_cap",), unknown'),
+    ("valuation.py", '(("enterprise_value", "market_cap"), unknown', '(("enterprise_value",), unknown'),
+    ("valuation.py", ', unknown="have no reported_currency")', ")"),
+    ("valuation.py", "market_cap, reported_currency\n", "market_cap, 'USD' AS reported_currency\n"),
     # market (Functions market): enterprise_values().
     ("enterprise_values.py", 'key = _ticker(ticker) or ""', 'key = ticker or ""'),
     ("enterprise_values.py", 'quote = await _fxconv.check_quote(quote, "amounts")', "quote = quote"),

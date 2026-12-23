@@ -881,14 +881,17 @@ partial days (2,747 and 5 rows, against about 3,100 on the other days). Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 21 (a proposal of Coverage). No gap that a load can close: the
 lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table.
+**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table. [ ] open: reported_currency is wrong after FMP
+changes the currency of a company, until the next read of its statements.
 
 **3. Coverage proof:** [ ] a new proof after 2.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [ ] uses `_readers`. A quote waits for the operator (D4): the table has no currency column.
+**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote for the 2 amounts, with reported_currency of the
+row, which the main repo stores since 2026-12-22). A row with no currency gives no amounts and a warning. Ratios are
+never converted.
 
 **6. Human check:**
 

@@ -1773,8 +1773,8 @@ def test_valuation_is_the_table_on_trading_days():
     rows = query("SELECT * FROM market.valuation_snapshots WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2"
                  " ORDER BY date", start, end)
     keep = ("date", "trailing_pe", "peg_ratio", "price_to_book", "price_to_sales", "ev_to_ebitda", "ev_to_revenue",
-            "enterprise_value", "market_cap")
-    assert got and [r.model_dump(exclude={"ticker"}) for r in got] == [{k: r[k] for k in keep} for r in rows]
+            "enterprise_value", "market_cap", "reported_currency")
+    assert got and [r.model_dump(include=set(keep)) for r in got] == [{k: r[k] for k in keep} for r in rows]
     assert {r.date.weekday() for r in got} <= {0, 1, 2, 3, 4}  # MARKET-CLEAN c1: trading days only
     assert sync._sync(valuation.valuation)("ZZZZQ") == []
 
