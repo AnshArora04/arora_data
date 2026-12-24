@@ -35,7 +35,7 @@ def test_statements_as_reported_read_the_primary_key_and_every_column_but_the_lo
 def test_statements_as_reported_give_the_rows_of_the_table_with_data_as_decimals():
     rows = query("SELECT * FROM fundamentals.financial_statements_full_as_reported_quarterly WHERE ticker = 'AAPL'"
                  " ORDER BY fiscal_year, fiscal_quarter")
-    served = sync._sync(as_reported.statements_as_reported)(" aapl ", "full", "quarterly")
+    served = sync._sync(as_reported.usa_statements_as_reported)(" aapl ", "full", "quarterly")
     assert [r.model_dump() for r in served] == [
         {**{k: r[k] for k in as_reported.ReportedStatement.model_fields}, "data": json.loads(r["data"], parse_float=Decimal)}
         for r in rows]

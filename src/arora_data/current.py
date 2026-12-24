@@ -5,7 +5,7 @@ The information on the SEC web site is public information: a user can copy and d
 the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
 
 How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.3 and 3):
-- The filing list comes from filings.filings (as filings() gives it), with its item codes. Thus the items filter
+- The filing list comes from filings.filings (as usa_filings() gives it), with its item codes. Thus the items filter
   sends no SEC call.
 - For each filing: one call for the main document (its link is in filings.filings; for a row that links to the
   filing folder, up to 2000, the full submission text {accession}.txt). When SEC does not serve the stored link now
@@ -43,7 +43,7 @@ import warnings
 from functools import partial
 from html.parser import HTMLParser
 
-from arora_data import _readers, _sec, filings, industry
+from arora_data import _readers, _sec, usa_filings, usa_industry
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -210,7 +210,7 @@ async def _filing(ticker: str, row: dict, exhibits: bool) -> list[ReportPart]:
     return parts
 
 
-async def current_reports(ticker: str, start: dt.date, end: dt.date | None = None, items: list[str] | None = None,
+async def usa_current_reports(ticker: str, start: dt.date, end: dt.date | None = None, items: list[str] | None = None,
                           exhibits: bool = True) -> list[ReportPart]:
     """The items and EX-99 exhibits of the SEC Forms 8-K and 8-K/A of one company, filed from start to end (default:
     today in US/Eastern), oldest filing first. Source: SEC EDGAR, at call time.
@@ -234,8 +234,8 @@ async def current_reports(ticker: str, start: dt.date, end: dt.date | None = Non
         if isinstance(items, str) or not items or not good:
             raise ValueError(f"items {items!r}: give a list of item codes, for example ['2.02', '9.01']")
         asked = {c.strip() for c in items}
-    company = await industry.industry(ticker)
-    rows = _documents([r for r in await filings._filings(company.ticker, start, end, _FORMS)
+    company = await usa_industry.usa_industry(ticker)
+    rows = _documents([r for r in await usa_filings._filings(company.ticker, start, end, _FORMS)
                        if asked is None or asked & set(r["items"] or [])])
 
     # 4 = the open calls of _sec: no filing waits in a thread, thus after a refusal no more call starts (Q5).

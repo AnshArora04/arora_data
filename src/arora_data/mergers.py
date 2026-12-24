@@ -7,7 +7,7 @@ The table on 2026-12-19: 5,038 rows from 1994-01-10 to 2026-12-17, all from FMP.
 acquirer (symbol) about one target, with the link to the filing at SEC (for example an S-4). It is a list of
 filings, not of closed deals: one deal can have more than 1 row, and a deal that did not close stays in the list.
 
-mergers_acquisitions() gives the rows as the table stores them, with these rules:
+usa_mergers_acquisitions() gives the rows as the table stores them, with these rules:
 - transaction_date is the date of the filing, not the date of the deal. accepted_date is the time that SEC accepted
   the filing, as FMP gives it with no time zone (SEC uses US/Eastern). Before about 2001 its time is 00:00.
 - symbol is the ticker of the acquirer. 2,398 rows have an acquirer that is not in the platform's universe
@@ -61,7 +61,7 @@ class MergerFiling(_Row):
     link: str | None
 
 
-async def mergers_acquisitions(
+async def usa_mergers_acquisitions(
     ticker: str | None = None, start: dt.date | None = None, end: dt.date | None = None
 ) -> list[MergerFiling]:
     """The merger and acquisition filings with a transaction_date (the filing date) from start to end, both included,

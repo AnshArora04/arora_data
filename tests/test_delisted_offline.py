@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, delisted, industry
+from arora_data import _db, delisted, usa_industry
 
 D = dt.date
 OLD = {"symbol": "ZZ-B", "company_name": None, "exchange": "NYSE", "ipo_date": D(2001, 1, 2), "delisted_date": D(2024, 3, 1)}
@@ -90,4 +90,4 @@ def test_synthetic_mode_serves_made_up_delistings_and_blocks_the_database(monkey
     assert [r.delisted_date for r in asyncio.run(delisted.delisted_companies("zzdc.l"))] == [D(2026, 2, 3), D(2026, 8, 14)]
     assert [r.symbol for r in asyncio.run(delisted.delisted_companies(start=D(2026, 12, 20)))] == ["ZZDD-F"]
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

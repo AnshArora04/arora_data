@@ -6,9 +6,9 @@ The information on the SEC web site is public information: a user can copy and d
 the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
 
 How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.1 and 3):
-- The filing list of Forms 4 and 4/A comes from filings.filings (as filings() gives it). filings.filings has no Forms
+- The filing list of Forms 4 and 4/A comes from filings.filings (as usa_filings() gives it). filings.filings has no Forms
   3, 3/A, 5 or 5/A: their list comes from the SEC filing list of the company (the submissions JSON, kept for the day
-  in the disk cache, _sec.filing_index). It is read for the CIK of the ticker (industry()) and for each other CIK of
+  in the disk cache, _sec.filing_index). It is read for the CIK of the ticker (usa_industry()) and for each other CIK of
   its Form 4 rows (a ticker that changed its CIK, such as XOM).
 - The content of each filing is its XML at SEC: one call for each filing, at most 10 calls per second, then kept in
   the disk cache (_sec.py). An SEC filing never changes, thus a second call for the same dates sends no call. A first
@@ -37,7 +37,7 @@ import asyncio
 import datetime as dt
 from decimal import Decimal
 
-from arora_data import _form345, _readers, _sec, filings, industry
+from arora_data import _form345, _readers, _sec, usa_filings, usa_industry
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -107,7 +107,7 @@ async def _index(ticker: str, cik: str, start: dt.date, end: dt.date, forms: fro
     entries: list[tuple[str, str, dt.date, str]] = []
     if stored := [f for f in _STORED if f in forms]:
         entries += [(r["cik"], r["accession_number"], r["filed_date"], r["url"])
-                    for r in await filings._filings(ticker, start, end, stored)]
+                    for r in await usa_filings._filings(ticker, start, end, stored)]
     if listed := forms & _LISTED:
         for each in sorted({cik} | {e[0] for e in entries}):
             entries += [(r.cik, r.accession_number, r.filed_date, r.url)
@@ -147,7 +147,7 @@ def _rows(ticker: str, cik: str, filing: _form345.InsiderFiling) -> list[Insider
     return rows
 
 
-async def insider_trades(ticker: str, start: dt.date, end: dt.date | None = None,
+async def usa_insider_trades(ticker: str, start: dt.date, end: dt.date | None = None,
                          form: str | None = None) -> list[InsiderTrade]:
     """The lines of the SEC Forms 3, 4 and 5 of one company, filed from start to end (default: today in US/Eastern),
     oldest filing first. Source: SEC EDGAR, at call time.
@@ -166,7 +166,7 @@ async def insider_trades(ticker: str, start: dt.date, end: dt.date | None = None
     picked = form.strip().upper() if isinstance(form, str) else None
     if form is not None and picked not in _form345.FORMS:
         raise ValueError(f"form {form!r}: use one of {', '.join(sorted(_form345.FORMS))}")
-    company = await industry.industry(ticker)
+    company = await usa_industry.usa_industry(ticker)
     index = await _index(company.ticker, company.cik, start, end, frozenset({picked}) if picked else _form345.FORMS)
     urls = [_form345.raw_xml_url(url) for _, _, _, url in index]
     if missing := [acc for (_, acc, _, _), url in zip(index, urls, strict=True) if url is None]:

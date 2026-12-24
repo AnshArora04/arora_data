@@ -9,7 +9,7 @@ in the other). The tables on 2026-12-19, all rows from FMP:
 - gov.house_trading: 13,168 trades, transaction dates from 2017-08-21 to 2026-12-14. Before 2024 it has only a few rows
   each year (446 in 2024, 6,684 in 2025), thus it is not a full history of the House.
 
-congress_trades() gives the rows as the tables store them, with these rules:
+usa_congress_trades() gives the rows as the tables store them, with these rules:
 - transaction_date is the date of the trade. disclosure_date is the date of the report, often weeks later (the law
   permits 45 days, and some reports are late). Thus a recent period gets more rows when the reports come in.
 - amount is the range that the member discloses, as text (for example "$1,001 - $15,000"), not an amount. The House
@@ -74,7 +74,7 @@ class CongressTrade(_Row):
     link: str | None
 
 
-async def congress_trades(
+async def usa_congress_trades(
     chamber: str, ticker: str | None = None, start: dt.date | None = None, end: dt.date | None = None
 ) -> list[CongressTrade]:
     """The trades that members of one chamber disclosed, with a transaction date from start (default: the first) to

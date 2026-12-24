@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, industry, symbol_changes
+from arora_data import _db, usa_industry, symbol_changes
 
 D = dt.date
 FIRST = {"old_symbol": "ZZA", "new_symbol": "ZZ-B", "change_date": D(2026, 3, 2), "company_name": "Made-Up Inc."}
@@ -70,4 +70,4 @@ def test_synthetic_mode_serves_made_up_changes_and_blocks_the_database(monkeypat
     assert len(got) == 8
     assert [r.new_symbol for r in asyncio.run(symbol_changes.symbol_changes("zzsa"))] == ["ZZSB", "ZZSC"]
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

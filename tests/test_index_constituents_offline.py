@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, industry, index_constituents
+from arora_data import _db, usa_industry, index_constituents
 
 
 def selected(sql):
@@ -79,4 +79,4 @@ def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch,
     assert got and all(r.effective_date <= on and (r.removal_date is None or r.removal_date > on) for r in got)
     assert [r.ticker for r in got] == sorted(r.ticker for r in got)
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

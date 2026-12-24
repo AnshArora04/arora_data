@@ -80,7 +80,7 @@ def test_datetimes_keep_their_instant_shown_in_eastern():
 
 
 def test_list_and_dict_columns_keep_their_values():
-    from arora_data.events import Event
+    from arora_data.usa_events import Event
 
     def event(tickers, payload):
         return Event(provider="nhtsa", dataset="vehicle_recalls", event_uid="26V371000", event_date=date(2026, 6, 9),

@@ -1,4 +1,4 @@
-"""report_sections(): the index (filings.filings, one form), one row for each asked section, and the rules S1-S5 of
+"""usa_report_sections(): the index (filings.filings, one form), one row for each asked section, and the rules S1-S5 of
 reports/functions_onDemand_2026-12-18/PLAN.md, section 3. The database and the SEC transport are faked (conftest.py):
 no test sends a call to SEC or reads prod.
 
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _sec, filings, industry, sections, sync
+from arora_data import _sec, usa_filings, usa_industry, sections, sync
 from arora_data.frames import to_df
 
 FX = Path(__file__).parent / "fixtures" / "sec" / "10k"
@@ -63,7 +63,7 @@ def db(monkeypatch, sec):
         reads.append(("industry", ticker))
         if ticker.strip().upper() != "AAPL":
             raise ValueError(f"no company in filings.sec_companies or filings.filings has the ticker {ticker!r}")
-        return industry.CompanyIndustry(ticker="AAPL", cik="0000320193", name="Apple Inc.", sic_code="3571",
+        return usa_industry.CompanyIndustry(ticker="AAPL", cik="0000320193", name="Apple Inc.", sic_code="3571",
                                         industry_title=None, office=None, note=None)
 
     async def rows(ticker, start, end, forms):
@@ -71,15 +71,15 @@ def db(monkeypatch, sec):
         return [dict(r) for r in stored if r["ticker"] == ticker and start <= r["filed_date"] <= end
                 and r["form"] in forms]
 
-    monkeypatch.setattr(industry, "industry", company)
-    monkeypatch.setattr(filings, "_filings", rows)
+    monkeypatch.setattr(usa_industry, "usa_industry", company)
+    monkeypatch.setattr(usa_filings, "_filings", rows)
     sec.answers[MAIN] = [(200, {}, TEXT)]
     monkeypatch.setattr(sections, "today_et", lambda: dt.date(2026, 12, 18))
     return reads, stored
 
 
 def report(ticker="AAPL", start=START, end=END, **kw):
-    return asyncio.run(sections.report_sections(ticker, start, end, **kw))
+    return asyncio.run(sections.usa_report_sections(ticker, start, end, **kw))
 
 
 def test_a_10k_gives_the_five_sections_of_its_body_with_one_call(db, sec):
@@ -135,7 +135,7 @@ def test_an_unknown_ticker_and_bad_dates_raise(db):
 
 
 def test_the_end_defaults_to_today(db):
-    asyncio.run(sections.report_sections("AAPL", START))
+    asyncio.run(sections.usa_report_sections("AAPL", START))
     assert db[0][-1] == ("filings", "AAPL", START, dt.date(2026, 12, 18), ["10-K", "10-K405"])
 
 
@@ -310,7 +310,7 @@ def test_a_refusal_starts_no_more_sec_calls(db, sec, monkeypatch):
 
     async def run():
         with pytest.raises(ValueError, match="E1"):
-            await sections.report_sections("AAPL", START, END)
+            await sections.usa_report_sections("AAPL", START, END)
         refused = time.monotonic()
         await asyncio.sleep(0.5)  # the open calls end; a call that waits would start now
         return refused
@@ -325,7 +325,7 @@ def test_to_df_and_the_blocking_copy(db):
     assert df.columns == ["ticker", "accession_number", "form", "filed_date", "period_of_report", "part", "item",
                           "title", "text", "chars"]
     assert df["chars"].to_list() == [2_675]
-    assert sync.report_sections("AAPL", START, END, sections=["7a"])[0].item == "7A"
+    assert sync.usa_report_sections("AAPL", START, END, sections=["7a"])[0].item == "7A"
 
 
 def test_a_10k405_is_read_with_form_10k_and_keeps_its_form(db, sec):

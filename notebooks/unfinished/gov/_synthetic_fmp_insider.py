@@ -1,7 +1,7 @@
-"""Synthetic stand-ins for gov.insider_trades (FMP), so the fmp_insider_trades() notebook can be published without FMP
+"""Synthetic stand-ins for gov.insider_trades (FMP), so the usa_fmp_insider_trades() notebook can be published without FMP
 data.
 
-use() points fmp_insider_trades() at made-up transactions and blocks every other read of the database. The tickers
+use() points usa_fmp_insider_trades() at made-up transactions and blocks every other read of the database. The tickers
 are real tickers, so the notebook calls are the same with real data. The insiders, CIKs, dates, shares and prices are
 made up from a seeded random generator, thus they are the same on each run. Nothing here is FMP data.
 
@@ -58,7 +58,7 @@ async def _read(sql: str, *args) -> list[dict]:
 
 
 def use() -> None:
-    """Point fmp_insider_trades() at the synthetic transactions, unless ARORA_REAL_DATA=1, and print which data is in
+    """Point usa_fmp_insider_trades() at the synthetic transactions, unless ARORA_REAL_DATA=1, and print which data is in
     use."""
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)

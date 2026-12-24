@@ -1,4 +1,4 @@
-"""insider_trades(): the index (filings.filings for Forms 4 and 4/A, the SEC filing list for Forms 3 and 5), one row
+"""usa_insider_trades(): the index (filings.filings for Forms 4 and 4/A, the SEC filing list for Forms 3 and 5), one row
 for each line, and the rules I1-I3 of reports/functions_onDemand_2026-12-18/PLAN.md, section 3. The database and the
 SEC transport are faked (conftest.py): no test sends a call to SEC or reads prod.
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import filings, industry, insider
+from arora_data import usa_filings, usa_industry, insider
 from arora_data.frames import to_df
 
 FX = Path(__file__).parent / "fixtures" / "sec" / "form345"
@@ -52,7 +52,7 @@ def db(monkeypatch, sec):
         reads.append(("industry", ticker))
         if ticker.strip().upper() != "AMD":
             raise ValueError(f"no company in filings.sec_companies or filings.filings has the ticker {ticker!r}")
-        return industry.CompanyIndustry(ticker="AMD", cik="0000002488", name="ADVANCED MICRO DEVICES INC",
+        return usa_industry.CompanyIndustry(ticker="AMD", cik="0000002488", name="ADVANCED MICRO DEVICES INC",
                                         sic_code="3674", industry_title=None, office=None, note=None)
 
     async def rows(ticker, start, end, forms):
@@ -60,8 +60,8 @@ def db(monkeypatch, sec):
         return [dict(r) for r in stored if r["ticker"] == ticker and start <= r["filed_date"] <= end
                 and (forms is None or r["form"] in forms)]
 
-    monkeypatch.setattr(industry, "industry", company)
-    monkeypatch.setattr(filings, "_filings", rows)
+    monkeypatch.setattr(usa_industry, "usa_industry", company)
+    monkeypatch.setattr(usa_filings, "_filings", rows)
     recent = {"accessionNumber": [FORM5, AMD, FORM3], "form": ["5", "4", "3"],
               "filingDate": ["2026-08-21", "2026-08-18", "2026-08-20"], "reportDate": ["2026-08-14"] * 3,
               "primaryDocument": ["xslF345X05/form5.xml", "xslF345X05/wk-form4_1755.xml", "xslF345X02/form3.xml"]}
@@ -75,7 +75,7 @@ def db(monkeypatch, sec):
 
 
 def trades(ticker="AMD", start=START, end=END, form=None):
-    return asyncio.run(insider.insider_trades(ticker, start, end, form))
+    return asyncio.run(insider.usa_insider_trades(ticker, start, end, form))
 
 
 def test_a_form_4_gives_one_row_for_each_line_with_its_owner_and_footnote_texts(db, sec):
@@ -192,7 +192,7 @@ def test_a_refusal_starts_no_more_sec_calls(db, sec, monkeypatch):
 
     async def run():
         with pytest.raises(ValueError, match="C8"):
-            await insider.insider_trades("AMD", START, END, "4")
+            await insider.usa_insider_trades("AMD", START, END, "4")
         refused = time.monotonic()
         await asyncio.sleep(0.5)  # the open calls end; a call that waits would start now
         return refused
@@ -203,7 +203,7 @@ def test_a_refusal_starts_no_more_sec_calls(db, sec, monkeypatch):
 
 
 def test_the_dates_default_to_today_and_must_be_in_order(db):
-    assert asyncio.run(insider.insider_trades("AMD", START, form="4"))[0].filed_date == dt.date(2026, 8, 18)
+    assert asyncio.run(insider.usa_insider_trades("AMD", START, form="4"))[0].filed_date == dt.date(2026, 8, 18)
     assert db[0][-1] == ("filings", "AMD", START, dt.date(2026, 12, 18), ["4"])  # end: today in US/Eastern
     with pytest.raises(ValueError):
         trades(start=END, end=START)

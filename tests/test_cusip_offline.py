@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, cusip, industry
+from arora_data import _db, cusip, usa_industry
 
 SEC = {"cusip": "000000001", "ticker": "ZZ-B", "name": "MADE-UP INC", "security_class": "CL B", "exchange": None,
        "list_status": "", "list_quarter": "2026q2", "resolution": "anchor", "source": "sec"}
@@ -81,4 +81,4 @@ def test_synthetic_mode_serves_made_up_maps_and_blocks_the_database(monkeypatch,
     assert [(r.ticker, r.source) for r in brk] == [("BRK-B", "sec"), ("BRK/B", "openfigi")]
     assert [r.source for r in asyncio.run(cusip.cusip_tickers(brk[0].cusip))] == ["sec", "openfigi"]
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

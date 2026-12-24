@@ -6,7 +6,7 @@ the SEC. arora_data has no affiliation with the SEC, and the SEC does not endors
 
 How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.2, 2.1 and 3):
 - One SEC call for each company: data.sec.gov/api/xbrl/companyfacts/CIK##########.json, for the CIK of the ticker
-  (industry()). It is kept in the disk cache (_sec.py) until filings.filings has a newer filing with XBRL for that CIK
+  (usa_industry()). It is kept in the disk cache (_sec.py) until filings.filings has a newer filing with XBRL for that CIK
   (one indexed read); a CIK with no such filing gets a new file each day. Thus a second call sends no SEC call.
   Limit: a fact from a form that does not change the key (a DEF 14A or a 424B2), or an SEC update of the file after
   the key changed, comes only with the next filing with XBRL of that CIK, or with the next call after clear_sec_cache().
@@ -45,7 +45,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-from arora_data import _fxconv, _sec, forex, industry
+from arora_data import _fxconv, _sec, forex, usa_industry
 from arora_data._readers import _read
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
@@ -166,7 +166,7 @@ async def _in_quote(found: list[dict[str, Any]], quote: str) -> list[dict[str, A
     return [{k: v for k, v in r.items() if k != "_currency"} for r in rows]
 
 
-async def company_facts(ticker: str, tag: str | None = None, taxonomy: str | None = None,
+async def usa_company_facts(ticker: str, tag: str | None = None, taxonomy: str | None = None,
                         quote: str | None = None) -> list[Fact]:
     """The XBRL facts of one company: one row for each value of its SEC companyfacts JSON, in the order of the file.
     Source: SEC EDGAR, at call time.
@@ -184,7 +184,7 @@ async def company_facts(ticker: str, tag: str | None = None, taxonomy: str | Non
     ValueError with the rule id and the CIK.
     """
     quote = await _fxconv.check_quote(quote, "values")
-    company = await industry.industry(ticker)
+    company = await usa_industry.usa_industry(ticker)
     cik = company.cik
     version = await _newest_xbrl(company.ticker, cik) or today_et().isoformat()
     try:

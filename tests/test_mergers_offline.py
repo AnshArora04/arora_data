@@ -1,4 +1,4 @@
-"""mergers_acquisitions(): the ticker key, the date range and its defaults, the row fields and the SQL, with the database faked. The rows are made up: FMP data is not published."""
+"""usa_mergers_acquisitions(): the ticker key, the date range and its defaults, the row fields and the SQL, with the database faked. The rows are made up: FMP data is not published."""
 import asyncio
 import importlib
 import datetime as dt
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, industry, mergers
+from arora_data import _db, usa_industry, mergers
 
 
 def selected(sql):
@@ -33,32 +33,32 @@ def db(monkeypatch):
 
 
 def test_all_filings_with_no_limit(db):
-    got = asyncio.run(mergers.mergers_acquisitions())
+    got = asyncio.run(mergers.usa_mergers_acquisitions())
     assert [r.model_dump() for r in got] == [ROW]
     assert db == [(mergers._ALL_SQL, FIRST, LAST)]
 
 
 def test_ticker_and_range(db):
-    asyncio.run(mergers.mergers_acquisitions(" zz.b ", dt.date(2020, 1, 1), dt.date(2020, 12, 31)))
+    asyncio.run(mergers.usa_mergers_acquisitions(" zz.b ", dt.date(2020, 1, 1), dt.date(2020, 12, 31)))
     assert db == [(mergers._TICKER_SQL, dt.date(2020, 1, 1), dt.date(2020, 12, 31), "ZZ-B")]
 
 
 def test_one_side_of_the_range(db):
-    asyncio.run(mergers.mergers_acquisitions(start=dt.date(2020, 1, 1)))
-    asyncio.run(mergers.mergers_acquisitions("ZZTA", end=dt.date(2020, 1, 1)))
+    asyncio.run(mergers.usa_mergers_acquisitions(start=dt.date(2020, 1, 1)))
+    asyncio.run(mergers.usa_mergers_acquisitions("ZZTA", end=dt.date(2020, 1, 1)))
     assert db == [(mergers._ALL_SQL, dt.date(2020, 1, 1), LAST), (mergers._TICKER_SQL, FIRST, dt.date(2020, 1, 1), "ZZTA")]
 
 
 def test_start_after_end_raises(db):
     with pytest.raises(ValueError, match="^start must be on or before end$"):
-        asyncio.run(mergers.mergers_acquisitions(start=dt.date(2020, 1, 2), end=dt.date(2020, 1, 1)))
+        asyncio.run(mergers.usa_mergers_acquisitions(start=dt.date(2020, 1, 2), end=dt.date(2020, 1, 1)))
     assert db == []
 
 
 @pytest.mark.parametrize("ticker", ["", "  ", 5])
 def test_blank_ticker_raises_with_no_read(db, ticker):
     with pytest.raises(ValueError, match=r"^give a ticker"):
-        asyncio.run(mergers.mergers_acquisitions(ticker))
+        asyncio.run(mergers.usa_mergers_acquisitions(ticker))
     assert db == []
 
 
@@ -79,10 +79,10 @@ def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch,
 
     synthetic.use()
     assert capsys.readouterr().out == "Data: synthetic\n"
-    every = asyncio.run(mergers.mergers_acquisitions())
+    every = asyncio.run(mergers.usa_mergers_acquisitions())
     assert len(every) == 60 and [r.transaction_date for r in every] == sorted(r.transaction_date for r in every)
-    got = asyncio.run(mergers.mergers_acquisitions("msft", dt.date(2000, 1, 1), dt.date(2015, 12, 31)))
+    got = asyncio.run(mergers.usa_mergers_acquisitions("msft", dt.date(2000, 1, 1), dt.date(2015, 12, 31)))
     assert got and all("MSFT" in (r.symbol, r.targeted_symbol) for r in got)
     assert all(dt.date(2000, 1, 1) <= r.transaction_date <= dt.date(2015, 12, 31) for r in got)
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

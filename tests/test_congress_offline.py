@@ -1,4 +1,4 @@
-"""congress_trades(): the chamber, the ticker forms, the date range, the SQL that each read sends and the synthetic
+"""usa_congress_trades(): the chamber, the ticker forms, the date range, the SQL that each read sends and the synthetic
 switch, with the database faked. The rows are made up: FMP data is not published."""
 import asyncio
 import datetime as dt
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, congress, industry
+from arora_data import _db, congress, usa_industry
 from arora_data.dates import today_et
 
 ROW = {"symbol": "ZZTA", "member_id": "Z000001", "first_name": "A.", "last_name": "Person", "office": "Person, A.",
@@ -29,39 +29,39 @@ def db(monkeypatch):
 
 
 def test_ticker_read(db):
-    got = asyncio.run(congress.congress_trades("senate", " zzta ", dt.date(2026, 1, 1), dt.date(2026, 12, 1)))
+    got = asyncio.run(congress.usa_congress_trades("senate", " zzta ", dt.date(2026, 1, 1), dt.date(2026, 12, 1)))
     assert [t.model_dump() for t in got] == [ROW]
     assert db == [(congress._TICKER_SQL["senate"], ["ZZTA"], dt.date(2026, 1, 1), dt.date(2026, 12, 1))]
 
 
 @pytest.mark.parametrize("ticker", ["brk.b", "BRK-B", "brk/b"])
 def test_a_share_class_matches_its_3_forms(db, ticker):
-    asyncio.run(congress.congress_trades("house", ticker))
+    asyncio.run(congress.usa_congress_trades("house", ticker))
     assert db[0][1] == ["BRK-B", "BRK.B", "BRK/B"]
 
 
 def test_range_read_defaults_to_all_history_until_today(db):
-    asyncio.run(congress.congress_trades("house"))
+    asyncio.run(congress.usa_congress_trades("house"))
     assert db == [(congress._RANGE_SQL["house"], dt.date.min, today_et())]
 
 
 @pytest.mark.parametrize("chamber", ["Senate", "both", None])
 def test_unknown_chamber_raises(db, chamber):
     with pytest.raises(ValueError, match=r"^chamber must be one of senate, house, not "):
-        asyncio.run(congress.congress_trades(chamber))
+        asyncio.run(congress.usa_congress_trades(chamber))
     assert db == []
 
 
 @pytest.mark.parametrize("ticker", ["", "  ", 5])
 def test_blank_ticker_raises(db, ticker):
     with pytest.raises(ValueError, match=r"is not a ticker$"):
-        asyncio.run(congress.congress_trades("senate", ticker))
+        asyncio.run(congress.usa_congress_trades("senate", ticker))
     assert db == []
 
 
 def test_start_after_end_raises(db):
     with pytest.raises(ValueError, match="start must be on or before end"):
-        asyncio.run(congress.congress_trades("senate", None, dt.date(2026, 2, 1), dt.date(2026, 1, 1)))
+        asyncio.run(congress.usa_congress_trades("senate", None, dt.date(2026, 2, 1), dt.date(2026, 1, 1)))
     assert db == []
 
 
@@ -89,11 +89,11 @@ def test_synthetic_mode_serves_made_up_trades_and_blocks_the_database(monkeypatc
 
     _synthetic_congress.use()
     assert capsys.readouterr().out == "Data: synthetic\n"
-    senate = asyncio.run(congress.congress_trades("senate", None, dt.date(2026, 1, 1), dt.date(2026, 6, 30)))
+    senate = asyncio.run(congress.usa_congress_trades("senate", None, dt.date(2026, 1, 1), dt.date(2026, 6, 30)))
     assert senate and all(dt.date(2026, 1, 1) <= t.transaction_date <= dt.date(2026, 6, 30) for t in senate)
     assert [t.transaction_date for t in senate] == sorted(t.transaction_date for t in senate)
-    nvda = asyncio.run(congress.congress_trades("house", "nvda"))
+    nvda = asyncio.run(congress.usa_congress_trades("house", "nvda"))
     assert nvda and {t.symbol for t in nvda} == {"NVDA"}
-    assert {t.symbol for t in asyncio.run(congress.congress_trades("house", "BRK-B"))} == {"BRK-B", "BRK/B"}
+    assert {t.symbol for t in asyncio.run(congress.usa_congress_trades("house", "BRK-B"))} == {"BRK-B", "BRK/B"}
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

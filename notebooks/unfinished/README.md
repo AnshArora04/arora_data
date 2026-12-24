@@ -1,18 +1,18 @@
 # Unfinished notebooks
 
-This folder holds the notebooks of functions that are not finished. The function code and its tests are in the
-library, but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each
-notebook is in the folder of the prod schema of its table: `indicators/` (census, dbnomics and ici), `panels/`
-(cftc_cot and cftc_contracts), `filings/` (filings), `feeds/` (events), `holdings/` (fund_holdings and etf_holdings)
-and `ownership/` (institutional_holdings), `industry/` (industry), `market/` (stock, dividends, splits, sector_pe,
-sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
-`fundamentals/` (the statements, statements_as_reported, the ratios and key metrics, financial_growth, owner_earnings
-and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 13 reference
-functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price target
-functions and financial_ratings), `gov/` (beneficial_ownership, congress_trades and fmp_insider_trades), `events/`
-(earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
-transcripts_series), `news/` (news) and `sec_content/` (insider_trades, company_facts, current_reports and
-report_sections, the functions that read the content of SEC filings at call time).
+This folder holds the notebooks of functions that are not finished. The function code and its tests are in the library,
+but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each notebook is
+in the folder of the prod schema of its table: `indicators/` (usa_census, dbnomics and usa_ici), `panels/` (cftc_cot and
+cftc_contracts), `filings/` (usa_filings), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_etf_holdings)
+and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `market/` (stock, dividends, splits,
+sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
+`fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
+owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 13
+reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price target
+functions and financial_ratings), `gov/` (usa_beneficial_ownership, usa_congress_trades and usa_fmp_insider_trades),
+`events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
+transcripts_series), `news/` (news) and `sec_content/` (usa_insider_trades, usa_company_facts, usa_current_reports and
+usa_report_sections, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
 
@@ -98,17 +98,17 @@ needs a country rule in `dbnomics._AREA`; the prod test fails until it has one.
 
 **6. Human check:**
 
-## census() and census_series(): indicators/function_census.ipynb
+## usa_census() and usa_census_series(): indicators/function_usa_census.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/census.md`. Plan row: CEN-F. The board has no row for the Backend
 fixes yet.
 
 After CEN-ADD (the federal run of 2026-11-30), the 4 tables hold 59 series and 3,812 rows. All the rows are equal to
 the Census API (Coverage proof: `reports/coverage_2026-11-29/census_proof.md`). The BDS series hold 2023, the latest
-year of the API. Their `stale` is False: the BDS gives year Y about 2 years after Y ends, thus `census_series()` allows
+year of the API. Their `stale` is False: the BDS gives year Y about 2 years after Y ends, thus `usa_census_series()` allows
 850 days (2 years plus 120 days) for its publication, and 120 days for the other datasets (BDS-STALE, 2026-12-01).
-Before this fix, the 120 days made all 17 BDS series stale. The ASM ended upstream with 2021: `census_series()` gives
-`ended=True` for its series. `census()` gives no rows and one warning for an ended or a stale series (operator,
+Before this fix, the 120 days made all 17 BDS series stale. The ASM ended upstream with 2021: `usa_census_series()` gives
+`ended=True` for its series. `usa_census()` gives no rows and one warning for an ended or a stale series (operator,
 2026-12-20). Census keeps this rule: the shared rule of the other modules (18 months after 12-31 of the next year for
 an annual series) would hide the 17 BDS series, which are live (Control, 2026-12-20).
 
@@ -148,14 +148,14 @@ The operator can drop a gap in writing. FRED holds 12 Census series already (for
 - [ ] F (low, only with gaps 7 or 9). `geo="US"` is fixed in the code of both parsers.
 - [ ] G (low, only with gaps 7 or 8). The long parser keys on one code column.
 - [ ] H (low). The trade values are probably not seasonally adjusted, on a Census basis, but nobody confirmed this.
-      The `census()` docstring and the notebook say so. Backend must confirm it.
+      The `usa_census()` docstring and the notebook say so. Backend must confirm it.
 - [x] I (info). The upsert writes over revised values (the annual trade revision each June), and keeps no history.
       Dropped by the operator in writing, 2026-12-05.
 - [x] J (info). The pension year is the fiscal year of each government. The docstring and the notebook say so. Dropped
       by the operator in writing, 2026-12-05.
 - [x] K (info). The ASM shape (no 2017, `CEXTOT` stops at 2016) is the shape of the source. No fix is necessary.
       Dropped by the operator in writing, 2026-12-05.
-- [x] L (low). The API notice was in no attribution text. Done in `census()`: the docstring, the code comment and
+- [x] L (low). The API notice was in no attribution text. Done in `usa_census()`: the docstring, the code comment and
       the notebook have it.
 
 The conditional findings (D to G) close with their gaps. The low and info findings (H to K) close with a fix, or when
@@ -166,21 +166,21 @@ conditions 1 and 2. Interim proof: `reports/coverage_2026-12-20/main_census_proo
 Backend: gaps 3 to 10; target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 3.
 
 **4. Notebook, docstring and tests:** [x] the rerun and the update for the new data (2026-11-30). A new census
-table (for example for EITS) needs a new branch in `census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new
-dataset of an ended survey needs `census._ENDED`.
+table (for example for EITS) needs a new branch in `usa_census._SERIES_SQL` and in `_readers._VALUE_TABLES`. A new
+dataset of an ended survey needs `usa_census._ENDED`.
 
 **5. Reuse check:** [x] uses `_readers`. No quote: the unit is free text (D3).
 
 **6. Human check:**
 
-## ici() and ici_series(): indicators/function_ici.ipynb
+## usa_ici() and usa_ici_series(): indicators/function_usa_ici.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/ici.md`. Plan row: none on the board yet.
 
 On 2026-11-27 the table held 18 weekly series, some weeks behind ICI. In the weeks that were also in the
 operator's ICI file, all values were equal. The load of 2026-11-29 added the newer weeks (prod, 2026-12-05). The ICI
 file holds only the latest 20 weeks, and all of them are equal to the table. The older weeks are no longer in the ICI
-file, thus nobody can prove them now. `ici()` gives no rows and one warning for a stale series (operator,
+file, thus nobody can prove them now. `usa_ici()` gives no rows and one warning for a stale series (operator,
 2026-12-20). A series is stale 52 days after its latest week: 7 days to the end of the next week, plus
 45 days (the shared rule of Control, 2026-12-21; 14 days before).
 
@@ -197,7 +197,7 @@ its outputs: `tests/test_notebooks_offline.py` fails if you do.
 - [ ] 3. Weekly combined long-term fund flows and ETF net issuance: 9 series. Code first.
 - [ ] 4. Weekly long-term mutual fund flows: 9 main series and 12 detail series. Code first.
 - [ ] 5. Weekly ETF net issuance: not counted, mostly a subset of gap 3. Code first.
-- [ ] 6. Monthly taxable MMF portfolio holdings: not counted. Code first. `ofr()` has 42 monthly MMF series of OFR.
+- [ ] 6. Monthly taxable MMF portfolio holdings: not counted. Code first. `usa_ofr()` has 42 monthly MMF series of OFR.
 - [ ] 7. Monthly ETF assets, issuance and counts by type: from an HTML page only. Code first.
 - [ ] 8. Quarterly worldwide fund assets, the US retirement market and closed-end funds: not counted. Code first.
       The report gives it a low value.
@@ -207,7 +207,7 @@ The operator can drop a gap in writing.
 
 **2. Backend clean** (findings of the report):
 
-- [x] A (high). The licence text of the registry and of the `ici` provider row says "publicly released; reuse with
+- [x] A (high). The licence text of the registry and of the `usa_ici` provider row says "publicly released; reuse with
       attribution". The ICI terms say personal use only, no mirror, and reuse only with the permission of ICI. Closed:
       main repo e502805 (2026-11-29) changed the text (`reports/coverage_2026-12-20/main_ici_proof.md`).
 - [ ] B (high). `commercial_ok=False` stops only the scheduled sweep. `load_ici_file.py` writes to prod with no
@@ -220,10 +220,10 @@ The operator can drop a gap in writing.
 - [ ] E (low). The parser gives only the total net assets, not the `# Classes` cells, and the registry declares no
       series.
 - [ ] F (low). A holiday week can end on a Tuesday. `ici_expected_week` expects a Wednesday and sends a
-      false reminder. `ici()` does not move a date to a fixed weekday.
+      false reminder. `usa_ici()` does not move a date to a fixed weekday.
 - [x] G (info). The loader writes nothing when the newest week is already stored, thus it does not load a revision to
       an older week. Dropped by the operator in writing, 2026-12-05.
-- [x] H (info). The values are whole USD millions, thus the sums can differ by 1. The `ici()` docstring and the
+- [x] H (info). The values are whole USD millions, thus the sums can differ by 1. The `usa_ici()` docstring and the
       notebook say so. Dropped by the operator in writing, 2026-12-05.
 - [x] I (info). The download URL has the year 2025 in it. It is still the live link, and the main repo never fetches
       it. Dropped by the operator in writing, 2026-12-05.
@@ -315,7 +315,7 @@ caller can join.
 
 **6. Human check:**
 
-## filings() and filings_series(): filings/function_filings.ipynb
+## usa_filings() and usa_filings_series(): filings/function_usa_filings.ipynb
 
 Coverage report: `reports/coverage_2026-12-05/filings.md`. Earlier report: `reports/coverage_2026-11-24/sec_edgar.md`.
 Plan row: none on the board yet.
@@ -382,11 +382,11 @@ The operator can drop a gap in writing.
 - [x] J (info). The giant-table guards are safe after the statistics reset. Dropped by the operator in writing,
       2026-12-05.
 - [x] K (low, Functions, 2026-12-05). Only 2,643 of the 58,645 table pages are all-visible, and the table has no
-      vacuum or analyze on record. Thus the ticker list in `filings_series()` reads one table page for each ticker:
+      vacuum or analyze on record. Thus the ticker list in `usa_filings_series()` reads one table page for each ticker:
       0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it. Fixed by
       the VACUUM of FIL-ADD step P7 (2026-12-10 12:36 ET): 108,316 of 108,316 pages are all-visible
       (`reports/fil_add_147_2026-12-10/p7_after_out.txt`). The rows after the VACUUM brought the slow cold read back
-      (2026-12-22: 5,459 pages from disk, 3.4 s, and one timeout). Thus `filings_series()` reads the tickers in 5
+      (2026-12-22: 5,459 pages from disk, 3.4 s, and one timeout). Thus `usa_filings_series()` reads the tickers in 5
       parts at the same time, with the same rows and order.
 
 The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
@@ -399,12 +399,12 @@ rows have the legacy form "13F". Newest proof: `reports/coverage_2026-12-20/main
 FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
 acceptance time (P8-2).
 
-**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `industry()`: its CIK is the latest
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_industry()`: its CIK is the latest
 one only, wrong for old rows. No amounts.
 
 **6. Human check:**
 
-## events() and events_series(): feeds/function_events.ipynb
+## usa_events() and usa_events_series(): feeds/function_usa_events.ipynb
 
 Coverage report: `reports/coverage_2026-12-05/feeds.md`. Plan row: none on the board yet.
 
@@ -440,13 +440,13 @@ The operator can drop a gap in writing.
 - [ ] B (medium). NHTSA is frozen since 2026-06-28, and no alarm shows it: the freshness rule is for the whole table,
       and the FDA and SEC feeds keep it green.
 - [ ] C (low). The NHTSA matrix names `silverado` and `sierra` give 0 results. NHTSA sends an empty result as HTTP 400.
-- [ ] D (low). The SEC "enforcement" label is often wrong: 8 of 25 have no action. The `events()` docstring and the
+- [ ] D (low). The SEC "enforcement" label is often wrong: 8 of 25 have no action. The `usa_events()` docstring and the
       notebook say so.
-- [ ] E (low). The FDA `status` stops when a recall leaves the newest 100: all 561 say "Ongoing". The `events()`
+- [ ] E (low). The FDA `status` stops when a recall leaves the newest 100: all 561 say "Ongoing". The `usa_events()`
       docstring says so.
 - [ ] F (low). The UA of the SEC RSS fetch has a personal email address. Use the role address.
 - [ ] G (low). In 4 of 30 sampled NHTSA recalls, the API now gives a date 1 day after the stored date. The cause is
-      not known. The `events()` docstring says so.
+      not known. The `usa_events()` docstring says so.
 - [ ] H (info). No duplicate events.
 - [ ] I (info). The SEC release numbers have no gaps (2026-35 to 2026-122).
 - [ ] J (info). The job log counts the rows sent (124 each night), not the rows changed.
@@ -471,7 +471,7 @@ the loads of 2026-12-20 and 2026-12-21.
 
 **6. Human check:**
 
-## fund_holdings(), etf_holdings() and their series: holdings/function_holdings.ipynb
+## usa_fund_holdings(), usa_etf_holdings() and their series: holdings/function_holdings.ipynb
 
 Coverage report: `reports/coverage_2026-12-05/holdings.md`. Plan row: none on the board yet.
 
@@ -513,16 +513,16 @@ not a gap.
       The functions do not read this table.
 - [ ] E (low). No vacuum: `holdings.fund_disclosures` has 780,613 dead rows (the weekly job writes about 400K rows
       also when nothing changed), and `holdings.etf_holdings_history` has no vacuum and no analyze. This makes the
-      skip scan of `fund_holdings_series()` slow with a cold cache (3.5 s of the 5 s limit). 2026-12-22: the
+      skip scan of `usa_fund_holdings_series()` slow with a cold cache (3.5 s of the 5 s limit). 2026-12-22: the
       function reads in 5 parts now, thus the limit is no longer near; the vacuum is still open.
-- [ ] F (low). `holdings.fund_disclosures` has no accession number, filing date or form. The `fund_holdings()`
+- [ ] F (low). `holdings.fund_disclosures` has no accession number, filing date or form. The `usa_fund_holdings()`
       docstring says so.
 - [ ] G (low). `holdings.etf_holdings.shares_number` holds the face amount of the PA lines (#477).
 - [ ] H (low). One HTTP 429 on the SEC fund map fails the whole ETF run (11-30). Retry the map.
 - [ ] I (low). A code comment says that the ETF job is off, but it runs each night since 10-13.
 - [ ] J (info). The freshness rules read the whole table, thus they do not see the lag of one ETF.
 - [ ] K (info). The closed ETFs stay in the snapshot with no closed flag (205 with a newest date before 2026-07). The
-      `etf_holdings()` docstring says that `latest_date` shows it.
+      `usa_etf_holdings()` docstring says that `latest_date` shows it.
 - [ ] L (info). 29 ETFs have SEC rows with no date in `holdings.etf_holdings` (before migration 133). The functions
       do not give them.
 - [ ] M (info). The ledger is correct: the 11 errors are empty reports, and the 17 amended reports keep the
@@ -534,7 +534,7 @@ not a gap.
 The low and info findings (D to P) close with a fix, or when the operator drops them in writing.
 
 **3. Coverage proof:** [ ] a new proof after the Backend fixes and the new loads. Interim proof:
-`reports/coverage_2026-12-20/main_holdings_proof.md` (PASS, 2026-12-20; N1, `fund_holdings_series()` near the 5 s
+`reports/coverage_2026-12-20/main_holdings_proof.md` (PASS, 2026-12-20; N1, `usa_fund_holdings_series()` near the 5 s
 timeout, is fixed: it reads the reports in 5 parts at the same time). Waits for Backend (gap 2) and a decision on gap
 3 (the deep history); target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 8.
 
@@ -545,7 +545,7 @@ The notebook has no quote cell: it shows real SEC data, and a converted value wo
 
 **6. Human check:**
 
-## institutional_holdings() and institutional_holdings_series(): ownership/function_ownership.ipynb
+## usa_institutional_holdings() and usa_institutional_holdings_series(): ownership/function_ownership.ipynb
 
 Coverage report: `reports/coverage_2026-12-06/ownership.md`. Plan row: none on the board yet.
 
@@ -574,7 +574,7 @@ notebook shows real values.
 - [ ] 7. The summary quarter 2026-09-30: the SEC has not published its data set (01sep2026 to 30nov2026). The weekly
       job loads it after the SEC publishes it.
 
-The operator can drop a gap in writing. A full SEC rebuild of the FMP quarters of `institutional_holdings` (about
+The operator can drop a gap in writing. A full SEC rebuild of the FMP quarters of `usa_institutional_holdings` (about
 3,700 filer quarters) is possible, but the report does not rank it as a gap.
 
 **2. Backend clean** (findings of the report):
@@ -615,7 +615,7 @@ shows real SEC data, and a converted value would publish an FMP rate.
 
 **6. Human check:**
 
-## industry() and industries(): industry/function_industry.ipynb
+## usa_industry() and usa_industries(): industry/function_usa_industry.ipynb
 
 Coverage report: `reports/coverage_2026-12-09/industry.md`. Plan row: IND-F.
 
@@ -623,7 +623,7 @@ Coverage report: `reports/coverage_2026-12-09/industry.md`. Plan row: IND-F.
 industry title and its SEC office. The main repo loaded it from the SEC on 2026-12-06 (SIC-SEC; before, the rows came
 from FMP) and reads it again each Saturday. The SIC code of each company is in `filings.sec_companies`, which the
 nightly filings poll fills. On 2026-12-11 it holds 3,592 CIKs: 3,526 with a SIC code and 3,458 with tickers.
-`industry()` finds the CIK of a ticker in the tickers of `filings.sec_companies` first (the highest CIK if 2 rows
+`usa_industry()` finds the CIK of a ticker in the tickers of `filings.sec_companies` first (the highest CIK if 2 rows
 hold it), else it takes the CIK of the latest filing of the ticker in `filings.filings`. The functions read only the
 SEC rows. SEC data is public, thus the notebook shows real values.
 
@@ -635,24 +635,24 @@ SEC rows. SEC data is public, thus the notebook shows real values.
 - [x] 3. The SIC code of a polled ticker with no in-scope filing (PFBC, TLWR, VRSA; gap 1, finding A). Main repo
       #356 and #357 store the SEC tickers in `filings.sec_companies`, and arora_data reads them first (2026-12-11).
 - [ ] 4. Renamed tickers (BKH, KPTI, RLYB; gap 2, finding B). 2026-12-22: the 3 are inactive in the registry
-      (`industry()` still finds BKH through its filings). Still open: 15 active tickers in no
+      (`usa_industry()` still finds BKH through its filings). Still open: 15 active tickers in no
       `filings.sec_companies` row (`reports/coverage_2026-12-20/main_industry_proof.md`, N1).
 - Not available from SEC: a SIC code for BDCs, closed-end funds and banks that file with their bank regulator (63
   CIKs, 74 tickers on 2026-12-09), for example PFBC (Preferred Bank). SEC gives `sic` "" or "0000", and
-  `industry()` gives `sic_code` None. Also not available: SIC history (SEC gives only the current SIC) and NAICS codes.
+  `usa_industry()` gives `sic_code` None. Also not available: SIC history (SEC gives only the current SIC) and NAICS codes.
 - Not desired unless the operator asks: company counts over all SEC filers.
 
 **2. Backend clean** (findings of the report):
 
 - [x] A (medium). No ticker to CIK link except `filings.filings`. Fixed: main repo #356 (migration 150) and #357 store
-      the SEC tickers; arora_data `industry()` reads them first, with `filings.filings` as the fallback.
+      the SEC tickers; arora_data `usa_industry()` reads them first, with `filings.filings` as the fallback.
 - [ ] B (medium). Renamed registry tickers stay active, and the poll skips them. 2026-12-22: the 3 tickers of the
       report are inactive now; the general rule for renames is not built.
 - [x] C (low). A missing `sic` key wipes the stored code. Main repo #357 says that it fixes this; not yet checked.
       Checked in the code by Coverage (`reports/coverage_2026-12-20/main_industry_proof.md`): fixed.
-- [ ] D (low). `sec_companies` rows never leave, so `industries()` counts keep CIKs of tickers that left.
+- [ ] D (low). `sec_companies` rows never leave, so `usa_industries()` counts keep CIKs of tickers that left.
 - [ ] E, F, G (info).
-- [x] H (low, Functions). The `industry.py` text: the docstrings, the note and the `ValueError` text now give the
+- [x] H (low, Functions). The `usa_industry.py` text: the docstrings, the note and the `ValueError` text now give the
       real state (2026-12-11).
 
 **3. Coverage proof:** [ ] a Coverage proof after the findings are closed. Interim proof:
@@ -666,7 +666,7 @@ SEC rows. SEC data is public, thus the notebook shows real values.
 
 **6. Human check:**
 
-## insider_trades(): sec_content/function_insider_trades.ipynb
+## usa_insider_trades(): sec_content/function_usa_insider_trades.ipynb
 
 Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P2). No table: the function reads the
 content of each Form 3, 4 and 5 from SEC at call time (operator decision of 2026-12-18), with the main repo's parser
@@ -690,12 +690,12 @@ one deviation (the owners in CIK order, not in the filing order) is closed in 21
 owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
 the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169).
 
-**5. Reuse check:** [x] uses `filings()`, `industry()` and `_sec`. No quote: the form has no currency field; an SEC
+**5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. No quote: the form has no currency field; an SEC
 text that sets the currency would make it known. Does not use `stock()` or `splits()`: the rows are as filed.
 
 **6. Human check:**
 
-## company_facts(): sec_content/function_company_facts.ipynb
+## usa_company_facts(): sec_content/function_usa_company_facts.ipynb
 
 Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P3, rules X1-X6). No table: the function
 reads the SEC companyfacts JSON of one company at call time (operator decision of 2026-12-18), one call for each
@@ -719,13 +719,13 @@ closed in this change.
 cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
 are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18.
 
-**5. Reuse check:** [x] uses `industry()`, `_read`, `_sec`, `forex()` and `_fxconv` (quote, operator decision D1 of
+**5. Reuse check:** [x] uses `usa_industry()`, `_read`, `_sec`, `forex()` and `_fxconv` (quote, operator decision D1 of
 2026-12-22: value stays as filed, and quote_value has the amount at the close of end). The notebook has no quote cell:
 it shows real SEC data, and a converted value would publish an FMP rate.
 
 **6. Human check:**
 
-## current_reports(): sec_content/function_current_reports.ipynb
+## usa_current_reports(): sec_content/function_usa_current_reports.ipynb
 
 Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P4, rules E1-E5). No table: the function
 reads the main document, the filing header and each EX-99 exhibit of each 8-K at call time (operator decision of
@@ -747,11 +747,11 @@ code and the offline tests are in P4 (no SEC call). Test fixtures: the real main
 0000320193-26-000024 and the real filing header of the BRC 8-K 0001213900-26-125525. The AAPL filing header is
 HAND-MADE (an SEC call for the real file was not made).
 
-**5. Reuse check:** [x] uses `filings()` and `_sec`. Text only, no amounts.
+**5. Reuse check:** [x] uses `usa_filings()` and `_sec`. Text only, no amounts.
 
 **6. Human check:**
 
-## report_sections(): sec_content/function_report_sections.ipynb
+## usa_report_sections(): sec_content/function_usa_report_sections.ipynb
 
 Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P5, rules S1-S5; scope: answer Q8). No
 table: the function reads the main document of each 10-K or 10-Q at call time (operator decision of 2026-12-18). The
@@ -770,7 +770,7 @@ after the pilot. Interim proof on 1 saved 10-K: `reports/coverage_2026-12-20/mai
 code and the offline tests are in P5 (no SEC call). Test fixture: the real main document of the AAPL 10-K
 0000320193-26-000026. The 10-Q, the EX-13 and the plain-text cases are HAND-MADE (no real file is on disk).
 
-**5. Reuse check:** [x] uses `filings()` and `_sec`. Text only, no amounts.
+**5. Reuse check:** [x] uses `usa_filings()` and `_sec`. Text only, no amounts.
 
 **6. Human check:**
 
@@ -989,7 +989,7 @@ the closing rate of the period end (D5).
 
 **6. Human check:**
 
-## statements_as_reported(): fundamentals/function_statements_as_reported.ipynb
+## usa_statements_as_reported(): fundamentals/function_usa_statements_as_reported.ipynb
 
 The 8 as-reported tables, about 3,300 tickers on 2026-12-19, fiscal years from 2009.
 
@@ -1331,12 +1331,12 @@ load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [x] uses `_read`. Does not use `company_profiles()` or `industry()` for the empty sector and CIK
+**5. Reuse check:** [x] uses `_read`. Does not use `company_profiles()` or `usa_industry()` for the empty sector and CIK
 of past members: that gives the values of today, or of another company. No amounts.
 
 **6. Human check:**
 
-## company_notes(): reference/function_company_notes.ipynb
+## usa_company_notes(): reference/function_usa_company_notes.ipynb
 
 2,862 rows of 895 tickers on 2026-12-19.
 
@@ -1377,7 +1377,7 @@ items of 1 to 3.
 
 **6. Human check:**
 
-## executive_compensation(): reference/function_executive_compensation.ipynb
+## usa_executive_compensation(): reference/function_usa_executive_compensation.ipynb
 
 About 415,000 rows of 2,949 tickers on 2026-12-20.
 
@@ -1400,11 +1400,11 @@ the clean-up of E1.
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Reuse check:** [x] uses `_read` and `_ticker`. No quote (Control, D2): the table has no currency; a stored
-currency would make it known. Does not use `filings()`: it has no proxy statements.
+currency would make it known. Does not use `usa_filings()`: it has no proxy statements.
 
 **6. Human check:**
 
-## mergers_acquisitions(): reference/function_mergers_acquisitions.ipynb
+## usa_mergers_acquisitions(): reference/function_usa_mergers_acquisitions.ipynb
 
 5,038 rows on 2026-12-20, filing dates from 1994.
 
@@ -1420,7 +1420,7 @@ Coverage). No load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `filings()`: it has no merger forms.
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_filings()`: it has no merger forms.
 No amounts.
 
 **6. Human check:**
@@ -1667,7 +1667,7 @@ items of 1 to 3.
 
 **6. Human check:**
 
-## beneficial_ownership(): gov/function_beneficial_ownership.ipynb
+## usa_beneficial_ownership(): gov/function_usa_beneficial_ownership.ipynb
 
 The Schedule 13D and 13G reports under a ticker. own_only (operator decision of 2026-12-20): by default only the
 reports about the company of the ticker.
@@ -1687,13 +1687,13 @@ rule).
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `filings()` for the older CIKs: it
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_filings()` for the older CIKs: it
 repairs only 4 of the 19 tickers with an empty list; the warning tells the caller. Share counts and percent: never
 converted.
 
 **6. Human check:**
 
-## congress_trades(): gov/function_congress_trades.ipynb
+## usa_congress_trades(): gov/function_usa_congress_trades.ipynb
 
 The STOCK Act trades of the Senate and the House.
 
@@ -1714,7 +1714,7 @@ text range: no quote.
 
 **6. Human check:**
 
-## fmp_insider_trades(): gov/function_fmp_insider_trades.ipynb
+## usa_fmp_insider_trades(): gov/function_usa_fmp_insider_trades.ipynb
 
 The FMP insider transactions of a ticker, about the latest 500 to 600 for each.
 
@@ -1752,7 +1752,7 @@ D2, the newest SEC list of each quarter.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
 docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [x] uses `_read` and `_ticker_forms` (shared with `congress_trades()`). No amounts.
+**5. Reuse check:** [x] uses `_read` and `_ticker_forms` (shared with `usa_congress_trades()`). No amounts.
 
 **6. Human check:**
 
@@ -1875,7 +1875,7 @@ of 1 to 3.
 
 ## Graduated
 
-### usda() and usda_series(): function_usda.ipynb
+### usa_usda() and usa_usda_series(): function_usa_usda.ipynb
 
 Coverage report: `reports/coverage_2026-11-27/usda.md`. Plan row: USDA-ADD.
 
@@ -1941,7 +1941,7 @@ table. test_prod pins the counts and the forecast months.
 
 **5. Human check:** [x] OK, operator, 2026-12-11 (main 29890e8, simple notebook)
 
-`usda_series()` gives a `stale` flag, and `usda()` gives no rows and one warning for a stale series (operator,
+`usa_usda_series()` gives a `stale` flag, and `usa_usda()` gives no rows and one warning for a stale series (operator,
 2026-12-20). The rule: 18 months after 12-31 of the next year for an annual series, 90 days after the end of the
 next month for a monthly series.
 On 2026-12-20 only the wheat yield September forecast (1990 to 1999) is stale.

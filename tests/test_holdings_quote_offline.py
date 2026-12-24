@@ -1,4 +1,4 @@
-"""The quote of fund_holdings(), etf_holdings() and institutional_holdings(), with the database faked. The rows are made
+"""The quote of usa_fund_holdings(), usa_etf_holdings() and usa_institutional_holdings(), with the database faked. The rows are made
 up."""
 import asyncio
 import warnings
@@ -12,9 +12,9 @@ from arora_data import _readers, forex, holdings, ownership
 # 1 EUR is 2 USD at the close of Friday 2026-02-27: a report of Saturday 2026-02-28 carries it 1 day.
 FRI, REPORT, LATE = date(2026, 2, 27), date(2026, 2, 28), date(2026, 3, 31)
 CASES = {
-    "fund": (holdings.fund_holdings, holdings, holdings.FundHolding, "report_date", "value_usd", "value_quote", "holdings of ZZF"),
-    "etf": (holdings.etf_holdings, holdings, holdings.EtfHolding, "as_of_date", "market_value", "market_value", "holdings of ZZF"),
-    "13f": (ownership.institutional_holdings, ownership, ownership.InstitutionalHolding, "date", "value", "value", "13F positions")}
+    "fund": (holdings.usa_fund_holdings, holdings, holdings.FundHolding, "report_date", "value_usd", "value_quote", "holdings of ZZF"),
+    "etf": (holdings.usa_etf_holdings, holdings, holdings.EtfHolding, "as_of_date", "market_value", "market_value", "holdings of ZZF"),
+    "13f": (ownership.usa_institutional_holdings, ownership, ownership.InstitutionalHolding, "date", "value", "value", "13F positions")}
 KEYS = {"fund": "zzf", "etf": "zzf", "13f": "12"}
 TEXT = {"symbol": "ZZF", "fund_symbol": "ZZF", "accession": "x", "form_type": "x", "cik": "x", "line_no": 1, "filed_date": REPORT}
 

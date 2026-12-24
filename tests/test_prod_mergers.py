@@ -1,4 +1,4 @@
-"""Read-only checks of mergers_acquisitions() against prod. Skipped when there is no login. The asserts print no FMP values."""
+"""Read-only checks of usa_mergers_acquisitions() against prod. Skipped when there is no login. The asserts print no FMP values."""
 import datetime as dt
 
 import pytest
@@ -25,14 +25,14 @@ def plan(sql, *literals):
 
 
 def test_a_ticker_gives_its_filings_as_the_acquirer_and_as_the_target():
-    got = sync._sync(mergers.mergers_acquisitions)("msft")
+    got = sync._sync(mergers.usa_mergers_acquisitions)("msft")
     rows = query("SELECT count(*) AS n FROM reference.mergers_acquisitions WHERE symbol = 'MSFT' OR targeted_symbol = 'MSFT'")
     assert len(got) == rows[0]["n"] > 0
     assert all("MSFT" in (r.symbol, r.targeted_symbol) for r in got)
 
 
 def test_all_filings_in_a_range():
-    got = sync._sync(mergers.mergers_acquisitions)(start=dt.date(2025, 1, 1), end=dt.date(2025, 12, 31))
+    got = sync._sync(mergers.usa_mergers_acquisitions)(start=dt.date(2025, 1, 1), end=dt.date(2025, 12, 31))
     rows = query("SELECT count(*) AS n FROM reference.mergers_acquisitions"
                  " WHERE transaction_date BETWEEN '2025-01-01' AND '2025-12-31'")
     assert len(got) == rows[0]["n"] > 0

@@ -3,16 +3,16 @@ FMP, via gov.insider_trades.
 
 FMP data is for internal use only: do not publish the rows.
 
-How this differs from insider_trades() (insider.py): insider_trades() reads each SEC filing at call time from SEC
+How this differs from usa_insider_trades() (insider.py): usa_insider_trades() reads each SEC filing at call time from SEC
 EDGAR (public data), with all the lines of Tables I and II, the owners and the footnotes, and the full history from
-2003. fmp_insider_trades() reads only the stored FMP rows: one flat row for each transaction, with no call to SEC, thus
+2003. usa_fmp_insider_trades() reads only the stored FMP rows: one flat row for each transaction, with no call to SEC, thus
 it is fast, but it has fewer fields and a shorter history.
 
-All the rows of the table are from FMP. It is large: fmp_insider_trades() reads it only through its index on (symbol,
+All the rows of the table are from FMP. It is large: usa_fmp_insider_trades() reads it only through its index on (symbol,
 transaction_date). On 2026-12-19 each ticker had about its latest 500 to 600 rows, thus its first date is different
 for each ticker: from some months ago for a company with many insider trades, from about 20 years ago for one with few.
 
-fmp_insider_trades() gives the rows as the table stores them, with these rules:
+usa_fmp_insider_trades() gives the rows as the table stores them, with these rules:
 - transaction_type is the SEC code and a word, for example "S-Sale", "P-Purchase", "A-Award", "M-Exempt",
   "F-InKind" or "G-Gift". It is None for some rows, for example the holdings of a Form 3.
 - acquisition_or_disposition is "A" or "D", and direct_or_indirect is "D" or "I"; either can be None.
@@ -70,14 +70,14 @@ class FmpInsiderTrade(_Row):
     url: str | None
 
 
-async def fmp_insider_trades(
+async def usa_fmp_insider_trades(
     ticker: str, start: dt.date | None = None, end: dt.date | None = None
 ) -> list[FmpInsiderTrade]:
     """The insider transactions of one ticker, with a transaction date from start (default: the first) to end
     (default: today in US/Eastern), oldest first. Source: FMP.
 
     ticker is, for example, "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"). A ticker with no row gives an
-    empty list, not an error. For the full SEC history with all the fields, use insider_trades().
+    empty list, not an error. For the full SEC history with all the fields, use usa_insider_trades().
     """
     if not isinstance(ticker, str) or not ticker.strip():
         raise ValueError(f"{ticker!r} is not a ticker")

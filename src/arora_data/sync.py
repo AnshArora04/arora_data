@@ -13,15 +13,15 @@ from arora_data import catalog
 from arora_data import series
 from arora_data import actively_trading as _actively_trading
 from arora_data import as_reported as _as_reported
-from arora_data import bea as _bea
-from arora_data import beneficial_ownership as _beneficial_ownership
-from arora_data import bls as _bls
+from arora_data import usa_bea as _bea
+from arora_data import usa_beneficial_ownership as _beneficial_ownership
+from arora_data import usa_bls as _bls
 from arora_data import calendars as _calendars
-from arora_data import census as _census
+from arora_data import usa_census as _census
 from arora_data import cftc_contracts as _cftc_contracts
 from arora_data import cftc_cot as _cftc_cot
 from arora_data import commodities as _commodities
-from arora_data import company_notes as _company_notes
+from arora_data import usa_company_notes as _company_notes
 from arora_data import congress as _congress
 from arora_data import consensus as _consensus
 from arora_data import country_risk_premium as _country_risk_premium
@@ -33,15 +33,15 @@ from arora_data import dbnomics as _dbnomics
 from arora_data import dcf as _dcf
 from arora_data import delisted as _delisted
 from arora_data import dividends as _dividends
-from arora_data import eia as _eia
+from arora_data import usa_eia as _eia
 from arora_data import employee_counts as _employee_counts
 from arora_data import enterprise_values as _enterprise_values
 from arora_data import equity_risk_premium as _equity_risk_premium
 from arora_data import etf_list as _etf_list
-from arora_data import events as _events
-from arora_data import executive_compensation as _executive_compensation
+from arora_data import usa_events as _events
+from arora_data import usa_executive_compensation as _executive_compensation
 from arora_data import facts as _facts
-from arora_data import filings as _filings
+from arora_data import usa_filings as _filings
 from arora_data import financial_scores as _financial_scores
 from arora_data import fmp_insider as _fmp_insider
 from arora_data import forex as _forex
@@ -49,16 +49,16 @@ from arora_data import fred as _fred
 from arora_data import grades as _grades
 from arora_data import growth as _growth
 from arora_data import holdings as _holdings
-from arora_data import ici as _ici
+from arora_data import usa_ici as _ici
 from arora_data import index as _index
 from arora_data import index_constituents as _index_constituents
-from arora_data import industry as _industry
+from arora_data import usa_industry as _industry
 from arora_data import industry_history as _industry_history
 from arora_data import insider as _insider
 from arora_data import mergers as _mergers
 from arora_data import news as _news
-from arora_data import nyfed as _nyfed
-from arora_data import ofr as _ofr
+from arora_data import usa_nyfed as _nyfed
+from arora_data import usa_ofr as _ofr
 from arora_data import ownership as _ownership
 from arora_data import peers as _peers
 from arora_data import price_targets as _price_targets
@@ -77,10 +77,10 @@ from arora_data import stock as _stock
 from arora_data import stock_list as _stock_list
 from arora_data import symbol_changes as _symbol_changes
 from arora_data import transcripts as _transcripts
-from arora_data import treasury as _treasury
-from arora_data import treasury_curve as _treasury_curve
-from arora_data import treasury_fiscal as _treasury_fiscal
-from arora_data import usda as _usda
+from arora_data import usa_treasury as _treasury
+from arora_data import usa_treasury_curve as _treasury_curve
+from arora_data import usa_treasury_fiscal as _treasury_fiscal
+from arora_data import usa_usda as _usda
 from arora_data import valuation as _valuation
 
 P = ParamSpec("P")
@@ -112,53 +112,53 @@ forex = _sync(_forex.forex)
 commodities = _sync(_commodities.commodities)
 crypto = _sync(_crypto.crypto)
 index = _sync(_index.index)
-treasury = _sync(_treasury.treasury)
-treasury_curve = _sync(_treasury_curve.treasury_curve)
+usa_treasury = _sync(_treasury.usa_treasury)
+usa_treasury_curve = _sync(_treasury_curve.usa_treasury_curve)
 fred = _sync(_fred.fred)
 fred_series = _sync(_fred.fred_series)
-bls = _sync(_bls.bls)
-bls_series = _sync(_bls.bls_series)
-bea = _sync(_bea.bea)
-bea_series = _sync(_bea.bea_series)
-nyfed = _sync(_nyfed.nyfed)
-nyfed_series = _sync(_nyfed.nyfed_series)
-treasury_fiscal = _sync(_treasury_fiscal.treasury_fiscal)
-treasury_fiscal_series = _sync(_treasury_fiscal.treasury_fiscal_series)
-ofr = _sync(_ofr.ofr)
-ofr_series = _sync(_ofr.ofr_series)
-eia = _sync(_eia.eia)
-eia_series = _sync(_eia.eia_series)
-usda = _sync(_usda.usda)
-usda_series = _sync(_usda.usda_series)
+usa_bls = _sync(_bls.usa_bls)
+usa_bls_series = _sync(_bls.usa_bls_series)
+usa_bea = _sync(_bea.usa_bea)
+usa_bea_series = _sync(_bea.usa_bea_series)
+usa_nyfed = _sync(_nyfed.usa_nyfed)
+usa_nyfed_series = _sync(_nyfed.usa_nyfed_series)
+usa_treasury_fiscal = _sync(_treasury_fiscal.usa_treasury_fiscal)
+usa_treasury_fiscal_series = _sync(_treasury_fiscal.usa_treasury_fiscal_series)
+usa_ofr = _sync(_ofr.usa_ofr)
+usa_ofr_series = _sync(_ofr.usa_ofr_series)
+usa_eia = _sync(_eia.usa_eia)
+usa_eia_series = _sync(_eia.usa_eia_series)
+usa_usda = _sync(_usda.usa_usda)
+usa_usda_series = _sync(_usda.usa_usda_series)
 dbnomics = _sync(_dbnomics.dbnomics)
 dbnomics_series = _sync(_dbnomics.dbnomics_series)
-census = _sync(_census.census)
-census_series = _sync(_census.census_series)
-ici = _sync(_ici.ici)
-ici_series = _sync(_ici.ici_series)
+usa_census = _sync(_census.usa_census)
+usa_census_series = _sync(_census.usa_census_series)
+usa_ici = _sync(_ici.usa_ici)
+usa_ici_series = _sync(_ici.usa_ici_series)
 cftc_cot = _sync(_cftc_cot.cftc_cot)
 cftc_cot_series = _sync(_cftc_cot.cftc_cot_series)
-filings = _sync(_filings.filings)
-filings_series = _sync(_filings.filings_series)
-events = _sync(_events.events)
-events_series = _sync(_events.events_series)
+usa_filings = _sync(_filings.usa_filings)
+usa_filings_series = _sync(_filings.usa_filings_series)
+usa_events = _sync(_events.usa_events)
+usa_events_series = _sync(_events.usa_events_series)
 damodaran_editions = _sync(_damodaran_editions.damodaran_editions)
 sovereign_rating = _sync(_sovereign_rating.sovereign_rating)
 sovereign_spread = _sync(_sovereign_spread.sovereign_spread)
 country_risk_premium = _sync(_country_risk_premium.country_risk_premium)
 equity_risk_premium = _sync(_equity_risk_premium.equity_risk_premium)
-fund_holdings = _sync(_holdings.fund_holdings)
-fund_holdings_series = _sync(_holdings.fund_holdings_series)
-etf_holdings = _sync(_holdings.etf_holdings)
-etf_holdings_series = _sync(_holdings.etf_holdings_series)
-institutional_holdings = _sync(_ownership.institutional_holdings)
-institutional_holdings_series = _sync(_ownership.institutional_holdings_series)
-industry = _sync(_industry.industry)
-industries = _sync(_industry.industries)
-insider_trades = _sync(_insider.insider_trades)
-company_facts = _sync(_facts.company_facts)
-current_reports = _sync(_current.current_reports)
-report_sections = _sync(_sections.report_sections)
+usa_fund_holdings = _sync(_holdings.usa_fund_holdings)
+usa_fund_holdings_series = _sync(_holdings.usa_fund_holdings_series)
+usa_etf_holdings = _sync(_holdings.usa_etf_holdings)
+usa_etf_holdings_series = _sync(_holdings.usa_etf_holdings_series)
+usa_institutional_holdings = _sync(_ownership.usa_institutional_holdings)
+usa_institutional_holdings_series = _sync(_ownership.usa_institutional_holdings_series)
+usa_industry = _sync(_industry.usa_industry)
+usa_industries = _sync(_industry.usa_industries)
+usa_insider_trades = _sync(_insider.usa_insider_trades)
+usa_company_facts = _sync(_facts.usa_company_facts)
+usa_current_reports = _sync(_current.usa_current_reports)
+usa_report_sections = _sync(_sections.usa_report_sections)
 stock = _sync(_stock.stock)
 dividends = _sync(_dividends.dividends)
 splits = _sync(_splits.splits)
@@ -169,7 +169,7 @@ enterprise_values = _sync(_enterprise_values.enterprise_values)
 income_statements = _sync(_statements.income_statements)
 balance_sheets = _sync(_statements.balance_sheets)
 cash_flow_statements = _sync(_statements.cash_flow_statements)
-statements_as_reported = _sync(_as_reported.statements_as_reported)
+usa_statements_as_reported = _sync(_as_reported.usa_statements_as_reported)
 financial_ratios = _sync(_ratios.financial_ratios)
 financial_ratios_ttm = _sync(_ratios.financial_ratios_ttm)
 key_metrics = _sync(_ratios.key_metrics)
@@ -178,16 +178,16 @@ financial_growth = _sync(_growth.financial_growth)
 owner_earnings = _sync(_growth.owner_earnings)
 revenue_segments = _sync(_segments.revenue_segments)
 actively_trading = _sync(_actively_trading.actively_trading)
-company_notes = _sync(_company_notes.company_notes)
+usa_company_notes = _sync(_company_notes.usa_company_notes)
 company_profiles = _sync(_profiles.company_profiles)
 dcf_valuations = _sync(_dcf.dcf_valuations)
 delisted_companies = _sync(_delisted.delisted_companies)
 employee_counts = _sync(_employee_counts.employee_counts)
 etf_list = _sync(_etf_list.etf_list)
-executive_compensation = _sync(_executive_compensation.executive_compensation)
+usa_executive_compensation = _sync(_executive_compensation.usa_executive_compensation)
 financial_scores = _sync(_financial_scores.financial_scores)
 index_constituents = _sync(_index_constituents.index_constituents)
-mergers_acquisitions = _sync(_mergers.mergers_acquisitions)
+usa_mergers_acquisitions = _sync(_mergers.usa_mergers_acquisitions)
 share_float = _sync(_share_float.share_float)
 stock_list = _sync(_stock_list.stock_list)
 stock_peers = _sync(_peers.stock_peers)
@@ -200,9 +200,9 @@ grades_historical = _sync(_grades.grades_historical)
 price_target_consensus = _sync(_price_targets.price_target_consensus)
 price_target_summary = _sync(_price_targets.price_target_summary)
 financial_ratings = _sync(_ratings.financial_ratings)
-beneficial_ownership = _sync(_beneficial_ownership.beneficial_ownership)
-congress_trades = _sync(_congress.congress_trades)
-fmp_insider_trades = _sync(_fmp_insider.fmp_insider_trades)
+usa_beneficial_ownership = _sync(_beneficial_ownership.usa_beneficial_ownership)
+usa_congress_trades = _sync(_congress.usa_congress_trades)
+usa_fmp_insider_trades = _sync(_fmp_insider.usa_fmp_insider_trades)
 cusip_tickers = _sync(_cusip.cusip_tickers)
 transcripts = _sync(_transcripts.transcripts)
 transcripts_series = _sync(_transcripts.transcripts_series)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, financial_scores, industry
+from arora_data import _db, financial_scores, usa_industry
 
 D = dt.date
 FIELDS = ["ticker", "date", "altman_z_score", "piotroski_score", "working_capital", "total_assets",
@@ -96,4 +96,4 @@ def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch,
     with pytest.raises(ValueError, match="is not a ticker"):
         asyncio.run(financial_scores.financial_scores("NOT-A-TICKER"))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

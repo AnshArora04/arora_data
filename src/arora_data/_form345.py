@@ -1,4 +1,4 @@
-"""The XML of one SEC Form 3, 4 or 5 (an ownershipDocument): the parser of insider_trades().
+"""The XML of one SEC Form 3, 4 or 5 (an ownershipDocument): the parser of usa_insider_trades().
 
 Ported from the main repo, backend/data/pipeline/sec/form345.py at 07f1754 (the XML part only; the data-set part
 and its rules C10, C11, C13 and C14 do not apply, because nothing is loaded). The rules and the row shapes are the

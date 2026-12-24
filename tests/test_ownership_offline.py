@@ -1,4 +1,4 @@
-"""institutional_holdings() and institutional_holdings_series(): the filer and ticker lookup, the latest quarter on or
+"""usa_institutional_holdings() and usa_institutional_holdings_series(): the filer and ticker lookup, the latest quarter on or
 before a date and its default, with the database faked."""
 import asyncio
 import re
@@ -45,7 +45,7 @@ def db(monkeypatch):
 
 
 def test_a_filer_gives_all_its_positions_in_its_latest_quarter_up_to_today(db):
-    found = asyncio.run(ownership.institutional_holdings(" 1067983 "))
+    found = asyncio.run(ownership.usa_institutional_holdings(" 1067983 "))
     assert [(h.cik, h.date, h.symbol) for h in found] == [(BERKSHIRE, Q2, "AAPL"), (BERKSHIRE, Q2, "KO"),
                                                           (BERKSHIRE, Q2, None)]
     assert found[0].value == Decimal("75901188420.00")
@@ -53,13 +53,13 @@ def test_a_filer_gives_all_its_positions_in_its_latest_quarter_up_to_today(db):
 
 
 def test_a_ticker_gives_its_positions_in_the_latest_quarter_on_or_before_the_date(db):
-    asyncio.run(ownership.institutional_holdings(ticker=" aapl ", date=date(2026, 9, 29)))
+    asyncio.run(ownership.usa_institutional_holdings(ticker=" aapl ", date=date(2026, 9, 29)))
     assert db == [(ownership._TICKER_REPORT_SQL, "AAPL", date(2026, 9, 29)), (ownership._TICKER_HOLDINGS_SQL, "AAPL", Q1)]
 
 
 def test_a_share_class_with_a_dot_is_read_in_the_dash_form(db):
     with pytest.raises(ValueError, match="^' zz.b ' is not a ticker of a stored SEC 13F report$"):
-        asyncio.run(ownership.institutional_holdings(ticker=" zz.b "))
+        asyncio.run(ownership.usa_institutional_holdings(ticker=" zz.b "))
     assert db == [(ownership._TICKER_REPORT_SQL, "ZZ-B", TODAY)]
 
 
@@ -70,11 +70,11 @@ def test_a_filer_and_a_dotted_ticker_give_the_positions_in_the_dash_form(monkeyp
         return [row("ZZ-B", "7", Q2), row("KO", "8", Q2)]
 
     monkeypatch.setattr(ownership, "_read", read)
-    assert [h.symbol for h in asyncio.run(ownership.institutional_holdings(BERKSHIRE, " zz.b "))] == ["ZZ-B"]
+    assert [h.symbol for h in asyncio.run(ownership.usa_institutional_holdings(BERKSHIRE, " zz.b "))] == ["ZZ-B"]
 
 
 def test_a_filer_and_a_ticker_give_the_positions_of_the_filer_in_the_ticker(db):
-    found = asyncio.run(ownership.institutional_holdings(BERKSHIRE, "ko", Q1))
+    found = asyncio.run(ownership.usa_institutional_holdings(BERKSHIRE, "ko", Q1))
     assert [(h.date, h.symbol, h.value) for h in found] == [(Q1, "KO", Decimal("34432000000.00"))]
     assert db == [(ownership._TICKER_REPORT_SQL, "KO", Q1), (ownership._FILER_REPORT_SQL, BERKSHIRE, Q1),
                   (ownership._FILER_HOLDINGS_SQL, BERKSHIRE, Q1)]
@@ -82,7 +82,7 @@ def test_a_filer_and_a_ticker_give_the_positions_of_the_filer_in_the_ticker(db):
 
 def test_no_filer_and_no_ticker_raises_before_any_read(db):
     with pytest.raises(ValueError, match="^give a filer, a ticker or both$"):
-        asyncio.run(ownership.institutional_holdings())
+        asyncio.run(ownership.usa_institutional_holdings())
     assert db == []
 
 
@@ -91,7 +91,7 @@ def test_no_filer_and_no_ticker_raises_before_any_read(db):
     ("ticker", "MSFT", "MSFT"), ("ticker", "", ""), ("ticker", 5, "")])
 def test_an_unknown_filer_or_ticker_raises_before_any_read_of_positions(db, kind, bad, key):
     with pytest.raises(ValueError, match=f"^{re.escape(repr(bad))} is not a {kind} of a stored SEC 13F report$"):
-        asyncio.run(ownership.institutional_holdings(**{kind: bad}))
+        asyncio.run(ownership.usa_institutional_holdings(**{kind: bad}))
     sql = ownership._FILER_REPORT_SQL if kind == "filer" else ownership._TICKER_REPORT_SQL
     assert db == ([(sql, key, TODAY)] if key else [])
 
@@ -99,12 +99,12 @@ def test_an_unknown_filer_or_ticker_raises_before_any_read_of_positions(db, kind
 @pytest.mark.parametrize(("kind", "given", "key"), [("filer", BERKSHIRE, BERKSHIRE), ("ticker", "AAPL", "AAPL")])
 def test_a_date_before_the_first_quarter_raises(db, kind, given, key):
     with pytest.raises(ValueError, match=f"^{key} has no SEC 13F report on or before 2026-06-29$"):
-        asyncio.run(ownership.institutional_holdings(**{kind: given, "date": date(2026, 6, 29)}))
+        asyncio.run(ownership.usa_institutional_holdings(**{kind: given, "date": date(2026, 6, 29)}))
     assert len(db) == 1
 
 
 def test_the_series_is_each_filer_with_its_quarters(db):
-    assert [f.model_dump() for f in asyncio.run(ownership.institutional_holdings_series())] == [
+    assert [f.model_dump() for f in asyncio.run(ownership.usa_institutional_holdings_series())] == [
         {"cik": BERKSHIRE, "filer_name": "BERKSHIRE HATHAWAY INC", "quarters": 2, "first_date": Q1, "latest_date": Q2}]
     assert db == [(ownership._FILERS_SQL,)]
 

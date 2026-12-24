@@ -7,7 +7,7 @@ name = "arora-data"
 version = "0.1.0"
 description = "Strict read-only access layer over the AroraFund database, and SEC filing content at call time"
 requires-python = ">=3.11"
-# asyncpg, pydantic and defusedxml match the main repo's backend/requirements.txt; numpy fits treasury_curve's nss curves.
+# asyncpg, pydantic and defusedxml match the main repo's backend/requirements.txt; numpy fits usa_treasury_curve's nss curves.
 # defusedxml parses the SEC XML files (Forms 3/4/5, 13D/G, 144) with no entity expansion.
 dependencies = [
     "asyncpg==0.29.0",

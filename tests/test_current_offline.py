@@ -1,4 +1,4 @@
-"""current_reports(): the index (filings.filings, forms 8-K and 8-K/A), one row for each item and each EX-99 exhibit,
+"""usa_current_reports(): the index (filings.filings, forms 8-K and 8-K/A), one row for each item and each EX-99 exhibit,
 and the rules E1-E5 of reports/functions_onDemand_2026-12-18/PLAN.md, section 3. The database and the SEC transport
 are faked (conftest.py): no test sends a call to SEC or reads prod.
 
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _sec, current, filings, industry, sync
+from arora_data import _sec, current, usa_filings, usa_industry, sync
 from arora_data.frames import to_df
 
 FX = Path(__file__).parent / "fixtures" / "sec" / "8k"
@@ -60,7 +60,7 @@ def db(monkeypatch, sec):
         reads.append(("industry", ticker))
         if ticker.strip().upper() != "AAPL":
             raise ValueError(f"no company in filings.sec_companies or filings.filings has the ticker {ticker!r}")
-        return industry.CompanyIndustry(ticker="AAPL", cik="0000320193", name="Apple Inc.", sic_code="3571",
+        return usa_industry.CompanyIndustry(ticker="AAPL", cik="0000320193", name="Apple Inc.", sic_code="3571",
                                         industry_title=None, office=None, note=None)
 
     async def rows(ticker, start, end, forms):
@@ -68,8 +68,8 @@ def db(monkeypatch, sec):
         return [dict(r) for r in stored if r["ticker"] == ticker and start <= r["filed_date"] <= end
                 and r["form"] in forms]
 
-    monkeypatch.setattr(industry, "industry", company)
-    monkeypatch.setattr(filings, "_filings", rows)
+    monkeypatch.setattr(usa_industry, "usa_industry", company)
+    monkeypatch.setattr(usa_filings, "_filings", rows)
     sec.answers[MAIN] = [(200, {}, TEXT)]
     sec.answers[HDR] = [(200, {}, HEADER)]
     sec.answers[EX99] = [(200, {}, (FX / "a8-kex991q4202609262026.htm").read_bytes())]
@@ -78,7 +78,7 @@ def db(monkeypatch, sec):
 
 
 def reports(ticker="AAPL", start=START, end=END, **kw):
-    return asyncio.run(current.current_reports(ticker, start, end, **kw))
+    return asyncio.run(current.usa_current_reports(ticker, start, end, **kw))
 
 
 def test_an_8k_gives_one_row_for_each_item_then_each_ex_99(db, sec):
@@ -129,7 +129,7 @@ def test_an_unknown_ticker_and_bad_dates_raise(db):
 
 
 def test_the_end_defaults_to_today(db):
-    asyncio.run(current.current_reports("AAPL", START, exhibits=False))
+    asyncio.run(current.usa_current_reports("AAPL", START, exhibits=False))
     assert db[0][-1] == ("filings", "AAPL", START, dt.date(2026, 12, 18), ["8-K", "8-K/A"])
 
 
@@ -243,7 +243,7 @@ def test_e3_a_header_with_no_document_raises_and_is_not_cached(db, sec):
 def test_e4_old_codes_stay_as_filed(db, sec):
     db[1][0] = _row(items=["12", "7"], filed_date=dt.date(2004, 7, 1), url=STORED)
     sec.answers[MAIN] = [(200, {}, TEXT.replace(b"Item 2.02", b"Item 12.").replace(b"Item 9.01", b"Item 7."))]
-    rows = asyncio.run(current.current_reports("AAPL", dt.date(2004, 1, 1), END, exhibits=False))
+    rows = asyncio.run(current.usa_current_reports("AAPL", dt.date(2004, 1, 1), END, exhibits=False))
     assert [(r.code, r.title) for r in rows] == [("12", "Results of Operations and Financial Condition."),
                                                  ("7", "Financial Statements and Exhibits.")]
 
@@ -329,7 +329,7 @@ def test_a_refusal_starts_no_more_sec_calls(db, sec, monkeypatch):
 
     async def run():
         with pytest.raises(ValueError, match="E1"):
-            await current.current_reports("AAPL", START, END, exhibits=False)
+            await current.usa_current_reports("AAPL", START, END, exhibits=False)
         refused = time.monotonic()
         await asyncio.sleep(0.5)  # the open calls end; a call that waits would start now
         return refused
@@ -343,7 +343,7 @@ def test_to_df_and_the_blocking_copy(db):
     df = to_df(reports(), current.ReportPart)
     assert df.columns == ["ticker", "accession_number", "form", "filed_date", "part", "code", "title", "text", "chars"]
     assert df["code"].to_list() == ["2.02", "9.01", "EX-99.1"]
-    assert sync.current_reports("AAPL", START, END, exhibits=False)[0].code == "2.02"
+    assert sync.usa_current_reports("AAPL", START, END, exhibits=False)[0].code == "2.02"
 
 
 def test_e5_a_stored_link_that_sec_does_not_serve_reads_the_full_submission_text(db, sec):

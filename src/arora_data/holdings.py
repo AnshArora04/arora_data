@@ -5,8 +5,8 @@ The information on the SEC web site is public information: a user can copy and d
 the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
 
 The funds and ETFs are the ones that the tables hold. The main repo's SEC N-PORT jobs write them. Each call reads the
-tables, thus a fund or ETF that the main repo adds needs no change here. fund_holdings_series() and
-etf_holdings_series() give each fund and ETF with its number of reports and its first and latest report dates.
+tables, thus a fund or ETF that the main repo adds needs no change here. usa_fund_holdings_series() and
+usa_etf_holdings_series() give each fund and ETF with its number of reports and its first and latest report dates.
 
 The tables on 2026-12-05 (Coverage report of that date):
 - holdings.fund_disclosures: the mutual funds of the main repo's flagship list. 187 funds have SEC rows, 5,308 reports
@@ -20,7 +20,7 @@ The tables on 2026-12-05 (Coverage report of that date):
   (from 2019). Some ETFs are missing: an ETF that is not in the SEC ticker map has no SEC rows (for example 573 ETFs
   that trade), and an ETF that leaves the map, or that the map points to a new series, gets no new reports (MDAA,
   ESBG and BIOY missed one in 2026-11). An ETF that stopped filing keeps its last report: its latest_date in
-  etf_holdings_series() shows it.
+  usa_etf_holdings_series() shows it.
 
 The functions give only the SEC rows: each read keeps the rows with source = 'edgar'. They leave out:
 - the rows from FMP (Financial Modeling Prep, a vendor): the rows of 2 funds, and the rows of the 1,321 ETFs of
@@ -199,13 +199,13 @@ async def _report(sql: str, kind: str, symbol: object, on: dt.date | None) -> tu
     key = symbol.strip().upper() if isinstance(symbol, str) else ""
     found = (await _read(sql, key, on))[0] if key else None
     if found is None or not found["found"]:
-        raise ValueError(f"{symbol!r} is not a stored {kind}: use one from {kind}_holdings_series()")
+        raise ValueError(f"{symbol!r} is not a stored {kind}: use one from usa_{kind}_holdings_series()")
     if found["report_date"] is None:
         raise ValueError(f"{key} has no report on or before {on}")
     return key, found["report_date"]
 
 
-async def fund_holdings_series() -> list[HoldingsSeries]:
+async def usa_fund_holdings_series() -> list[HoldingsSeries]:
     """Each mutual fund, with its number of reports and its first and latest report dates. Source: SEC EDGAR
     (Form N-PORT), via holdings.fund_disclosures."""
     funds = [r["fund_symbol"] for r in await _read(_FUNDS_SQL)]
@@ -213,17 +213,17 @@ async def fund_holdings_series() -> list[HoldingsSeries]:
     return sorted((HoldingsSeries(**r) for part in parts for r in part), key=lambda s: s.symbol)
 
 
-async def etf_holdings_series() -> list[HoldingsSeries]:
+async def usa_etf_holdings_series() -> list[HoldingsSeries]:
     """Each ETF, with its number of reports and its first and latest report dates. Source: SEC EDGAR (Form N-PORT),
     via holdings.etf_nport_filings."""
     return [HoldingsSeries(**r) for r in await _read(_ETFS_SQL)]
 
 
-async def fund_holdings(fund: str, date: dt.date | None = None, quote: str | None = None) -> list[FundHolding]:
+async def usa_fund_holdings(fund: str, date: dt.date | None = None, quote: str | None = None) -> list[FundHolding]:
     """The holdings of one mutual fund in its latest report on or before date (default: today in US/Eastern), in the
     order of the filing. Source: SEC EDGAR (Form N-PORT).
 
-    fund is a fund from fund_holdings_series(), for example "VWITX" (any case and spacing). An unknown fund, or a
+    fund is a fund from usa_fund_holdings_series(), for example "VWITX" (any case and spacing). An unknown fund, or a
     date before the fund's first report, raises ValueError.
     quote is None or a currency that forex() can price, such as "EUR": value_quote is then the value in quote at the
     report date (see the module text). Another quote raises ValueError before the read.
@@ -237,11 +237,11 @@ async def fund_holdings(fund: str, date: dt.date | None = None, quote: str | Non
     return [FundHolding(**r) for r in rows]
 
 
-async def etf_holdings(etf: str, date: dt.date | None = None, quote: str | None = None) -> list[EtfHolding]:
+async def usa_etf_holdings(etf: str, date: dt.date | None = None, quote: str | None = None) -> list[EtfHolding]:
     """The holdings of one ETF in its latest report on or before date (default: today in US/Eastern), in the order of
     the filing. Source: SEC EDGAR (Form N-PORT).
 
-    etf is an ETF from etf_holdings_series(), for example "AGG" (any case and spacing). An unknown ETF, or a date
+    etf is an ETF from usa_etf_holdings_series(), for example "AGG" (any case and spacing). An unknown ETF, or a date
     before the ETF's first report, raises ValueError.
     quote is None (US dollars) or a currency that forex() can price, such as "EUR": market_value is then in quote at
     the report date (see the module text). Another quote raises ValueError before the read.

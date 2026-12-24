@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, industry, peers
+from arora_data import _db, usa_industry, peers
 
 
 def selected(sql):
@@ -78,7 +78,7 @@ def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch,
     newest = asyncio.run(peers.stock_peers("aapl"))
     assert newest == [p for p in got if p.as_of == dt.date(2026, 12, 18)] and 0 < len(newest) < 5
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod
 
 
 def test_the_default_gives_the_newest_read_only_and_all_reads_gives_every_row(db, monkeypatch):

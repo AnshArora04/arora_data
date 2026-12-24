@@ -6,12 +6,12 @@ The information on the SEC web site is public information: a user can copy and d
 the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
 
 How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.4 and 3; scope: answer Q8):
-- The filing list comes from filings.filings (as filings() gives it), for the form that the call asks.
-- For each filing: one call for the main document (its link is in filings.filings, checked as in current_reports(),
+- The filing list comes from filings.filings (as usa_filings() gives it), for the form that the call asks.
+- For each filing: one call for the main document (its link is in filings.filings, checked as in usa_current_reports(),
   rule E5; the full submission text when SEC does not serve the stored link now, and no row and a warning when SEC
   has neither). An item that says that it is incorporated by reference from the annual report (Exhibit 13) adds 2 calls:
   the filing header and the EX-13 (rule S3). Each file stays in the disk cache (_sec.py).
-- The text is the text of current_reports() (rule E1: no title, script, style or hidden XBRL block). A .txt document
+- The text is the text of usa_current_reports() (rule E1: no title, script, style or hidden XBRL block). A .txt document
   (the filings before about 2001) is read as text, with the same heading rules (rule S5).
 
 The functions give the rows as SEC sends them, with these rules:
@@ -37,7 +37,7 @@ import re
 import warnings
 from functools import partial
 
-from arora_data import _readers, _sec, current, filings, industry
+from arora_data import _readers, _sec, current, usa_filings, usa_industry
 from arora_data.catalog import _Row
 from arora_data.dates import today_et
 
@@ -142,7 +142,7 @@ async def _filing(ticker: str, row: dict, kind: str, asked: set[tuple[str | None
     return rows
 
 
-async def report_sections(ticker: str, start: dt.date, end: dt.date | None = None, form: str = "10-K",
+async def usa_report_sections(ticker: str, start: dt.date, end: dt.date | None = None, form: str = "10-K",
                           sections: list[str] | None = None) -> list[ReportSection]:
     """The narrative sections of the SEC Forms 10-K or 10-Q of one company, filed from start to end (default: today in
     US/Eastern), oldest filing first. Source: SEC EDGAR, at call time.
@@ -174,8 +174,8 @@ async def report_sections(ticker: str, start: dt.date, end: dt.date | None = Non
         if isinstance(sections, str) or not sections or not good:
             raise ValueError(f"sections {sections!r}: for a {kind} use a list of {', '.join(scope)}")
         asked = {scope[s.strip().upper()] for s in sections}
-    company = await industry.industry(ticker)
-    rows = current._documents(await filings._filings(company.ticker, start, end, _READ.get(picked, [picked])))
+    company = await usa_industry.usa_industry(ticker)
+    rows = current._documents(await usa_filings._filings(company.ticker, start, end, _READ.get(picked, [picked])))
     for row in rows:  # E5 for each filing before any SEC call
         current._document(row)
 

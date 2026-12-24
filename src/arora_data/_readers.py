@@ -229,7 +229,7 @@ def _add_months(day: dt.date, months: int) -> dt.date:
 def _stale(latest: dt.date | None, frequency: str | None, today: dt.date,
            publication_days: int = _PUBLICATION_DAYS) -> bool | None:
     """True when today is after latest plus 2 periods of frequency plus publication_days (default 120). None when the
-    series has no value or a frequency that _PERIOD does not have. Only census keeps this rule; the other modules
+    series has no value or a frequency that _PERIOD does not have. Only usa_census keeps this rule; the other modules
     use _overdue (Control, 2026-12-20)."""
     if latest is None or frequency not in _PERIOD:
         return None

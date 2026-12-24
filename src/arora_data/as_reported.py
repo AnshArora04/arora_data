@@ -62,7 +62,7 @@ class ReportedStatement(_Row):
     data: dict  # bare dict: frames.to_df gives it a pl.Object column
 
 
-async def statements_as_reported(
+async def usa_statements_as_reported(
     ticker: str, statement: Statement = "income", period: Period = "annual"
 ) -> list[ReportedStatement]:
     """The statements of ticker as filed, oldest fiscal year (and quarter) first. Source: FMP, via

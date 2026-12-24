@@ -1,7 +1,7 @@
-"""Synthetic stand-ins for gov.senate_trading and gov.house_trading (FMP), so the congress_trades() notebook can be
+"""Synthetic stand-ins for gov.senate_trading and gov.house_trading (FMP), so the usa_congress_trades() notebook can be
 published without FMP data.
 
-use() points congress_trades() at made-up trades and blocks every other read of the database. The tickers are real
+use() points usa_congress_trades() at made-up trades and blocks every other read of the database. The tickers are real
 tickers, so the notebook calls are the same with real data. The members, dates, amounts and links are made up from a
 seeded random generator, thus they are the same on each run. Nothing here is FMP data.
 
@@ -62,7 +62,7 @@ async def _read(sql: str, *args) -> list[dict]:
 
 
 def use() -> None:
-    """Point congress_trades() at the synthetic trades, unless ARORA_REAL_DATA=1, and print which data is in use."""
+    """Point usa_congress_trades() at the synthetic trades, unless ARORA_REAL_DATA=1, and print which data is in use."""
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)
         return

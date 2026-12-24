@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 import arora_data
-from arora_data import _damodaran, _db, _readers, census, crypto, forex, fred, ici, index, sync, treasury
+from arora_data import _damodaran, _db, _readers, usa_census, crypto, forex, fred, usa_ici, index, sync, usa_treasury
 from arora_data.fred import FredSeries
 
 NOTEBOOKS = Path(__file__).resolve().parents[1] / "notebooks"
@@ -51,7 +51,7 @@ DAMODARAN = fmp_notebooks(NOTEBOOKS, calls("sovereign_rating"))  # the spread no
 
 def test_every_fmp_function_has_its_notebook_checked():
     assert FMP_FUNCTIONS, "no function's docstring names FMP: the check below would test nothing"
-    assert {"ici", "ici_series", "forex"} <= set(FMP_FUNCTIONS)
+    assert {"usa_ici", "usa_ici_series", "forex"} <= set(FMP_FUNCTIONS)
     assert {f"function_{f}.ipynb" for f in FMP_FUNCTIONS if not f.endswith("_series")} <= {Path(n).name for n in FMP}
 
 
@@ -60,15 +60,15 @@ def test_an_fmp_notebook_in_unfinished_is_checked_and_other_notebooks_are_not(tm
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"cells": [{"cell_type": "code", "source": [source]}]}))
     notebook(tmp_path / "unfinished" / "function_forex.ipynb", f"{FMP_FUNCTIONS[0]}('EUR', 'USD', start)")
-    notebook(tmp_path / "unfinished" / "indicators" / "function_ici.ipynb", "ici('all.total', start)")
-    notebook(tmp_path / "unfinished" / "indicators" / "function_usda.ipynb", "usda('Corn yield', start)")
+    notebook(tmp_path / "unfinished" / "indicators" / "function_usa_ici.ipynb", "usa_ici('all.total', start)")
+    notebook(tmp_path / "unfinished" / "indicators" / "function_usa_usda.ipynb", "usa_usda('Corn yield', start)")
     notebook(tmp_path / "function_fred.ipynb", "fred('DGS10', start)")
-    notebook(tmp_path / "function_bls.ipynb", "rows = sync.bls('CUUR0000SA0', start)\nrows.index(rows[0])")
-    notebook(tmp_path / "function_ofr.ipynb", "arora_data.sync.forex('EUR', 'USD', start)")
-    notebook(tmp_path / "function_bea.ipynb", "sync.fred('DFF', start)")
-    assert fmp_notebooks(tmp_path) == [str(Path("function_ofr.ipynb")), str(Path("unfinished", "function_forex.ipynb")),
-                                       str(Path("unfinished", "indicators", "function_ici.ipynb"))]
-    assert fmp_notebooks(tmp_path, calls("fred")) == ["function_bea.ipynb", "function_fred.ipynb"]
+    notebook(tmp_path / "function_usa_bls.ipynb", "rows = sync.usa_bls('CUUR0000SA0', start)\nrows.index(rows[0])")
+    notebook(tmp_path / "function_usa_ofr.ipynb", "arora_data.sync.forex('EUR', 'USD', start)")
+    notebook(tmp_path / "function_usa_bea.ipynb", "sync.fred('DFF', start)")
+    assert fmp_notebooks(tmp_path) == [str(Path("function_usa_ofr.ipynb")), str(Path("unfinished", "function_forex.ipynb")),
+                                       str(Path("unfinished", "indicators", "function_usa_ici.ipynb"))]
+    assert fmp_notebooks(tmp_path, calls("fred")) == ["function_fred.ipynb", "function_usa_bea.ipynb"]
 
 
 def stdout(cell):
@@ -94,7 +94,7 @@ def test_fmp_notebook_is_saved_from_a_synthetic_run(name, use, printed):
 def test_synthetic_mode_blocks_any_read_it_does_not_replace(monkeypatch):
     # use() patches these globally: setting each to itself first makes monkeypatch restore them afterwards.
     for obj, attr in [(_db, "_pool"), (forex, "_stored"), (crypto, "_symbols"), (index, "_symbols"),
-                      (_readers, "_read_prices"), (_readers, "_read_values"), (ici, "_stored"), (treasury, "_rows"),
+                      (_readers, "_read_prices"), (_readers, "_read_values"), (usa_ici, "_stored"), (usa_treasury, "_rows"),
                       (sync, "list_series"), (warnings, "formatwarning")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
@@ -105,16 +105,16 @@ def test_synthetic_mode_blocks_any_read_it_does_not_replace(monkeypatch):
     assert asyncio.run(forex.forex("USD", "CAD", date(2026, 1, 5), date(2026, 1, 5)))[0].route == "stored"
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(fred.fred("DFF", date(2026, 1, 1)))  # FRED isn't replaced, so it must not reach prod
-    series = asyncio.run(ici.ici_series())
+    series = asyncio.run(usa_ici.usa_ici_series())
     assert len(series) == 18 and {s.dataset for s in series} == {"mmf_assets"}
-    weeks = asyncio.run(ici.ici("all.total", date(2026, 1, 1), date(2026, 3, 31)))
+    weeks = asyncio.run(usa_ici.usa_ici("all.total", date(2026, 1, 1), date(2026, 3, 31)))
     assert [w.date.weekday() for w in weeks] == [2] * 12  # the 12 Wednesdays of 2026-01 to 2026-03
     total = {w.date: w.value for w in weeks}
-    parts = [{w.date: w.value for w in asyncio.run(ici.ici(f"{block}.{category}", date(2026, 1, 1), date(2026, 3, 31)))}
+    parts = [{w.date: w.value for w in asyncio.run(usa_ici.usa_ici(f"{block}.{category}", date(2026, 1, 1), date(2026, 3, 31)))}
              for block in ("institutional", "retail") for category in ("tax_exempt", "government", "prime")]
     assert total == {d: sum(p[d] for p in parts) for d in total}, "the synthetic parts must add up to the total"
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(census.census("VALADD", date(2020, 1, 1)))  # an indicators table other than ICI must not reach prod
+        asyncio.run(usa_census.usa_census("VALADD", date(2020, 1, 1)))  # an indicators table other than ICI must not reach prod
 
 
 def test_fred_mode_makes_up_usrec_blocks_the_other_copyrighted_series_and_reads_the_rest(monkeypatch):

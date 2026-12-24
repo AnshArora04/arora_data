@@ -1,5 +1,5 @@
 """Synthetic stand-ins for the FMP as-reported tables of the fundamentals schema, so the notebook of
-statements_as_reported() can be published without the licensed data of FMP.
+usa_statements_as_reported() can be published without the licensed data of FMP.
 
 use() points the read of as_reported.py at made-up rows. Five tickers have rows (SYMBOLS); another ticker has none.
 Each ticker has the fiscal years 2016 to 2025 and their 40 quarters. data has a few XBRL items for each statement
@@ -55,7 +55,7 @@ async def _read(sql: str, ticker: str) -> list[dict]:
 
 
 def use() -> None:
-    """Point statements_as_reported() at the synthetic data, unless ARORA_REAL_DATA=1, and print which data is in
+    """Point usa_statements_as_reported() at the synthetic data, unless ARORA_REAL_DATA=1, and print which data is in
     use."""
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)

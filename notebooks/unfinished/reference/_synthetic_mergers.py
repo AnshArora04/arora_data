@@ -1,6 +1,6 @@
-"""Synthetic stand-ins for reference.mergers_acquisitions (FMP), so the mergers_acquisitions() notebook can be published without FMP data.
+"""Synthetic stand-ins for reference.mergers_acquisitions (FMP), so the usa_mergers_acquisitions() notebook can be published without FMP data.
 
-use() points mergers_acquisitions() at made-up rows and blocks every other read of the database. The acquirer tickers are real tickers, so the notebook calls are the same with real data.
+use() points usa_mergers_acquisitions() at made-up rows and blocks every other read of the database. The acquirer tickers are real tickers, so the notebook calls are the same with real data.
 The targets, dates, links and names are made up from a seeded random generator, thus they are the same on each run. Nothing here is FMP data.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used. Do not commit the
@@ -53,7 +53,7 @@ async def _read(sql: str, *args: object) -> list[dict]:
 
 
 def use() -> None:
-    """Point mergers_acquisitions() at the synthetic rows, unless ARORA_REAL_DATA=1, and print which data is in use."""
+    """Point usa_mergers_acquisitions() at the synthetic rows, unless ARORA_REAL_DATA=1, and print which data is in use."""
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)
         return

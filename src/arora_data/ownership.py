@@ -6,7 +6,7 @@ the SEC. arora_data has no affiliation with the SEC, and the SEC does not endors
 
 The filers are the ones that the table holds. The main repo's SEC 13F job writes them for its curated list of 72
 superinvestors (for example Berkshire Hathaway, Citadel, Dodge & Cox). Each call reads the tables, thus a filer that
-the main repo adds needs no change here. institutional_holdings_series() gives each filer with its number of quarters
+the main repo adds needs no change here. usa_institutional_holdings_series() gives each filer with its number of quarters
 and its first and latest quarter.
 
 The tables on 2026-12-06:
@@ -136,19 +136,19 @@ async def _report(sql: str, kind: str, given: object, key: str, on: dt.date) -> 
     return found["report_date"]
 
 
-async def institutional_holdings_series() -> list[Filer]:
+async def usa_institutional_holdings_series() -> list[Filer]:
     """Each filer, with its number of SEC quarters and its first and latest quarter. Source: SEC EDGAR (Form 13F), via
     ownership.institutional_filer_performance."""
     return [Filer(**r) for r in await _read(_FILERS_SQL)]
 
 
-async def institutional_holdings(
+async def usa_institutional_holdings(
     filer: str | None = None, ticker: str | None = None, date: dt.date | None = None, quote: str | None = None
 ) -> list[InstitutionalHolding]:
     """The 13F positions in the latest quarter on or before date (default: today in US/Eastern), the largest value
     first. Source: SEC EDGAR (Form 13F).
 
-    filer is the CIK of a filer from institutional_holdings_series(), for example "0001067983" or "1067983" (Berkshire
+    filer is the CIK of a filer from usa_institutional_holdings_series(), for example "0001067983" or "1067983" (Berkshire
     Hathaway): all the positions of that filer in its latest quarter. ticker, for example "AAPL" (any case and
     spacing; "BRK.B" is "BRK-B"): the position of each filer in that ticker in the latest SEC quarter of any filer. A
     filer that did not hold the ticker, or that did not file for that quarter yet, is not in the list. Both: the
@@ -172,7 +172,7 @@ async def institutional_holdings(
 
 
 async def _positions(filer: str | None, ticker: str | None, date: dt.date | None) -> list[dict]:
-    """The stored rows of institutional_holdings()."""
+    """The stored rows of usa_institutional_holdings()."""
     on = date or today_et()
     symbol = _ticker(ticker) or ""
     if ticker is not None:

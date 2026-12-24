@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, _readers, forex, industry, profiles
+from arora_data import _db, _readers, forex, usa_industry, profiles
 
 ROW = {"ticker": "ZZTA", "company_name": "Made-Up Alpha Inc.", "sector": "Technology", "industry": "Software",
        "description": "A made-up company.", "website": "https://example.com", "full_time_employees": 120,
@@ -91,7 +91,7 @@ def test_synthetic_mode_serves_made_up_profiles_and_blocks_the_database(monkeypa
     assert [p.ticker for p in got] == sorted(p.ticker for p in got) and len(got) == 10
     assert asyncio.run(profiles.company_profiles("brk.b"))[0].company_name == "Synthetic BRK-B Inc."
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod
 
 
 # Made-up EURUSD bars (date, open, close). USD to EUR is 1 / EURUSD: 0.5 on 2026-05-29, 0.8 on 2026-09-01 and on

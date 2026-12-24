@@ -1,4 +1,4 @@
-"""fmp_insider_trades(): the ticker key, the date range, the SQL that the read sends and the synthetic switch, with the
+"""usa_fmp_insider_trades(): the ticker key, the date range, the SQL that the read sends and the synthetic switch, with the
 database faked. The rows are made up: FMP data is not published."""
 import asyncio
 import datetime as dt
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, fmp_insider as fi, industry
+from arora_data import _db, fmp_insider as fi, usa_industry
 from arora_data.dates import today_et
 
 ROW = {"symbol": "ZZ-B", "transaction_date": dt.date(2026, 3, 2), "filing_date": dt.date(2026, 3, 4), "form_type": "4",
@@ -30,26 +30,26 @@ def db(monkeypatch):
 
 
 def test_read(db):
-    got = asyncio.run(fi.fmp_insider_trades(" zz.b ", dt.date(2026, 1, 1), dt.date(2026, 12, 1)))
+    got = asyncio.run(fi.usa_fmp_insider_trades(" zz.b ", dt.date(2026, 1, 1), dt.date(2026, 12, 1)))
     assert [r.model_dump() for r in got] == [ROW]
     assert db == [(fi._SQL, "ZZ-B", dt.date(2026, 1, 1), dt.date(2026, 12, 1))]
 
 
 def test_defaults_are_all_history_until_today(db):
-    asyncio.run(fi.fmp_insider_trades("AAPL"))
+    asyncio.run(fi.usa_fmp_insider_trades("AAPL"))
     assert db == [(fi._SQL, "AAPL", dt.date.min, today_et())]
 
 
 @pytest.mark.parametrize("ticker", ["", "  ", None, 5])
 def test_blank_ticker_raises(db, ticker):
     with pytest.raises(ValueError, match=r"is not a ticker$"):
-        asyncio.run(fi.fmp_insider_trades(ticker))
+        asyncio.run(fi.usa_fmp_insider_trades(ticker))
     assert db == []
 
 
 def test_start_after_end_raises(db):
     with pytest.raises(ValueError, match="start must be on or before end"):
-        asyncio.run(fi.fmp_insider_trades("AAPL", dt.date(2026, 2, 1), dt.date(2026, 1, 1)))
+        asyncio.run(fi.usa_fmp_insider_trades("AAPL", dt.date(2026, 2, 1), dt.date(2026, 1, 1)))
     assert db == []
 
 
@@ -70,9 +70,9 @@ def test_synthetic_mode_serves_made_up_trades_and_blocks_the_database(monkeypatc
 
     synthetic.use()
     assert capsys.readouterr().out == "Data: synthetic\n"
-    got = asyncio.run(fi.fmp_insider_trades("aapl", dt.date(2025, 1, 1), dt.date(2025, 12, 31)))
+    got = asyncio.run(fi.usa_fmp_insider_trades("aapl", dt.date(2025, 1, 1), dt.date(2025, 12, 31)))
     assert got and {r.symbol for r in got} == {"AAPL"}
     assert all(dt.date(2025, 1, 1) <= r.transaction_date <= dt.date(2025, 12, 31) for r in got)
     assert [r.transaction_date for r in got] == sorted(r.transaction_date for r in got)
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

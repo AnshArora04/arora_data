@@ -1,4 +1,4 @@
-"""Read-only checks of fmp_insider_trades() against prod. Skipped when there is no login. The asserts print no FMP
+"""Read-only checks of usa_fmp_insider_trades() against prod. Skipped when there is no login. The asserts print no FMP
 values. Each query reads gov.insider_trades (a large table) only through its (symbol, transaction_date)
 index."""
 import datetime as dt
@@ -21,7 +21,7 @@ def query(sql, *args):
 
 def test_a_ticker_gives_every_row_in_the_range():
     start, end = dt.date(2025, 1, 1), dt.date(2026, 12, 19)
-    got = sync._sync(fi.fmp_insider_trades)("aapl", start, end)
+    got = sync._sync(fi.usa_fmp_insider_trades)("aapl", start, end)
     n = query("SELECT count(*) AS n FROM gov.insider_trades WHERE symbol = 'AAPL' AND transaction_date BETWEEN $1 AND $2",
               start, end)[0]["n"]
     assert n and len(got) == n

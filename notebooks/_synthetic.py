@@ -1,11 +1,11 @@
 """Synthetic stand-ins for the FMP tables and the ICI table, so their notebooks can be published without the licensed
 data of FMP and ICI.
 
-use() points forex(), commodities(), crypto(), index(), treasury() and treasury_curve() at made-up data, and the
+use() points forex(), commodities(), crypto(), index(), usa_treasury() and usa_treasury_curve() at made-up data, and the
 notebooks' list_series() at the made-up symbols. Every price is a seeded random walk per symbol that stays near 100
 (1 for a currency pair), so a value is the same on every call. Calendars are weekdays (forex also skips Jan 1 and Dec 25),
 and every day for crypto. Treasury yields are a made-up Nelson-Siegel curve whose tenors start and pause on
-Treasury's public dates. use() also points ici() and ici_series() at made-up weekly money market fund assets, with
+Treasury's public dates. use() also points usa_ici() and usa_ici_series() at made-up weekly money market fund assets, with
 the ids, the names and the sums of indicators.ici: a seeded random walk for each of the 4 fund categories of the
 institutional and the retail block, on Wednesdays, far below the real fund assets. Nothing here is FMP or ICI data,
 and only the functions' inputs are replaced: their code runs unchanged.
@@ -34,7 +34,7 @@ from bisect import bisect_left, bisect_right
 from decimal import Decimal
 from functools import cache, lru_cache
 
-from arora_data import _damodaran, _db, _readers, catalog, crypto, forex, ici, index, sync, treasury
+from arora_data import _damodaran, _db, _readers, catalog, crypto, forex, usa_ici, index, sync, usa_treasury
 from arora_data.commodities import COMMODITIES
 from arora_data.dates import today_et
 
@@ -108,7 +108,7 @@ def _curve() -> tuple[list[D], list[dict]]:
         b1 += 0.002 * (-1.5 - b1) + rng.gauss(0, 0.03)
         b2 += 0.002 * (1.0 - b2) + rng.gauss(0, 0.03)
         row = {"date": d}
-        for tenor, column in treasury.TENORS.items():
+        for tenor, column in usa_treasury.TENORS.items():
             t = float(tenor[:-1]) / (12 if tenor.endswith("M") else 1)
             f1 = (1 - math.exp(-t / 2)) / (t / 2)
             y = max(0.01, b0 + b1 * f1 + b2 * (f1 - math.exp(-t / 2)))
@@ -116,7 +116,7 @@ def _curve() -> tuple[list[D], list[dict]]:
         # Treasury's own history: these tenors start or pause on these dates, and 2010-10-11 has no values.
         for column, absent in [("month1", d < D(2001, 7, 31)), ("month2", d < D(2018, 10, 16)),
                                ("year20", d < D(1993, 10, 1)), ("year30", D(2002, 2, 15) < d < D(2006, 2, 9)),
-                               *((c, d == D(2010, 10, 11)) for c in treasury.TENORS.values())]:
+                               *((c, d == D(2010, 10, 11)) for c in usa_treasury.TENORS.values())]:
             if absent:
                 row[column] = None
         rows.append(row)
@@ -283,8 +283,8 @@ def use() -> None:
     index._symbols = lambda: stored("equity_indexes.prices")
     _readers._read_prices = _read_prices
     _readers._read_values = _read_values
-    ici._stored = _ici_stored
-    treasury._rows = _treasury_rows
+    usa_ici._stored = _ici_stored
+    usa_treasury._rows = _treasury_rows
     sync.list_series = _list_series
     print(SYNTHETIC)
 

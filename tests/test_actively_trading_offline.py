@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from arora_data import _db, actively_trading, industry
+from arora_data import _db, actively_trading, usa_industry
 
 ROW = {"symbol": "ZZTA", "name": "Made-Up Alpha Inc.", "is_actively_trading": True, "first_seen": dt.date(2026, 6, 17),
        "last_seen": dt.date(2026, 12, 19), "inactive_since": None}
@@ -83,4 +83,4 @@ def test_synthetic_mode_serves_made_up_symbols_and_blocks_the_database(monkeypat
     assert all((s.inactive_since is None) == s.is_actively_trading for s in got)
     assert asyncio.run(actively_trading.actively_trading("brk.b"))[0].name == "Synthetic BRK-B"
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
-        asyncio.run(industry.industry("AAPL"))  # a read that the helper does not replace must not reach prod
+        asyncio.run(usa_industry.usa_industry("AAPL"))  # a read that the helper does not replace must not reach prod

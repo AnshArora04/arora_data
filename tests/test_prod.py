@@ -9,7 +9,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _fxconv, _readers, bea, bls, catalog, census, commodities, crypto, damodaran_editions, dbnomics, eia, facts, filings, forex, fred, holdings, ici, index, industry, insider, nyfed, ofr, ownership, series, sync, treasury, treasury_curve, treasury_fiscal, usda
+from arora_data import _damodaran, _db, _fxconv, _readers, usa_bea, usa_bls, catalog, usa_census, commodities, crypto, damodaran_editions, dbnomics, usa_eia, facts, usa_filings, forex, fred, holdings, usa_ici, index, usa_industry, insider, usa_nyfed, usa_ofr, ownership, series, sync, usa_treasury, usa_treasury_curve, usa_treasury_fiscal, usa_usda
 from arora_data._form345 import raw_xml_url
 from arora_data.dates import EASTERN, today_et
 from arora_data import cftc_cot
@@ -375,43 +375,43 @@ def test_treasury_is_the_table():
     start, end = _last_days(10)
     stored = query("SELECT date, month3, year10, year30 FROM macro.treasury_rates WHERE date BETWEEN $1 AND $2 ORDER BY date",
                    start, end)
-    assert stored and [(r.date, r.yield_pct) for r in sync.treasury(start, end, "10y")] == [
+    assert stored and [(r.date, r.yield_pct) for r in sync.usa_treasury(start, end, "10y")] == [
         (r["date"], r["year10"]) for r in stored if r["year10"] is not None]
-    rows = sync.treasury(start, end)
+    rows = sync.usa_treasury(start, end)
     assert {(r.tenor, r.date): r.yield_pct for r in rows if r.tenor in ("3M", "30Y")} == {
         (t, r["date"]): r[c] for t, c in (("3M", "month3"), ("30Y", "year30")) for r in stored if r[c] is not None}
 
 
 def test_treasury_tenors_are_the_table_columns_and_its_gaps_are_left_out():
     columns = {c.name for c in sync.list_columns("macro", "treasury_rates")} - {"date", "source", "ingested_at"}
-    assert set(treasury.TENORS.values()) == columns
+    assert set(usa_treasury.TENORS.values()) == columns
     # Columbus Day 2010-10-11 is stored with no values.
-    assert [r.date for r in sync.treasury(date(2010, 10, 8), date(2010, 10, 12), "10Y")] == [
+    assert [r.date for r in sync.usa_treasury(date(2010, 10, 8), date(2010, 10, 12), "10Y")] == [
         date(2010, 10, 8), date(2010, 10, 12)]
 
 
-@pytest.mark.filterwarnings("ignore::arora_data.treasury_curve.MethodWarning")
-@pytest.mark.parametrize("method", [m for m in treasury_curve.METHODS if m != "nss"])
+@pytest.mark.filterwarnings("ignore::arora_data.usa_treasury_curve.MethodWarning")
+@pytest.mark.parametrize("method", [m for m in usa_treasury_curve.METHODS if m != "nss"])
 def test_treasury_curve_at_a_tenor_is_the_stored_yield(method):
     start, end = _last_days(30)
-    stored = {r.date: r.yield_pct for r in sync.treasury(start, end, "10Y")}
-    curve = sync.treasury_curve("10Y", start, end, method)
+    stored = {r.date: r.yield_pct for r in sync.usa_treasury(start, end, "10Y")}
+    curve = sync.usa_treasury_curve("10Y", start, end, method)
     assert stored and {p.date for p in curve} == set(stored)
     assert all(abs(p.par_yield - stored[p.date]) < Decimal("1e-8") and p.zero_rate > 0 for p in curve)
 
 
 def test_treasury_curve_is_never_extrapolated_past_the_days_longest_tenor():
     # No 30Y was stored from 2002-02-19 to 2006-02-08.
-    assert [p.date for p in sync.treasury_curve("25Y", date(2002, 2, 15), date(2006, 2, 9))] == [
+    assert [p.date for p in sync.usa_treasury_curve("25Y", date(2002, 2, 15), date(2006, 2, 9))] == [
         date(2002, 2, 15), date(2006, 2, 9)]
-    assert len(sync.treasury_curve("20Y", date(2002, 2, 15), date(2006, 2, 9))) > 900
+    assert len(sync.usa_treasury_curve("20Y", date(2002, 2, 15), date(2006, 2, 9))) > 900
 
 
-@pytest.mark.filterwarnings("ignore::arora_data.treasury_curve.MethodWarning")
+@pytest.mark.filterwarnings("ignore::arora_data.usa_treasury_curve.MethodWarning")
 def test_treasury_curve_nss_stays_near_the_stored_yields():
     start, end = _last_days(30)
-    stored = {r.date: r.yield_pct for r in sync.treasury(start, end, "10Y")}
-    curve = sync.treasury_curve("10Y", start, end, "nss")
+    stored = {r.date: r.yield_pct for r in sync.usa_treasury(start, end, "10Y")}
+    curve = sync.usa_treasury_curve("10Y", start, end, "nss")
     assert stored and {p.date for p in curve} == set(stored)
     assert all(abs(p.par_yield - stored[p.date]) < Decimal("0.3") for p in curve)  # 27 bp is the worst since 1990
 
@@ -599,12 +599,12 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_bls_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_BLS_DATES_SQL)}
-    expected = [bls.BlsSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
+    expected = [usa_bls.BlsSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
                                 stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"], today_et()))
                 for r in query(_BLS_LATEST_SQL)]
-    stored = sync.bls_series()
+    stored = sync.usa_bls_series()
     assert len(stored) >= 5 and stored == expected
-    assert all(_readers._resolve(s.name, stored, bls._HINT) is s for s in stored)  # every name looks its series up
+    assert all(_readers._resolve(s.name, stored, usa_bls._HINT) is s for s in stored)  # every name looks its series up
 
 
 def test_bls_is_the_tables_values_with_its_gaps_left_out():
@@ -612,10 +612,10 @@ def test_bls_is_the_tables_values_with_its_gaps_left_out():
     rows = query("SELECT date, value FROM indicators.bls WHERE series_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date",
                  "LNS14000000", start, end)
     assert any(r["value"] is None for r in rows)  # October 2025, never published
-    served = sync.bls("unemployment rate (sa)", start, end)
+    served = sync.usa_bls("unemployment rate (sa)", start, end)
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert {(v.series_id, v.units) for v in served} == {("LNS14000000", "percent")}
-    assert sync.bls("lns14000000", start, end) == served
+    assert sync.usa_bls("lns14000000", start, end) == served
 
 
 _BEA_LATEST_SQL = """
@@ -630,23 +630,23 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_bea_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_BEA_DATES_SQL)}
-    expected = [bea.BeaSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
+    expected = [usa_bea.BeaSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
                                 stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"], today_et()))
                 for r in query(_BEA_LATEST_SQL)]
-    stored = sync.bea_series()
+    stored = sync.usa_bea_series()
     assert len(stored) >= 21 and stored == expected
     assert len({s.dataset for s in stored}) >= 6
-    assert all(_readers._resolve(s.name, stored, bea._HINT) is s for s in stored)  # every name looks its series up
+    assert all(_readers._resolve(s.name, stored, usa_bea._HINT) is s for s in stored)  # every name looks its series up
 
 
 def test_bea_is_the_tables_values_in_their_own_dataset():
     start, end = date(2024, 1, 1), date(2025, 12, 31)
     rows = query("SELECT date, value FROM indicators.bea WHERE dataset = $1 AND series_id = $2 AND date BETWEEN $3 AND $4"
                  " ORDER BY date", "bea/nipa_t10101", "A191RL", start, end)
-    served = sync.bea("real gdp, percent change (annual rate)", start, end)
+    served = sync.usa_bea("real gdp, percent change (annual rate)", start, end)
     assert len(rows) == 8 and [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows]
     assert {(v.series_id, v.units) for v in served} == {("A191RL", "percent change, annual rate")}
-    assert sync.bea("a191rl", start, end) == served
+    assert sync.usa_bea("a191rl", start, end) == served
 
 
 _NYFED_LATEST_SQL = """
@@ -661,13 +661,13 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_nyfed_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_NYFED_DATES_SQL)}
-    expected = [nyfed.NyfedSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
+    expected = [usa_nyfed.NyfedSeries(**dict(r), first_date=dates[r["series_id"]][0], latest_date=dates[r["series_id"]][1],
                                   stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"], today_et()))
                 for r in query(_NYFED_LATEST_SQL)]
-    stored = sync.nyfed_series()
+    stored = sync.usa_nyfed_series()
     assert len(stored) >= 13 and stored == expected
     assert {s.dataset for s in stored} == {"nyfed/reference_rates", "nyfed/soma_summary"}
-    assert all(_readers._resolve(s.name, stored, nyfed._HINT) is s for s in stored)  # every name looks its series up
+    assert all(_readers._resolve(s.name, stored, usa_nyfed._HINT) is s for s in stored)  # every name looks its series up
 
 
 def test_nyfed_is_the_tables_values_with_its_gaps_left_out():
@@ -675,17 +675,17 @@ def test_nyfed_is_the_tables_values_with_its_gaps_left_out():
     rows = query("SELECT date, value FROM indicators.nyfed WHERE dataset = $1 AND series_id = $2 AND date BETWEEN $3 AND $4"
                  " ORDER BY date", "nyfed/soma_summary", "frn", start, end)
     assert any(r["value"] is None for r in rows)  # no floating-rate notes held before 2014-05-21
-    served = sync.nyfed("soma floating-rate notes", start, end)
+    served = sync.usa_nyfed("soma floating-rate notes", start, end)
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert served[0].date == date(2014, 5, 21)
     assert {(v.series_id, v.units) for v in served} == {("frn", "USD millions")}
-    assert sync.nyfed("FRN", start, end) == served
+    assert sync.usa_nyfed("FRN", start, end) == served
 
 
 def test_nyfed_sofr_skips_good_friday_and_effr_does_not():
     day = date(2026, 4, 3)
-    assert [v.date for v in sync.nyfed("sofr", day, day)] == []
-    assert [(v.date, v.units) for v in sync.nyfed("effr", day, day)] == [(day, "percent")]
+    assert [v.date for v in sync.usa_nyfed("sofr", day, day)] == []
+    assert [(v.date, v.units) for v in sync.usa_nyfed("effr", day, day)] == [(day, "percent")]
 
 
 _TREASURY_FISCAL_LATEST_SQL = """
@@ -700,16 +700,16 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_treasury_fiscal_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_TREASURY_FISCAL_DATES_SQL)}
-    expected = [treasury_fiscal.TreasuryFiscalSeries(**dict(r), first_date=dates[r["series_id"]][0],
+    expected = [usa_treasury_fiscal.TreasuryFiscalSeries(**dict(r), first_date=dates[r["series_id"]][0],
                                                      latest_date=dates[r["series_id"]][1],
                                                      stale=_readers._overdue(dates[r["series_id"]][1], r["frequency"],
                                                                            today_et()))
                 for r in query(_TREASURY_FISCAL_LATEST_SQL)]
-    stored = sync.treasury_fiscal_series()
+    stored = sync.usa_treasury_fiscal_series()
     assert len(stored) >= 3 and stored == expected
     assert {s.series_id: s.first_date for s in stored if s.series_id != "intragov_hold_amt"} == {
         "tot_pub_debt_out_amt": date(1993, 4, 1), "debt_held_public_amt": date(1997, 9, 30)}
-    assert all(_readers._resolve(s.name, stored, treasury_fiscal._HINT) is s for s in stored)
+    assert all(_readers._resolve(s.name, stored, usa_treasury_fiscal._HINT) is s for s in stored)
 
 
 def test_treasury_fiscal_is_the_tables_values_with_its_gaps_left_out():
@@ -717,11 +717,11 @@ def test_treasury_fiscal_is_the_tables_values_with_its_gaps_left_out():
     rows = query("SELECT date, value FROM indicators.treasury_fiscal WHERE series_id = $1 AND date BETWEEN $2 AND $3"
                  " ORDER BY date", "debt_held_public_amt", start, end)
     assert any(r["value"] is None for r in rows)  # split out of the total only at month end before 2005-04-04
-    served = sync.treasury_fiscal("debt held by the public", start, end)
+    served = sync.usa_treasury_fiscal("debt held by the public", start, end)
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert [v.date for v in served][:2] == [date(2005, 3, 31), date(2005, 4, 4)]
     assert {(v.series_id, v.units) for v in served} == {("debt_held_public_amt", "USD millions")}
-    assert sync.treasury_fiscal("DEBT_HELD_PUBLIC_AMT", start, end) == served
+    assert sync.usa_treasury_fiscal("DEBT_HELD_PUBLIC_AMT", start, end) == served
 
 
 def test_treasury_fiscal_parts_add_up_to_the_total():
@@ -754,21 +754,21 @@ def test_ofr_series_is_every_series_with_its_latest_labels_and_value_dates():
     expected = []
     for r in query(_OFR_LATEST_SQL):
         first, latest = dates.get(r["series_id"], (None, None))
-        expected.append(ofr.OfrSeries(**dict(r), first_date=first, latest_date=latest,
+        expected.append(usa_ofr.OfrSeries(**dict(r), first_date=first, latest_date=latest,
                                       ended=latest is not None and today_et() - latest > timedelta(days=120),
                                       stale=_readers._overdue(latest, r["frequency"], today_et(), r["series_id"])))
-    stored = sync.ofr_series()
+    stored = sync.usa_ofr_series()
     assert len(stored) >= 5 and stored == expected
     # DVP's first stored day, 2018-05-07, has no value.
     assert {s.series_id: s.first_date for s in stored}["REPO-DVP_AR_OO-P"] == date(2018, 5, 8)
-    assert all(_readers._resolve(s.name, stored, ofr._HINT) is s for s in stored)
-    # The table holds the Hedge Fund Monitor, but ofr_series() does not give it until a person checks its terms.
+    assert all(_readers._resolve(s.name, stored, usa_ofr._HINT) is s for s in stored)
+    # The table holds the Hedge Fund Monitor, but usa_ofr_series() does not give it until a person checks its terms.
     assert {s.dataset for s in stored} <= {"ofr/short_term_funding", "ofr/financial_stress_index"}
 
 
 def test_ofr_series_counts_are_the_full_ofr_set_without_the_hedge_fund_monitor():
-    # OFR-FULL stores 948 series. ofr_series() gives 451 of them: not the 497 of the Hedge Fund Monitor.
-    counts = Counter((s.dataset, s.category) for s in sync.ofr_series())
+    # OFR-FULL stores 948 series. usa_ofr_series() gives 451 of them: not the 497 of the Hedge Fund Monitor.
+    counts = Counter((s.dataset, s.category) for s in sync.usa_ofr_series())
     assert counts == {("ofr/short_term_funding", "repo"): 164, ("ofr/short_term_funding", "mmf"): 42,
                       ("ofr/short_term_funding", "nypd"): 194, ("ofr/short_term_funding", "fnyr"): 30,
                       ("ofr/short_term_funding", "tyld"): 12, ("ofr/financial_stress_index", "fsi"): 9}
@@ -782,36 +782,36 @@ def test_ofr_is_the_tables_values_with_its_gaps_left_out():
                  " ORDER BY date", "REPO-DVP_AR_OO-P", start, end)
     assert any(r["value"] is None for r in rows)  # days that failed OFR's disclosure threshold
     # Use the name that the table has now. OFR-FULL changes it to the OFR name.
-    name = {s.series_id: s.name for s in sync.ofr_series()}["REPO-DVP_AR_OO-P"]
+    name = {s.series_id: s.name for s in sync.usa_ofr_series()}["REPO-DVP_AR_OO-P"]
     assert name
-    served = sync.ofr(name.upper(), start, end)
+    served = sync.usa_ofr(name.upper(), start, end)
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert {(v.series_id, v.units) for v in served} == {("REPO-DVP_AR_OO-P", "percent")}
-    assert sync.ofr("repo-dvp_ar_oo-p", start, end) == served
+    assert sync.usa_ofr("repo-dvp_ar_oo-p", start, end) == served
 
 
 def test_ofr_gives_no_rows_for_an_ended_series_and_the_rows_of_a_fresh_one():
-    stored = sync.ofr_series()
+    stored = sync.usa_ofr_series()
     old = next(s for s in stored if s.ended)
     assert old.latest_date and today_et() - old.latest_date > timedelta(days=120)
-    # The table keeps the rows of the ended series, but ofr() does not give them.
+    # The table keeps the rows of the ended series, but usa_ofr() does not give them.
     assert query("SELECT count(*) AS n FROM indicators.ofr WHERE provider = 'ofr' AND dataset = $1 AND series_id = $2"
                  " AND value IS NOT NULL", old.dataset, old.series_id)[0]["n"] > 0
-    assert warned(sync.ofr, old.series_id, date(1990, 1, 1)) == (
+    assert warned(sync.usa_ofr, old.series_id, date(1990, 1, 1)) == (
         [], [f"{old.series_id}: ended: last value {old.latest_date}; not served"])
     fresh = next(s for s in stored if s.series_id == "OFR_FSI")
     assert not fresh.ended
-    rows, caught = warned(sync.ofr, "OFR_FSI", fresh.latest_date)
+    rows, caught = warned(sync.usa_ofr, "OFR_FSI", fresh.latest_date)
     assert caught == [] and [v.date for v in rows] == [fresh.latest_date]
 
 
 def test_ofr_hides_a_stale_series_that_is_not_ended():
     # Shared stale rule (Control 2026-12-21). On 2026-12-21: 7 sparse series, for example NYPD-PD_SB_AG_TOT-A.
-    stored = sync.ofr_series()
+    stored = sync.usa_ofr_series()
     assert all(s.stale for s in stored if s.ended)  # 120 days is after every deadline of these frequencies
     hidden = [s for s in stored if s.stale and not s.ended]
     for s in hidden[:2]:
-        assert warned(sync.ofr, s.series_id, date(1990, 1, 1)) == (
+        assert warned(sync.usa_ofr, s.series_id, date(1990, 1, 1)) == (
             [], [f"{s.series_id}: stale: last value {s.latest_date}; not served"])
     served = [s for s in stored if s.stale is False]
     assert len(served) >= 200 and {s.category for s in served} >= {"repo", "fnyr", "tyld", "fsi", "nypd", "mmf"}
@@ -842,41 +842,41 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_eia_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_EIA_DATES_SQL)}
-    expected = [eia.EiaSeries(**dict(r), first_date=dates.get(r["series_id"], (None, None))[0],
+    expected = [usa_eia.EiaSeries(**dict(r), first_date=dates.get(r["series_id"], (None, None))[0],
                               latest_date=dates.get(r["series_id"], (None, None))[1],
                               stale=_readers._overdue(dates.get(r["series_id"], (None, None))[1], r["frequency"],
                                                     today_et()))
                 for r in query(_EIA_LATEST_SQL)]
-    stored = sync.eia_series()
+    stored = sync.usa_eia_series()
     assert stored == expected
     assert {"RWTC", "RBRTE", "EER_EPMRU_PF4_RGC_DPG", "EER_EPD2F_PF4_Y35NY_DPG", "EER_EPLLPA_PF4_Y44MB_DPG",
             "RNGWHHD", "MCRFPUS2"} <= {s.series_id for s in stored}
-    assert all(s.name and _readers._resolve(s.name, stored, eia._HINT) is s for s in stored)
+    assert all(s.name and _readers._resolve(s.name, stored, usa_eia._HINT) is s for s in stored)
 
 
 def test_eia_series_filters_give_the_series_the_table_holds_for_each_dataset_and_frequency():
     # The table can get new series (EIA-ADD added the weekly ones), thus the counts come from the table at run time.
     rows = query("SELECT dataset, frequency, count(DISTINCT series_id) AS n FROM indicators.eia GROUP BY 1, 2")
-    assert Counter((s.dataset, s.frequency) for s in sync.eia_series()) == {
+    assert Counter((s.dataset, s.frequency) for s in sync.usa_eia_series()) == {
         (r["dataset"], r["frequency"]): r["n"] for r in rows}
     for r in rows:
-        picked = sync.eia_series(dataset=r["dataset"], frequency=r["frequency"])
+        picked = sync.usa_eia_series(dataset=r["dataset"], frequency=r["frequency"])
         assert len(picked) == r["n"] and {(s.dataset, s.frequency) for s in picked} == {(r["dataset"], r["frequency"])}
     for f in {r["frequency"] for r in rows}:
-        assert len(sync.eia_series(frequency=f)) == sum(r["n"] for r in rows if r["frequency"] == f)
+        assert len(sync.usa_eia_series(frequency=f)) == sum(r["n"] for r in rows if r["frequency"] == f)
     with pytest.raises(ValueError, match="is not a stored EIA frequency"):
-        sync.eia_series(frequency="daily")
+        sync.usa_eia_series(frequency="daily")
 
 
 def test_eia_is_the_tables_values():
     start, end = date(2020, 1, 1), date(2020, 12, 31)
     rows = query("SELECT date, value FROM indicators.eia WHERE series_id = 'RWTC' AND date BETWEEN $1 AND $2"
                  " ORDER BY date", start, end)
-    served = sync.eia("WTI CRUDE SPOT (CUSHING)", start, end)
+    served = sync.usa_eia("WTI CRUDE SPOT (CUSHING)", start, end)
     assert len(rows) == 12
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert {(v.series_id, v.units) for v in served} == {("RWTC", "$/BBL")}
-    assert sync.eia("rwtc", start, end) == served
+    assert sync.usa_eia("rwtc", start, end) == served
 
 
 _USDA_LATEST_SQL = """
@@ -891,19 +891,19 @@ SELECT series_id, min(date) AS first_date, max(date) AS latest_date
 
 def test_usda_series_is_every_series_with_its_latest_labels_and_value_dates():
     dates = {r["series_id"]: (r["first_date"], r["latest_date"]) for r in query(_USDA_DATES_SQL)}
-    expected = [usda.UsdaSeries(**dict(r), first_date=dates.get(r["series_id"], (None, None))[0],
+    expected = [usa_usda.UsdaSeries(**dict(r), first_date=dates.get(r["series_id"], (None, None))[0],
                                 latest_date=dates.get(r["series_id"], (None, None))[1],
                                 stale=_readers._overdue(dates.get(r["series_id"], (None, None))[1], r["frequency"],
                                                       today_et()))
                 for r in query(_USDA_LATEST_SQL)]
-    stored = sync.usda_series()
+    stored = sync.usa_usda_series()
     assert stored == expected
     assert len(stored) >= 19 and {s.dataset for s in stored} >= {
         "usda/corn", "usda/soybeans", "usda/wheat", "usda/cotton", "usda/cattle", "usda/hogs", "usda/milk"}
-    assert all(s.name and _readers._resolve(s.name, stored, usda._HINT) is s for s in stored)
+    assert all(s.name and _readers._resolve(s.name, stored, usa_usda._HINT) is s for s in stored)
 
 
-@pytest.mark.parametrize(("sql", "provider"), [(eia._SERIES_SQL, "eia"), (usda._SERIES_SQL, "usda")])
+@pytest.mark.parametrize(("sql", "provider"), [(usa_eia._SERIES_SQL, "eia"), (usa_usda._SERIES_SQL, "usda")])
 def test_the_eia_and_usda_lists_use_the_index_in_each_of_their_5_reads(sql, provider):
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}"))
     assert "Seq Scan" not in plan and plan.count(f"(provider = '{provider}'") == 5, plan
@@ -912,33 +912,33 @@ def test_the_eia_and_usda_lists_use_the_index_in_each_of_their_5_reads(sql, prov
 def test_usda_does_not_serve_the_stale_wheat_yield_sep_forecast():
     # NASS gave the wheat yield SEP forecast only for 1990 to 1999: the one stale USDA series on 2026-12-20.
     old = "WHEAT - YIELD, MEASURED IN BU / ACRE | SEP FORECAST"
-    assert [s.stale for s in sync.usda_series() if s.series_id == old] == [True]
+    assert [s.stale for s in sync.usa_usda_series() if s.series_id == old] == [True]
     with warnings.catch_warnings(record=True) as caught:
-        assert sync.usda(old, date(1990, 1, 1)) == []
+        assert sync.usa_usda(old, date(1990, 1, 1)) == []
     assert [str(w.message) for w in caught] == [f"{old}: stale: last value 1999-01-01; not served"]
 
 
 def test_usda_series_filters_give_the_series_the_table_holds_for_each_dataset_and_frequency():
     # USDA-ADD can add series and frequencies, thus the counts come from the table at run time.
     rows = query("SELECT dataset, frequency, count(DISTINCT series_id) AS n FROM indicators.usda GROUP BY 1, 2")
-    assert Counter((s.dataset, s.frequency) for s in sync.usda_series()) == {
+    assert Counter((s.dataset, s.frequency) for s in sync.usa_usda_series()) == {
         (r["dataset"], r["frequency"]): r["n"] for r in rows}
     for r in rows:
-        picked = sync.usda_series(dataset=r["dataset"], frequency=r["frequency"])
+        picked = sync.usa_usda_series(dataset=r["dataset"], frequency=r["frequency"])
         assert len(picked) == r["n"] and {(s.dataset, s.frequency) for s in picked} == {(r["dataset"], r["frequency"])}
     with pytest.raises(ValueError, match="is not a stored USDA frequency"):
-        sync.usda_series(frequency="daily")
+        sync.usa_usda_series(frequency="daily")
 
 
 def test_usda_is_the_tables_values():
     start, end = date(2016, 1, 1), date(2025, 12, 31)
     rows = query("SELECT date, value FROM indicators.usda WHERE series_id = 'CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU'"
                  " AND date BETWEEN $1 AND $2 ORDER BY date", start, end)
-    served = sync.usda("CORN PRICE RECEIVED", start, end)
+    served = sync.usa_usda("CORN PRICE RECEIVED", start, end)
     assert len(rows) == 10
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     assert {(v.series_id, v.units) for v in served} == {("CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU", "$/BU")}
-    assert sync.usda(" corn, grain - price received, measured in $ / bu", start, end) == served
+    assert sync.usa_usda(" corn, grain - price received, measured in $ / bu", start, end) == served
 
 
 def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
@@ -948,7 +948,7 @@ def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
                   " AND date <> date_trunc('month', date)::date) AS not_month_start,"
                   " count(*) FILTER (WHERE frequency IS NULL) AS no_frequency FROM indicators.usda")
     assert dict(dates[0]) == {"not_jan1": 0, "not_month_start": 0, "no_frequency": 0}
-    stored = sync.usda_series()
+    stored = sync.usa_usda_series()
     # 2026-12-09: 7 commodity, 7 price, 3 stocks, 7 inventory, 6 other monthly and 8 forecast datasets
     assert len(stored) == 95 and len({s.dataset for s in stored}) == 38
     suffix = {"monthly": " | MONTHLY", "point_in_time": " | POINT IN TIME"}
@@ -971,12 +971,12 @@ def test_usda_dates_forms_and_first_years_are_the_ones_the_docstring_names():
     marketing = [s for s in stored if s.series_id.endswith(" | MARKETING YEAR")]
     assert len(marketing) == 7
     assert {(s.frequency, s.dataset.endswith("_price")) for s in marketing} == {("annual", True)}
-    first = {s.series_id: s.first_date for s in sync.usda_series(frequency="annual")}
+    first = {s.series_id: s.first_date for s in sync.usa_usda_series(frequency="annual")}
     prices = {i: d for i, d in first.items() if "PRICE RECEIVED" in i and " | " not in i}  # the calendar-year form
     assert len(prices) == 8
     assert prices.pop("HOGS - PRICE RECEIVED, MEASURED IN $ / CWT") == date(1988, 1, 1)
     assert set(prices.values()) == {date(1996, 1, 1)}
-    assert [(v.date.year, v.units) for v in sync.usda("HOGS - INVENTORY", date(1866, 1, 1))] == [
+    assert [(v.date.year, v.units) for v in sync.usa_usda("HOGS - INVENTORY", date(1866, 1, 1))] == [
         (2024, "HEAD"), (2025, "HEAD")]
 
 
@@ -1055,52 +1055,52 @@ SELECT l.*, d.first_date, d.latest_date
 
 
 def test_census_series_is_every_series_of_the_4_tables_with_its_labels_value_dates_and_flags():
-    expected = [census.CensusSeries(**dict(r), ended=r["dataset"] == "census/asm",
+    expected = [usa_census.CensusSeries(**dict(r), ended=r["dataset"] == "census/asm",
                                     stale=None if r["dataset"] == "census/asm" else
                                     _readers._stale(r["latest_date"], r["frequency"], today_et(),
                                                     850 if r["dataset"] == "census/bds" else 120))
                 for r in query(_CENSUS_ROWS)]
-    stored = sync.census_series()
+    stored = sync.usa_census_series()
     assert sorted(stored, key=lambda s: (s.dataset, s.series_id)) == sorted(expected, key=lambda s: (s.dataset, s.series_id))
     assert [(s.dataset, s.series_id) for s in stored] == sorted((s.dataset, s.series_id) for s in stored)
     assert {s.table for s in stored} == set(_CENSUS_TABLES)
 
 
 def test_census_series_filters_give_the_series_the_tables_hold_for_each_dataset_and_frequency():
-    stored = sync.census_series()
+    stored = sync.usa_census_series()
     for dataset in {s.dataset for s in stored}:
-        assert sync.census_series(dataset=dataset) == [s for s in stored if s.dataset == dataset]
+        assert sync.usa_census_series(dataset=dataset) == [s for s in stored if s.dataset == dataset]
     for frequency in {s.frequency for s in stored}:
-        assert sync.census_series(frequency=frequency) == [s for s in stored if s.frequency == frequency]
+        assert sync.usa_census_series(frequency=frequency) == [s for s in stored if s.frequency == frequency]
     with pytest.raises(ValueError, match="is not a stored Census frequency"):
-        sync.census_series(frequency="weekly")
+        sync.usa_census_series(frequency="weekly")
 
 
 def test_census_is_the_tables_values_and_a_shared_id_needs_the_dataset():
     start, end = date(2015, 1, 1), date(2022, 12, 31)
     rows = query("SELECT date, value FROM indicators.census_bds WHERE dataset = 'census/bds' AND series_id = 'EMP'"
                  " AND date BETWEEN $1 AND $2 ORDER BY date", start, end)
-    served = sync.census("emp", start, end, dataset="census/bds")
+    served = sync.usa_census("emp", start, end, dataset="census/bds")
     assert len(rows) == 8
     assert [(v.date, v.value) for v in served] == [(r["date"], r["value"]) for r in rows if r["value"] is not None]
     with pytest.raises(ValueError, match="^'EMP' is a series of 2 datasets: give dataset=, one of census/asm, census/bds$"):
-        sync.census("EMP", start, end)
+        sync.usa_census("EMP", start, end)
     trade = query("SELECT date, value FROM indicators.census_intltrade WHERE dataset = 'census/intltrade_imports_enduse'"
                   " AND series_id = '4' AND date BETWEEN $1 AND $2 ORDER BY date", date(2025, 1, 1), date(2025, 12, 31))
     assert len(trade) == 12
-    assert [(v.date, v.value) for v in sync.census("Imports: consumer goods", date(2025, 1, 1), date(2025, 12, 31))] == [
+    assert [(v.date, v.value) for v in sync.usa_census("Imports: consumer goods", date(2025, 1, 1), date(2025, 12, 31))] == [
         (r["date"], r["value"]) for r in trade]
 
 
 def test_census_gives_no_rows_for_an_ended_or_a_stale_series():
-    stored = sync.census_series()
+    stored = sync.usa_census_series()
     ended = next(s for s in stored if s.ended)
     assert ended.dataset == "census/asm" and ended.stale is None
-    assert warned(sync.census, ended.series_id, date(1990, 1, 1), dataset=ended.dataset) == (
+    assert warned(sync.usa_census, ended.series_id, date(1990, 1, 1), dataset=ended.dataset) == (
         [], [f"{ended.series_id}: ended: last value {ended.latest_date}; not served"])
     # On 2026-12-20 no Census series is stale. The offline tests cover the stale case.
     for s in [s for s in stored if s.stale][:1]:
-        assert warned(sync.census, s.series_id, date(1990, 1, 1), dataset=s.dataset) == (
+        assert warned(sync.usa_census, s.series_id, date(1990, 1, 1), dataset=s.dataset) == (
             [], [f"{s.series_id}: stale: last value {s.latest_date}; not served"])
 
 
@@ -1115,34 +1115,34 @@ SELECT DISTINCT ON (dataset, series_id) series_id, dataset, series_name AS name,
 
 
 def test_ici_series_is_every_series_of_the_table_with_its_labels_value_dates_id_parts_and_stale_flag():
-    expected = [ici.IciSeries(**dict(r), block=r["series_id"].split(".")[0], fund_category=r["series_id"].split(".")[1],
+    expected = [usa_ici.IciSeries(**dict(r), block=r["series_id"].split(".")[0], fund_category=r["series_id"].split(".")[1],
                               stale=_readers._overdue(r["latest_date"], r["frequency"], today_et()))
                 for r in query(_ICI_ROWS)]
-    stored = sync.ici_series()
+    stored = sync.usa_ici_series()
     assert stored == expected
     assert {s.block for s in stored} == {"all", "institutional", "retail"}
-    assert sync.ici_series(frequency="weekly") == [s for s in stored if s.frequency == "weekly"]
+    assert sync.usa_ici_series(frequency="weekly") == [s for s in stored if s.frequency == "weekly"]
     with pytest.raises(ValueError, match="is not a stored ICI dataset"):
-        sync.ici_series(dataset="mmf_flows")
+        sync.usa_ici_series(dataset="mmf_flows")
 
 
 def test_ici_is_the_tables_values_by_id_or_name_and_no_rows_when_stale(monkeypatch):
     # The main repo loads ICI by hand, thus the test sets today to the latest week: the series is fresh then.
-    latest = next(s.latest_date for s in sync.ici_series() if s.series_id == "retail.total")
+    latest = next(s.latest_date for s in sync.usa_ici_series() if s.series_id == "retail.total")
     assert latest is not None
-    monkeypatch.setattr(ici, "today_et", lambda: latest)
+    monkeypatch.setattr(usa_ici, "today_et", lambda: latest)
     start, end = latest - timedelta(days=365), latest
     rows = query("SELECT date, value FROM indicators.ici WHERE provider = 'ici' AND dataset = 'mmf_assets'"
                  " AND series_id = 'retail.total' AND date BETWEEN $1 AND $2 ORDER BY date", start, end)
     assert rows, "indicators.ici has no retail.total value in the last year"
-    served, caught = warned(sync.ici, "retail.total", start, end)
+    served, caught = warned(sync.usa_ici, "retail.total", start, end)
     assert caught == []
     assert [(v.date, v.value, v.units) for v in served] == [(r["date"], r["value"], "USD millions") for r in rows
                                                             if r["value"] is not None]
-    assert sync.ici("MMF total net assets — Retail — Total", start, end) == served
+    assert sync.usa_ici("MMF total net assets — Retail — Total", start, end) == served
     # 53 days after the latest week (7 to the next week, + 45, + 1), the series is stale: no rows; the table keeps them.
-    monkeypatch.setattr(ici, "today_et", lambda: latest + timedelta(days=53))
-    assert warned(sync.ici, "retail.total", start, end) == (
+    monkeypatch.setattr(usa_ici, "today_et", lambda: latest + timedelta(days=53))
+    assert warned(sync.usa_ici, "retail.total", start, end) == (
         [], [f"retail.total: stale: last value {latest}; not served"])
 
 
@@ -1224,9 +1224,9 @@ def test_cftc_cot_gives_no_rows_for_a_stale_contract():
 
 # filings: indexed reads only on the 3.5M rows (2026-12-10), and never the raw_text column.
 @pytest.mark.parametrize(("sql", "args"), [
-    (filings._TICKERS_SQL, ("", "CNOB")), (filings._TICKERS_SQL, ("SITM", None)), (filings._FORMS_SQL, ()), (filings._TICKER_SQL, ("AAPL",)),
-    (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
-    (filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), ["10-K"]))])
+    (usa_filings._TICKERS_SQL, ("", "CNOB")), (usa_filings._TICKERS_SQL, ("SITM", None)), (usa_filings._FORMS_SQL, ()), (usa_filings._TICKER_SQL, ("AAPL",)),
+    (usa_filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
+    (usa_filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), ["10-K"]))])
 def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, args):
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
     assert "Seq Scan" not in plan and "Index" in plan, plan
@@ -1234,10 +1234,10 @@ def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, arg
 
 
 def test_filings_series_is_each_ticker_once():
-    tickers = sync.filings_series()
+    tickers = sync.usa_filings_series()
     assert tickers == sorted(set(tickers)) and len(tickers) > 3000 and {"AAPL", "BRK-B", "GOOG", "GOOGL"} <= set(tickers)
     # The parts give the same rows in the same order as one scan of all the tickers.
-    assert tickers == [r["ticker"] for r in query(filings._TICKERS_SQL, "", None)]
+    assert tickers == [r["ticker"] for r in query(usa_filings._TICKERS_SQL, "", None)]
     # A DISTINCT over all the rows reads the full table: compare one range of the ticker index.
     some = query("SELECT DISTINCT ticker FROM filings.filings WHERE ticker >= 'B' AND ticker < 'BB' ORDER BY 1")
     assert [t for t in tickers if "B" <= t < "BB"] == [r["ticker"] for r in some] != []
@@ -1258,11 +1258,11 @@ def test_filings_13f_is_each_13f_form_of_the_ticker():
     start, end = date(2015, 1, 1), today_et()
     rows = query("SELECT accession_number, form_type FROM filings.filings WHERE ticker = 'BRK-B' AND form_type LIKE '13F%'"
                  " AND filed_date BETWEEN $1 AND $2 ORDER BY filed_date, accession_number", start, end)
-    served = sync.filings("brk-b", start, end, form="13f")
+    served = sync.usa_filings("brk-b", start, end, form="13f")
     assert [(f.accession_number, f.form) for f in served] == [tuple(r.values()) for r in rows] != []
     assert "13F" not in {f.form for f in served}  # the backfill wrote the SEC form on each row
     for form in {f.form for f in served}:
-        assert sync.filings("BRK-B", start, end, form=form) == [f for f in served if f.form == form]
+        assert sync.usa_filings("BRK-B", start, end, form=form) == [f for f in served if f.form == form]
 
 
 def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_form():
@@ -1271,22 +1271,22 @@ def test_filings_is_the_tables_rows_of_the_ticker_and_the_form_filter_keeps_one_
                  " acceptance_datetime, is_xbrl, size_bytes"
                  " FROM filings.filings WHERE ticker = 'AAPL' AND filed_date BETWEEN $1 AND $2"
                  " ORDER BY filed_date, accession_number", start, end)
-    served = sync.filings("aapl", start, end)
+    served = sync.usa_filings("aapl", start, end)
     assert [tuple(f.model_dump().values()) for f in served] == [tuple(r.values()) for r in rows]
     assert {f.form for f in served} >= {"10-K", "10-Q", "8-K", "4"} and {f.cik for f in served} == {"0000320193"}
-    assert sync.filings("AAPL", start, end, form="10-k") == [f for f in served if f.form == "10-K"] != []
-    forms = sync._sync(filings._forms)()
+    assert sync.usa_filings("AAPL", start, end, form="10-k") == [f for f in served if f.form == "10-K"] != []
+    forms = sync._sync(usa_filings._forms)()
     assert forms == sorted(forms) and {"10-K", "10-Q", "4", "8-K", "13F-HR"} <= set(forms) <= _FILING_FORMS - {"13F"}
     with pytest.raises(ValueError, match=f"^'N-PORT' is not a stored form: use one of {re.escape(', '.join(forms))}$"):
-        sync.filings("AAPL", start, end, form="N-PORT")
+        sync.usa_filings("AAPL", start, end, form="N-PORT")
     with pytest.raises(ValueError, match=r"^'AAPLX' is not a stored ticker"):  # between 2 stored tickers
-        sync.filings("AAPLX", start, end)
+        sync.usa_filings("AAPLX", start, end)
 
 
 def test_filings_history_acceptance_time_and_items_are_the_ones_the_docstring_names():
-    aapl = sync.filings("AAPL", date(1990, 1, 1))
+    aapl = sync.usa_filings("AAPL", date(1990, 1, 1))
     # The history is complete from the start of EDGAR (FIL-ADD backfill, Coverage 2026-12-10).
-    assert (aapl[0].filed_date, sync.filings("JPM", date(1990, 1, 1))[0].filed_date) == (date(1994, 1, 26),
+    assert (aapl[0].filed_date, sync.usa_filings("JPM", date(1990, 1, 1))[0].filed_date) == (date(1994, 1, 26),
                                                                                          date(1994, 1, 21))
     by_number = {f.accession_number: f for f in aapl}
     late = by_number["0000912057-02-029692"]  # accepted after the cut-off: filed on the next business day
@@ -1309,9 +1309,9 @@ def test_filings_history_acceptance_time_and_items_are_the_ones_the_docstring_na
 
 
 def test_filings_sql_keeps_each_form_of_a_list_of_forms():
-    # filings() sends 2 or more forms only for "13F", and a ticker can hold 1 13F form. Thus this test sends 2 forms.
+    # usa_filings() sends 2 or more forms only for "13F", and a ticker can hold 1 13F form. Thus this test sends 2 forms.
     start, end = date(2024, 1, 1), today_et()
-    read = sync._sync(filings._filings)
+    read = sync._sync(usa_filings._filings)
     every = read("AAPL", start, end, None)
     picked = read("AAPL", start, end, ["10-K", "10-Q"])
     assert picked == [r for r in every if r["form"] in ("10-K", "10-Q")]
@@ -1322,7 +1322,7 @@ def test_filings_sql_keeps_each_form_of_a_list_of_forms():
 def test_events_series_is_each_feed_of_the_table():
     rows = query("SELECT provider, dataset, count(*) AS events, min(event_date) AS first_date,"
                  " max(event_date) AS latest_date FROM feeds.events GROUP BY 1, 2 ORDER BY 1, 2")
-    assert [s.model_dump() for s in sync.events_series()] == [dict(r) for r in rows]
+    assert [s.model_dump() for s in sync.usa_events_series()] == [dict(r) for r in rows]
     assert {(r["provider"], r["dataset"]) for r in rows} >= {
         ("fda", "drug_enforcement"), ("nhtsa", "vehicle_recalls"), ("sec", "press_releases")}
 
@@ -1332,9 +1332,9 @@ def test_events_are_the_tables_rows_with_their_tickers_and_the_payload_only_on_r
                  " coalesce((SELECT array_agg(t.ticker ORDER BY t.ticker) FROM feeds.event_tickers t"
                  " WHERE t.provider = e.provider AND t.event_uid = e.event_uid), '{}') AS tickers, e.payload"
                  " FROM feeds.events e ORDER BY e.event_date, e.provider, e.event_uid")
-    served = sync.events()
+    served = sync.usa_events()
     assert [e.model_dump() for e in served] == [{**r, "tickers": list(r["tickers"]), "payload": None} for r in rows]
-    with_payload = sync.events(provider="SEC", start=date(2026, 11, 1), payload=True)
+    with_payload = sync.usa_events(provider="SEC", start=date(2026, 11, 1), payload=True)
     expected = [r for r in rows if r["provider"] == "sec" and r["event_date"] >= date(2026, 11, 1)]
     assert [e.payload for e in with_payload] == [json.loads(r["payload"]) for r in expected] != []
     assert set(with_payload[0].payload or ()) == {"title", "link", "description", "pub_date", "guid"}
@@ -1342,15 +1342,15 @@ def test_events_are_the_tables_rows_with_their_tickers_and_the_payload_only_on_r
 
 def test_events_filter_by_feed_and_ticker_and_raise_on_an_unknown_one():
     linked = {r["event_uid"] for r in query("SELECT event_uid FROM feeds.event_tickers WHERE ticker = 'TSLA'")}
-    tesla = sync.events(ticker="tsla")
+    tesla = sync.usa_events(ticker="tsla")
     assert {e.event_uid for e in tesla} == linked != set() and {e.provider for e in tesla} == {"nhtsa"}
-    fda = sync.events(" FDA", date(2026, 10, 1), date(2026, 10, 31))
+    fda = sync.usa_events(" FDA", date(2026, 10, 1), date(2026, 10, 31))
     assert fda != [] and {(e.provider, e.dataset) for e in fda} == {("fda", "drug_enforcement")}
     assert all(date(2026, 10, 1) <= e.event_date <= date(2026, 10, 31) and e.url is None for e in fda)
     with pytest.raises(ValueError, match="^'cftc' is not a stored provider: use one of fda, nhtsa, sec$"):
-        sync.events(provider="cftc")
+        sync.usa_events(provider="cftc")
     with pytest.raises(ValueError, match="^'AAPL' is not a ticker of a stored event"):
-        sync.events(ticker="AAPL")
+        sync.usa_events(ticker="AAPL")
 
 
 # holdings: fund_disclosures (5.2M rows) and etf_holdings_history (3,586,724) are read only through an index; the direct
@@ -1377,7 +1377,7 @@ def _fmp_only_funds():
     rows = query("WITH RECURSIVE f(s) AS (SELECT min(fund_symbol) FROM holdings.fund_disclosures WHERE source = 'fmp'"
                  " UNION ALL SELECT (SELECT min(fund_symbol) FROM holdings.fund_disclosures WHERE source = 'fmp'"
                  " AND fund_symbol > f.s) FROM f WHERE f.s IS NOT NULL) SELECT s FROM f WHERE s IS NOT NULL")
-    sec = {f.symbol for f in sync.fund_holdings_series()}
+    sec = {f.symbol for f in sync.usa_fund_holdings_series()}
     fmp_only = sorted(r["s"] for r in rows if r["s"] not in sec)
     assert fmp_only
     return fmp_only
@@ -1385,7 +1385,7 @@ def _fmp_only_funds():
 
 @pytest.mark.parametrize("fund", ["VWITX", "ABALX"])
 def test_fund_holdings_series_gives_the_sec_reports_of_each_fund(fund):
-    funds = {s.symbol: s for s in sync.fund_holdings_series()}
+    funds = {s.symbol: s for s in sync.usa_fund_holdings_series()}
     row = query("SELECT count(DISTINCT report_date) AS reports, min(report_date) AS first_date,"
                 " max(report_date) AS latest_date FROM holdings.fund_disclosures"
                 " WHERE fund_symbol = $1 AND source = 'edgar'", fund)[0]
@@ -1402,27 +1402,27 @@ def _check_quote(usd, eur, stored, served, day):
 
 
 def test_fund_holdings_are_the_sec_lines_of_the_latest_report_on_or_before_the_date():
-    first = next(s.first_date for s in sync.fund_holdings_series() if s.symbol == "VWITX")
+    first = next(s.first_date for s in sync.usa_fund_holdings_series() if s.symbol == "VWITX")
     latest = query("SELECT max(report_date) AS d FROM holdings.fund_disclosures"
                    " WHERE fund_symbol = 'VWITX' AND source = 'edgar' AND report_date <= $1", today_et())[0]["d"]
     rows = query("SELECT * FROM holdings.fund_disclosures WHERE fund_symbol = 'VWITX' AND report_date = $1"
                  " AND source = 'edgar' ORDER BY line_no", latest)
-    served = sync.fund_holdings(" vwitx ")
+    served = sync.usa_fund_holdings(" vwitx ")
     assert [h.model_dump() for h in served] == [{k: r.get(k) for k in holdings.FundHolding.model_fields} for r in rows] != []
     assert [h.line_no for h in served] == list(range(1, len(served) + 1))
-    _check_quote(served, sync.fund_holdings("VWITX", quote="EUR"), "value_usd", "value_quote", latest)
-    assert {h.report_date for h in sync.fund_holdings("VWITX", latest - timedelta(days=1))} == {
+    _check_quote(served, sync.usa_fund_holdings("VWITX", quote="EUR"), "value_usd", "value_quote", latest)
+    assert {h.report_date for h in sync.usa_fund_holdings("VWITX", latest - timedelta(days=1))} == {
         query("SELECT max(report_date) AS d FROM holdings.fund_disclosures WHERE fund_symbol = 'VWITX'"
               " AND source = 'edgar' AND report_date < $1", latest)[0]["d"]}
     with pytest.raises(ValueError, match=f"^VWITX has no report on or before {first - timedelta(days=1)}$"):
-        sync.fund_holdings("VWITX", first - timedelta(days=1))
+        sync.usa_fund_holdings("VWITX", first - timedelta(days=1))
     fmp_only = _fmp_only_funds()[0]
-    with pytest.raises(ValueError, match=rf"^'{fmp_only}' is not a stored fund: use one from fund_holdings_series\(\)$"):
-        sync.fund_holdings(fmp_only)
+    with pytest.raises(ValueError, match=rf"^'{fmp_only}' is not a stored fund: use one from usa_fund_holdings_series\(\)$"):
+        sync.usa_fund_holdings(fmp_only)
 
 
 def test_etf_holdings_series_is_the_stored_reports_of_the_history():
-    etfs = {s.symbol: s for s in sync.etf_holdings_series()}
+    etfs = {s.symbol: s for s in sync.usa_etf_holdings_series()}
     # The ETFs with an amendment (a second filing for one report) or a filing in error, and 2 large ones.
     odd = [r["symbol"] for r in query("SELECT DISTINCT symbol FROM holdings.etf_nport_filings"
                                       " WHERE form_type <> 'NPORT-P' OR status <> 'stored'")]
@@ -1434,8 +1434,8 @@ def test_etf_holdings_series_is_the_stored_reports_of_the_history():
     assert not set(odd) - {r["symbol"] for r in rows} & set(etfs)  # an ETF with no stored report is not listed
     fmp = query("SELECT symbol FROM holdings.etf_holdings WHERE source = 'fmp' ORDER BY symbol LIMIT 1")[0]["symbol"]
     assert len(etfs) > 4000 and list(etfs) == sorted(etfs) and fmp not in etfs
-    with pytest.raises(ValueError, match=rf"^'{fmp}' is not a stored etf: use one from etf_holdings_series\(\)$"):
-        sync.etf_holdings(fmp)
+    with pytest.raises(ValueError, match=rf"^'{fmp}' is not a stored etf: use one from usa_etf_holdings_series\(\)$"):
+        sync.usa_etf_holdings(fmp)
 
 
 def test_etf_holdings_are_every_line_of_the_report_on_or_before_the_date():
@@ -1444,12 +1444,12 @@ def test_etf_holdings_are_every_line_of_the_report_on_or_before_the_date():
                    " AND status = 'stored' AND as_of_date <= $1 ORDER BY as_of_date DESC, filed_date DESC LIMIT 1", on)[0]
     rows = query("SELECT * FROM holdings.etf_holdings_history WHERE symbol = 'IUSB' AND as_of_date = $1"
                  " ORDER BY line_no", filing["as_of_date"])
-    served = sync.etf_holdings("iusb", on)
+    served = sync.usa_etf_holdings("iusb", on)
     assert [h.model_dump() for h in served] == [{k: r.get(k) for k in holdings.EtfHolding.model_fields} for r in rows] != []
-    _check_quote(served, sync.etf_holdings("IUSB", on, quote="EUR"), "market_value", "market_value", filing["as_of_date"])
+    _check_quote(served, sync.usa_etf_holdings("IUSB", on, quote="EUR"), "market_value", "market_value", filing["as_of_date"])
     assert len(served) == filing["rows_stored"] and {h.as_of_date for h in served} == {filing["as_of_date"]}
-    assert sync.etf_holdings("AGG")[0].as_of_date == next(
-        s.latest_date for s in sync.etf_holdings_series() if s.symbol == "AGG")
+    assert sync.usa_etf_holdings("AGG")[0].as_of_date == next(
+        s.latest_date for s in sync.usa_etf_holdings_series() if s.symbol == "AGG")
 
 
 # ownership: institutional_holdings (1.8M rows) is read only through its index on (cik, date) or on symbol; the direct
@@ -1494,73 +1494,73 @@ async def _slow_query(sql):
 
 
 def test_institutional_holdings_series_is_the_sec_quarters_of_each_filer():
-    served = sync.institutional_holdings_series()
+    served = sync.usa_institutional_holdings_series()
     assert [f.model_dump(exclude={"filer_name"}) for f in served] == [
         dict(r) for r in sync._sync(_slow_query)(_SEC_QUARTERS_SQL)]
     assert len(served) >= 70 and len({f.cik for f in served}) == len(served) and all(f.filer_name for f in served)
 
 
 def test_a_filer_gives_its_sec_positions_in_its_latest_quarter_on_or_before_the_date():
-    berkshire = next(f for f in sync.institutional_holdings_series() if f.cik == "0001067983")
+    berkshire = next(f for f in sync.usa_institutional_holdings_series() if f.cik == "0001067983")
     rows = query("SELECT * FROM ownership.institutional_holdings WHERE cik = $1 AND date = $2 AND source = 'edgar'"
                  " ORDER BY value DESC NULLS LAST, security_cusip, share_type, put_call_share",
                  berkshire.cik, berkshire.latest_date)
-    served = sync.institutional_holdings(" 1067983 ")
+    served = sync.usa_institutional_holdings(" 1067983 ")
     assert [h.model_dump() for h in served] == [
         {k: r.get(k) for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
     assert {h.filer_name for h in served} == {berkshire.filer_name}
-    _check_quote(served, sync.institutional_holdings("1067983", quote="EUR"), "value", "value", berkshire.latest_date)
+    _check_quote(served, sync.usa_institutional_holdings("1067983", quote="EUR"), "value", "value", berkshire.latest_date)
     total = query("SELECT market_value FROM ownership.institutional_filer_performance WHERE cik = $1 AND date = $2",
                   berkshire.cik, berkshire.latest_date)[0]["market_value"]
     assert sum(h.value for h in served if not h.put_call_share and h.value is not None) == total  # in US dollars, as the derived total
-    earlier = sync.institutional_holdings(berkshire.cik, date=berkshire.latest_date - timedelta(days=1))
+    earlier = sync.usa_institutional_holdings(berkshire.cik, date=berkshire.latest_date - timedelta(days=1))
     assert {h.date for h in earlier} == {query(
         "SELECT max(date) AS d FROM ownership.institutional_holdings WHERE cik = $1 AND date < $2 AND source = 'edgar'",
         berkshire.cik, berkshire.latest_date)[0]["d"]}
     before = berkshire.first_date - timedelta(days=1)
     with pytest.raises(ValueError, match=f"^0001067983 has no SEC 13F report on or before {before}$"):
-        sync.institutional_holdings(berkshire.cik, date=before)
+        sync.usa_institutional_holdings(berkshire.cik, date=before)
     with pytest.raises(ValueError, match="^'0000000001' is not a filer of a stored SEC 13F report$"):
-        sync.institutional_holdings("0000000001")
+        sync.usa_institutional_holdings("0000000001")
 
 
 def test_a_ticker_gives_the_sec_position_of_each_filer_in_the_latest_quarter():
-    berkshire = next(f for f in sync.institutional_holdings_series() if f.cik == "0001067983")
+    berkshire = next(f for f in sync.usa_institutional_holdings_series() if f.cik == "0001067983")
     on = berkshire.latest_date
     rows = query("SELECT * FROM ownership.institutional_holdings WHERE symbol = 'AAPL' AND date = $1 AND source = 'edgar'"
                  " ORDER BY value DESC NULLS LAST, cik, security_cusip, share_type, put_call_share", on)
-    served = sync.institutional_holdings(ticker=" aapl ", date=on)
+    served = sync.usa_institutional_holdings(ticker=" aapl ", date=on)
     assert [h.model_dump() for h in served] == [
         {k: r.get(k) for k in ownership.InstitutionalHolding.model_fields} for r in rows] != []
     assert len({h.cik for h in served}) > 10
     before = query("SELECT max(date) AS d FROM ownership.institutional_filer_performance WHERE source = 'edgar'"
                    " AND date < $1", on)[0]["d"]  # the SEC quarter before on, of any filer
-    assert {h.date for h in sync.institutional_holdings(ticker="AAPL", date=on - timedelta(days=1))} == {before}
-    first = min(f.first_date for f in sync.institutional_holdings_series()) - timedelta(days=1)
+    assert {h.date for h in sync.usa_institutional_holdings(ticker="AAPL", date=on - timedelta(days=1))} == {before}
+    first = min(f.first_date for f in sync.usa_institutional_holdings_series()) - timedelta(days=1)
     with pytest.raises(ValueError, match=f"^AAPL has no SEC 13F report on or before {first}$"):
-        sync.institutional_holdings(ticker="AAPL", date=first)
-    both = sync.institutional_holdings("1067983", "AAPL", on)
+        sync.usa_institutional_holdings(ticker="AAPL", date=first)
+    both = sync.usa_institutional_holdings("1067983", "AAPL", on)
     assert [h.model_dump() for h in both] == [h.model_dump() for h in served if h.cik == berkshire.cik] != []
     # 2025-09-30 is an SEC quarter of Scion only, which did not hold AAPL; the FMP rows of that quarter hold AAPL.
     fmp = query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'AAPL' AND date = '2025-09-30'"
                 " AND source = 'fmp'")[0]["n"]
-    assert fmp > 0 and sync.institutional_holdings(ticker="AAPL", date=date(2025, 9, 30)) == []
+    assert fmp > 0 and sync.usa_institutional_holdings(ticker="AAPL", date=date(2025, 9, 30)) == []
     # TWTR has only FMP rows (Twitter left the exchange in 2022).
     assert query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'TWTR'")[0]["n"] > 0
     with pytest.raises(ValueError, match="^'TWTR' is not a ticker of a stored SEC 13F report$"):
-        sync.institutional_holdings(ticker="TWTR")
+        sync.usa_institutional_holdings(ticker="TWTR")
 
 
 # industry: filings.filings (1.9M rows) is read through its ticker index. The filed_date index walks the table.
 def test_industry_reads_filings_through_the_ticker_index():
-    plan = "\n".join(r[0] for r in query(f"EXPLAIN {industry._INDUSTRY_SQL}", "AAPL"))
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {usa_industry._INDUSTRY_SQL}", "AAPL"))
     assert "idx_filings_ticker" in plan and "idx_filings_filed" not in plan and "Seq Scan on filings " not in plan, plan
 
 
 def test_industries_is_the_sec_sic_list_with_the_companies_of_each_code():
     rows = query("SELECT sic_code, industry_title, office FROM filings.industry_classification WHERE source = 'edgar'"
                  " ORDER BY sic_code::int")
-    served = sync.industries()
+    served = sync.usa_industries()
     assert [r.model_dump(exclude={"companies"}) for r in served] == [dict(r) for r in rows] and len(served) >= 400
     assert next(r for r in served if r.sic_code == "3571").industry_title == "ELECTRONIC COMPUTERS"
     joined = query("SELECT count(*) AS n FROM filings.sec_companies c JOIN filings.industry_classification i"
@@ -1572,22 +1572,22 @@ def test_industries_is_the_sec_sic_list_with_the_companies_of_each_code():
 
 
 def test_industry_gives_the_sic_code_of_the_cik_of_a_ticker():
-    aapl = sync.industry(" aapl ")
+    aapl = sync.usa_industry(" aapl ")
     assert (aapl.ticker, aapl.cik, aapl.name, aapl.sic_code, aapl.industry_title, aapl.note) == (
         "AAPL", "0000320193", "Apple Inc.", "3571", "ELECTRONIC COMPUTERS", None)
     # XOM filed under 0000034088 until 2026-07-01, then under its new holding company.
-    assert sync.industry("XOM").cik == "0002115436"
+    assert sync.usa_industry("XOM").cik == "0002115436"
     with pytest.raises(ValueError, match="^no company in filings.sec_companies or filings.filings has the ticker 'ZZZZ9'$"):
-        sync.industry("ZZZZ9")
+        sync.usa_industry("ZZZZ9")
 
 
 # Coverage 2026-12-09 finding A: these 3 raised ValueError then. On 2026-12-11 VRSA and TLWR have filings too.
 def test_industry_finds_a_ticker_of_sec_companies_with_no_filing():
     assert query("SELECT count(*) AS n FROM filings.filings WHERE ticker = 'PFBC'")[0]["n"] == 0
-    pfbc = sync.industry("PFBC")  # a bank that files with its bank regulator: SEC gives no SIC code
+    pfbc = sync.usa_industry("PFBC")  # a bank that files with its bank regulator: SEC gives no SIC code
     assert (pfbc.cik, pfbc.name, pfbc.sic_code, pfbc.industry_title, pfbc.note) == (
         "0001492165", "Preferred Bank", None, None, None)
-    got = [sync.industry(t) for t in ("VRSA", "TLWR")]
+    got = [sync.usa_industry(t) for t in ("VRSA", "TLWR")]
     assert [(r.cik, r.name, r.sic_code) for r in got] == [
         ("0002100848", "Versa Bancorp", "6029"), ("0002140859", "Talawar Tx Inc.", "2836")]
 
@@ -1600,15 +1600,15 @@ _NO_SEC_COMPANIES = "(SELECT NULL::text AS cik, NULL::text AS name, NULL::text A
 def test_industry_fallback_sql_takes_the_cik_of_the_latest_filing():
     xom = {"ticker": "XOM", "cik": "0002115436", "name": "ExxonMobil Holdings Corp", "sic_code": "2911",
            "industry_title": "PETROLEUM REFINING", "office": "Office of Energy & Transportation", "loaded": True}
-    assert [dict(r) for r in query(industry._INDUSTRY_SQL, "XOM")] == [xom]
-    sql = industry._INDUSTRY_SQL.replace("filings.sec_companies", _NO_SEC_COMPANIES)
-    assert sql != industry._INDUSTRY_SQL
+    assert [dict(r) for r in query(usa_industry._INDUSTRY_SQL, "XOM")] == [xom]
+    sql = usa_industry._INDUSTRY_SQL.replace("filings.sec_companies", _NO_SEC_COMPANIES)
+    assert sql != usa_industry._INDUSTRY_SQL
     assert [dict(r) for r in query(sql, "XOM")] == [
         {**xom, "name": None, "sic_code": None, "industry_title": None, "office": None, "loaded": False}]
 
 
 def test_industries_gives_no_company_counts_while_sec_companies_is_empty():
-    sql = industry._INDUSTRIES_SQL.replace("filings.sec_companies", _NO_SEC_COMPANIES)
+    sql = usa_industry._INDUSTRIES_SQL.replace("filings.sec_companies", _NO_SEC_COMPANIES)
     assert sql.count(_NO_SEC_COMPANIES) == 2
     rows = query(sql)
     assert len(rows) >= 400 and {r["companies"] for r in rows} == {None}
@@ -1618,8 +1618,8 @@ def test_industry_gives_the_highest_cik_for_a_ticker_in_2_sec_companies_rows():
     # No ticker is in 2 rows on 2026-12-11, so the SQL runs on 2 made-up rows, the old CIK first.
     rows = ("(VALUES ('0000000001', 'OLD', '2836', ARRAY['DUP', 'X']), ('0000000002', 'NEW', '6029', ARRAY['DUP']))"
             " AS c(cik, name, sic, tickers)")
-    sql = industry._SEC_TICKER_SQL.replace("filings.sec_companies c", rows)
-    assert sql != industry._SEC_TICKER_SQL
+    sql = usa_industry._SEC_TICKER_SQL.replace("filings.sec_companies c", rows)
+    assert sql != usa_industry._SEC_TICKER_SQL
     assert [(r["cik"], r["sic_code"], r["industry_title"]) for r in query(sql, "DUP")] == [
         ("0000000002", "6029", "COMMERCIAL BANKS, NEC")]
     assert [r["cik"] for r in query(sql, "X")] == ["0000000001"]

@@ -1,4 +1,4 @@
-"""statements_as_reported(): the statement, period and ticker checks, the table of each pair, the JSON of data and the
+"""usa_statements_as_reported(): the statement, period and ticker checks, the table of each pair, the JSON of data and the
 synthetic data of the notebook, with the database faked."""
 import asyncio
 import re
@@ -32,7 +32,7 @@ def db(monkeypatch):
 
 
 def test_a_ticker_gives_its_rows_in_the_order_of_the_read_with_data_as_a_dict(db):
-    found = asyncio.run(as_reported.statements_as_reported(" brk-b ", "full", "quarterly"))
+    found = asyncio.run(as_reported.usa_statements_as_reported(" brk-b ", "full", "quarterly"))
     assert [(r.ticker, r.fiscal_year, r.fiscal_quarter) for r in found] == [("BRK-B", 2024, "Q1"), ("BRK-B", 2025, "Q1")]
     assert found[0].data == {"netincomeloss": 12345000000, "earningspersharediluted": Decimal("1.2300000000000002"),
                              "auditorname": "X LLP", "x": None}
@@ -41,7 +41,7 @@ def test_a_ticker_gives_its_rows_in_the_order_of_the_read_with_data_as_a_dict(db
 
 
 def test_the_default_is_the_annual_income_statement(db):
-    found = asyncio.run(as_reported.statements_as_reported("BRK-B"))
+    found = asyncio.run(as_reported.usa_statements_as_reported("BRK-B"))
     assert {r.fiscal_quarter for r in found} == {None}
     assert db == [(as_reported._SQL["income", "annual"], "BRK-B")]
 
@@ -59,7 +59,7 @@ def test_the_default_is_the_annual_income_statement(db):
                           " fundamentals.financial_statements_full_as_reported_quarterly WHERE ticker = $1"
                           " ORDER BY fiscal_year, fiscal_quarter")])
 def test_each_statement_and_period_reads_its_own_table_oldest_first(db, statement, period, sql):
-    asyncio.run(as_reported.statements_as_reported("BRK-B", statement, period))
+    asyncio.run(as_reported.usa_statements_as_reported("BRK-B", statement, period))
     assert db == [(sql, "BRK-B")]
     assert len(as_reported._SQL) == 8 and len(set(as_reported._SQL.values())) == 8
 
@@ -71,7 +71,7 @@ def test_each_statement_and_period_reads_its_own_table_oldest_first(db, statemen
     ({"period": "Q1"}, "period must be one of annual, quarterly, not 'Q1'")])
 def test_another_statement_or_period_raises_before_any_read(db, kwargs, message):
     with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
-        asyncio.run(as_reported.statements_as_reported("BRK-B", **kwargs))
+        asyncio.run(as_reported.usa_statements_as_reported("BRK-B", **kwargs))
     assert db == []
 
 
@@ -79,7 +79,7 @@ def test_another_statement_or_period_raises_before_any_read(db, kwargs, message)
 def test_a_ticker_with_no_rows_raises(db, ticker, key):
     with pytest.raises(ValueError, match=f"^{re.escape(repr(ticker))} has no stored quarterly balance statement as"
                                          " reported$"):
-        asyncio.run(as_reported.statements_as_reported(ticker, "balance", "quarterly"))
+        asyncio.run(as_reported.usa_statements_as_reported(ticker, "balance", "quarterly"))
     assert db == ([(as_reported._SQL["balance", "quarterly"], key)] if key else [])
 
 
@@ -92,16 +92,16 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
     import _synthetic_as_reported as synthetic  # pyright: ignore[reportMissingImports] (on sys.path at run time)
 
     synthetic.use()
-    annual = asyncio.run(as_reported.statements_as_reported("aapl"))
-    quarters = asyncio.run(as_reported.statements_as_reported("AAPL", "balance", "quarterly"))
+    annual = asyncio.run(as_reported.usa_statements_as_reported("aapl"))
+    quarters = asyncio.run(as_reported.usa_statements_as_reported("AAPL", "balance", "quarterly"))
     assert [(r.fiscal_year, r.fiscal_quarter) for r in annual] == [(y, None) for y in range(2016, 2026)]
     assert [r.fiscal_quarter for r in quarters[:5]] == ["Q1", "Q2", "Q3", "Q4", "Q1"] and len(quarters) == 40
     assert {k for r in quarters for k in r.data} == set(synthetic.ITEMS["balance"])
     assert all(isinstance(v, int) and v > 0 for r in quarters for v in r.data.values())
-    assert asyncio.run(as_reported.statements_as_reported("AAPL")) == annual  # the same on every call
-    assert asyncio.run(as_reported.statements_as_reported("MSFT")) != annual
+    assert asyncio.run(as_reported.usa_statements_as_reported("AAPL")) == annual  # the same on every call
+    assert asyncio.run(as_reported.usa_statements_as_reported("MSFT")) != annual
     with pytest.raises(ValueError, match="^'ZZZZ' has no stored annual full statement as reported$"):
-        asyncio.run(as_reported.statements_as_reported("ZZZZ", "full"))
+        asyncio.run(as_reported.usa_statements_as_reported("ZZZZ", "full"))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(_db._pool())
 
@@ -110,6 +110,6 @@ def test_the_rows_make_a_dataframe_with_data_as_an_object_column(db):
     pl = pytest.importorskip("polars")
     from arora_data.frames import to_df
 
-    df = to_df(asyncio.run(as_reported.statements_as_reported("BRK-B", "full")), as_reported.ReportedStatement)
+    df = to_df(asyncio.run(as_reported.usa_statements_as_reported("BRK-B", "full")), as_reported.ReportedStatement)
     assert df.schema["data"] == pl.Object and df.shape == (2, 6)
     assert df["data"][0]["earningspersharediluted"] == Decimal("1.2300000000000002")
