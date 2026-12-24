@@ -99,7 +99,7 @@ class Tagged(BaseModel):
 
 
 def test_an_optional_list_is_a_list_column_with_nulls():
-    # filings: items is a list of 8-K item codes, or None for each other form.
+    # usa_filings: items is a list of 8-K item codes, or None for each other form.
     df = to_df([Tagged(tags=["2.02", "9.01"]), Tagged(tags=None)], Tagged)
     assert df.schema["tags"] == pl.List(pl.String) and df["tags"].to_list() == [["2.02", "9.01"], None]
     assert to_df([], Tagged).schema["tags"] == pl.List(pl.String)

@@ -726,7 +726,7 @@ MUTATIONS = [
     ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})\.)?(', '('),
     ('../../tests/test_notebooks_offline.py', r'(?:(?:arora_data\.)?(?:{_MODULES})', r'(?:(?:{_MODULES})'),
     ('../../tests/test_notebooks_offline.py', r'rf"(?<![\w.])', r'rf"(?<!\w)'),
-    # filings: skip scans for the tickers and forms, one index probe for a ticker, the ticker and form spelling.
+    # usa_filings: skip scans for the tickers and forms, one index probe for a ticker, the ticker and form spelling.
     ("usa_filings.py", "    SELECT ticker FROM filings.filings WHERE ticker > t.ticker", "    SELECT ticker FROM filings.filings WHERE ticker >= t.ticker"),
     ("usa_filings.py", "WHERE ticker >= $1 ORDER", "WHERE ticker > $1 ORDER"),
     ("usa_filings.py", "   WHERE $2::text IS NULL OR t.ticker < $2)\n", ")\n"),
@@ -758,14 +758,14 @@ MUTATIONS = [
     ("usa_filings.py", "picked = form.strip().upper()", "picked = form.strip()"),
     ("usa_filings.py", "    end = end or today_et()\n", "    end = end or start\n"),
     ("usa_filings.py", "    _readers._check_range(start, end)\n", ""),
-    # filings: the new fields of FIL-ADD and the acceptance time in US/Eastern.
+    # usa_filings: the new fields of FIL-ADD and the acceptance time in US/Eastern.
     ("usa_filings.py", '.astimezone(EASTERN)', ''),
     ("usa_filings.py", 'if r["acceptance_datetime"] is not None:', 'if True:'),
     ("usa_filings.py", "filing_url AS url, items,", "filing_url AS url, NULL::text[] AS items,"),
     ("usa_filings.py", "acceptance_datetime, is_xbrl, size_bytes", "acceptance_datetime, is_xbrl, NULL::bigint AS size_bytes"),
     ("sync.py", "usa_filings = _sync(_filings.usa_filings)", "usa_filings = None"),
     ("sync.py", "usa_filings_series = _sync(_filings.usa_filings_series)", "usa_filings_series = None"),
-    # events: the feed list, the SQL filters and order, the tickers, the payload opt-in, the input spelling.
+    # usa_events: the feed list, the SQL filters and order, the tickers, the payload opt-in, the input spelling.
     ("usa_events.py", "count(*) AS events", "count(DISTINCT dataset) AS events"),
     ("usa_events.py", "t.event_uid = e.event_uid ORDER BY t.ticker", "t.event_uid <> e.event_uid ORDER BY t.ticker"),
     ("usa_events.py", "CASE WHEN $5::boolean THEN e.payload::text END", "e.payload::text"),

@@ -1222,7 +1222,7 @@ def test_cftc_cot_gives_no_rows_for_a_stale_contract():
         [], [f"{stale.contract}: stale: last value {stale.latest_date}; not served"])
 
 
-# filings: indexed reads only on the 3.5M rows (2026-12-10), and never the raw_text column.
+# usa_filings: indexed reads only on the 3.5M rows (2026-12-10), and never the raw_text column.
 @pytest.mark.parametrize(("sql", "args"), [
     (usa_filings._TICKERS_SQL, ("", "CNOB")), (usa_filings._TICKERS_SQL, ("SITM", None)), (usa_filings._FORMS_SQL, ()), (usa_filings._TICKER_SQL, ("AAPL",)),
     (usa_filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
@@ -1551,7 +1551,7 @@ def test_a_ticker_gives_the_sec_position_of_each_filer_in_the_latest_quarter():
         sync.usa_institutional_holdings(ticker="TWTR")
 
 
-# industry: filings.filings (1.9M rows) is read through its ticker index. The filed_date index walks the table.
+# usa_industry: filings.filings (1.9M rows) is read through its ticker index. The filed_date index walks the table.
 def test_industry_reads_filings_through_the_ticker_index():
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {usa_industry._INDUSTRY_SQL}", "AAPL"))
     assert "idx_filings_ticker" in plan and "idx_filings_filed" not in plan and "Seq Scan on filings " not in plan, plan
@@ -1625,7 +1625,7 @@ def test_industry_gives_the_highest_cik_for_a_ticker_in_2_sec_companies_rows():
     assert [r["cik"] for r in query(sql, "X")] == ["0000000001"]
 
 
-# insider_trades: the Form 4 index comes from filings.filings. No SEC call here: only the stored URLs are read.
+# usa_insider_trades: the Form 4 index comes from filings.filings. No SEC call here: only the stored URLs are read.
 def test_insider_index_of_stored_form_4s_gives_raw_xml_urls_of_the_same_accession():
     index = sync._sync(insider._index)("AAPL", "0000320193", date(2026, 1, 1), date(2026, 12, 1), frozenset({"4", "4/A"}))
     assert len(index) > 10
@@ -1636,7 +1636,7 @@ def test_insider_index_of_stored_form_4s_gives_raw_xml_urls_of_the_same_accessio
         assert raw.split("/")[-2] == acc.replace("-", ""), url  # I3
 
 
-# company_facts: the cache version is the newest filing with XBRL of the CIK (an index read). No SEC call here.
+# usa_company_facts: the cache version is the newest filing with XBRL of the CIK (an index read). No SEC call here.
 def test_company_facts_version_is_the_newest_xbrl_filing_of_the_cik_from_the_ticker_index():
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {facts._NEWEST_XBRL_SQL}", "AAPL", "0000320193"))
     assert "idx_filings_ticker" in plan and "idx_filings_filed" not in plan and "Seq Scan on filings " not in plan, plan

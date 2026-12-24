@@ -207,7 +207,7 @@ The operator can drop a gap in writing.
 
 **2. Backend clean** (findings of the report):
 
-- [x] A (high). The licence text of the registry and of the `usa_ici` provider row says "publicly released; reuse with
+- [x] A (high). The licence text of the registry and of the `ici` provider row says "publicly released; reuse with
       attribution". The ICI terms say personal use only, no mirror, and reuse only with the permission of ICI. Closed:
       main repo e502805 (2026-11-29) changed the text (`reports/coverage_2026-12-20/main_ici_proof.md`).
 - [ ] B (high). `commercial_ok=False` stops only the scheduled sweep. `load_ici_file.py` writes to prod with no
@@ -574,7 +574,7 @@ notebook shows real values.
 - [ ] 7. The summary quarter 2026-09-30: the SEC has not published its data set (01sep2026 to 30nov2026). The weekly
       job loads it after the SEC publishes it.
 
-The operator can drop a gap in writing. A full SEC rebuild of the FMP quarters of `usa_institutional_holdings` (about
+The operator can drop a gap in writing. A full SEC rebuild of the FMP quarters of `ownership.institutional_holdings` (about
 3,700 filer quarters) is possible, but the report does not rank it as a gap.
 
 **2. Backend clean** (findings of the report):
