@@ -12,9 +12,16 @@ employee_counts() gives the rows as the table stores them:
 - period_of_report is the last day of the fiscal year, filing_date is the date of the filing at SEC, and filing_url
   is the link to the filing index at SEC.
 - employee_count is the number that the report gives, as FMP read it. Each report counts in its own way (for example
-  full-time only, or full-time and part-time). 0 means that FMP found no count in the report (2,574 rows on
-  2026-12-20). About 400 steps from one year to the next change by 10 times or more: most are FMP parse errors (a page
-  number or another table read as the count), some are real (a spin-off).
+  full-time only, or full-time and part-time).
+- employee_count is None when there is no count: FMP found none in the report, or the load left out a clear misread
+  (since 2026-12-25). A clear misread is 10 times or more below the years on both sides, or 10 times or more above
+  both. It stays when one of the two years is small (below 100, for a low count), when both are below 10 (for a high
+  count), or when the second year on one side is within 5 times of the count itself.
+- A short answer of FMP (some years are missing) can empty a right count until the next full answer.
+- A wrong old row can stay until its correction: 0 also means "no count", and some clear misreads are still there.
+- Other parse errors of FMP can stay (a page number or another table read as the count): in the first or the last year,
+  in two years in a row, or less than 10 times off. Thus check a big step from one year to the next. Some big steps are
+  real (a spin-off).
 - The table also has acceptance_time, the SEC acceptance time with no time zone. The function leaves it out:
   filing_date gives the day.
 """

@@ -1362,10 +1362,15 @@ items of 1 to 3.
 57,236 rows of 3,381 tickers on 2026-12-20, from 1993.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/employee_counts_proof.md` (PASS,
-2026-12-20). D1 (0 means no count, 2,574 rows) and D2 (jumps of 10 times) are in the docstring. D1 for Backend: store
-0 as None. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 45 (a proposal of Coverage). No load gap.
+2026-12-20). D1 (0 means no count) and D2 (jumps of 10 times) are in the docstring. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 45 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] open: D1, 0 in place of None (2,574 rows on 2026-12-22, not fixed yet); D2, the parse jumps.
+**2. Backend clean:** [ ] open: the correction of 154 old rows that the weekly load does not write (147 with 0, 7 with a
+misread count). The load stores no count as None (D1), and since 2026-12-25 also a clear misread (D2). The first
+weekly run with the D2 rule is on 2026-12-30. The rule covers only the clear misreads (58 rows). On 2026-12-25, 496
+steps between two counts are 10 times or more. When the 58 rows are empty, 383 such steps stay, and some are real.
+This item can close only after the correction of the 154 rows and the written OK of the operator for the steps that
+stay.
 
 **3. Coverage proof:** [ ] a new proof after 1 and 2.
 
