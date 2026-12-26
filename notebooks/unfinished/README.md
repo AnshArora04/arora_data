@@ -624,8 +624,9 @@ shows real values.
 191 item rows and 31 of 31 exhibit rows against the SEC files of the pilot. The 2 low notes are fixed (2026-12-22):
 P4-N1 (a full-submission `.txt` gives no SEC header block) and P4-N2 (its last item ends at the next document).
 
-**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
-code and the offline tests are in P4 (no SEC call). Test fixtures: the real main document and EX-99.1 of the AAPL 8-K
+**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-26): the 3 filings of Apple from 2026-09-01 to
+2026-12-18, 5 SEC calls (a go of the operator), then a run from the cache with 0 SEC calls and 0 errors. The code and
+the offline tests are in P4 (no SEC call). Test fixtures: the real main document and EX-99.1 of the AAPL 8-K
 0000320193-26-000024 and the real filing header of the BRC 8-K 0001213900-26-125525. The AAPL filing header is
 HAND-MADE (an SEC call for the real file was not made).
 
@@ -640,7 +641,9 @@ table: the function reads the main document of each 10-K or 10-Q at call time (o
 filing list comes from `filings.filings`. SEC data is public, thus the notebook shows real values.
 
 **1. Desired coverage:** [ ] the P5 pilot: 50 10-Ks and 50 10-Qs (about 110 SEC calls, a go of the operator). Gate:
-all asked sections found on at least 95 % of the reports, and each failure listed with its rule.
+all asked sections found on at least 95 % of the reports, and each failure listed with its rule. The pilot of 2026-12-26
+(103 SEC calls) does NOT pass: `reports/sec_text_2026-12-26/PILOT_SECTIONS.md`. Rule S1 (the last heading of each item)
+needs a repair: a page header or a sentence of the text can repeat a heading.
 
 **2. Backend clean:** [x] nothing to load. The main repo stores only the list of the filings.
 
