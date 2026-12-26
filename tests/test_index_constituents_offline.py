@@ -1,8 +1,9 @@
-"""index_constituents(): the index name key, the unknown index, the default date, the row fields and the SQL, with the database faked. The rows are made up: FMP data is not published."""
+"""index_constituents(): the index name key, the unknown index, the required date, the row fields and the SQL, with the database faked. The rows are made up: FMP data is not published."""
 import asyncio
 import importlib
 import datetime as dt
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -32,7 +33,6 @@ def db(monkeypatch):
         return [dict(ROW)]
 
     monkeypatch.setattr(index_constituents, "_read", read)
-    monkeypatch.setattr(index_constituents, "today_et", lambda: dt.date(2026, 12, 19))
     return reads
 
 
@@ -42,15 +42,29 @@ def test_members_on_a_date(db):
     assert db == [(index_constituents._NAMES_SQL,), (index_constituents._MEMBERS_SQL, "sp500", dt.date(2020, 1, 2))]
 
 
-def test_index_name_key_and_default_date(db):
-    asyncio.run(index_constituents.index_constituents(" NASDAQ "))
-    assert db[-1] == (index_constituents._MEMBERS_SQL, "nasdaq", dt.date(2026, 12, 19))
+def test_index_name_key(db):
+    asyncio.run(index_constituents.index_constituents(" NASDAQ ", dt.date(2026, 12, 18)))
+    assert db[-1] == (index_constituents._MEMBERS_SQL, "nasdaq", dt.date(2026, 12, 18))
+
+
+def test_a_call_with_no_date_fails(db):
+    call: Any = index_constituents.index_constituents  # Any: the type checker refuses the call too
+    with pytest.raises(TypeError, match="missing 1 required positional argument: 'date'"):
+        call("sp500")
+    assert db == []
+
+
+@pytest.mark.parametrize("on", [None, "2020-01-02", 2020, ""])
+def test_a_date_that_is_not_a_date_raises_before_the_read(db, on):
+    with pytest.raises(ValueError, match=r"^date .*: give a date, for example datetime\.date\(2020, 1, 2\)$"):
+        asyncio.run(index_constituents.index_constituents("sp500", on))
+    assert db == []
 
 
 @pytest.mark.parametrize("name", ["ndx", "", None, 5])
 def test_unknown_index_raises_with_the_stored_names(db, name):
     with pytest.raises(ValueError, match=r"is not a stored index: use one of dowjones, nasdaq, sp500$"):
-        asyncio.run(index_constituents.index_constituents(name))
+        asyncio.run(index_constituents.index_constituents(name, dt.date(2020, 1, 2)))
     assert db == [(index_constituents._NAMES_SQL,)]
 
 

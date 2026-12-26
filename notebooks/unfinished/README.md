@@ -1180,7 +1180,7 @@ items of 1 to 3.
 
 ## index_constituents(): reference/function_index_constituents.ipynb
 
-sp500, nasdaq and dowjones members with their periods.
+sp500, nasdaq and dowjones members as of a date, with their periods. The date is necessary (operator, 2026-12-26).
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/index_constituents_proof.md` (PASS,
 2026-12-20). The 3 known findings are confirmed. N1 (one ticker, two companies) is in the docstring; N2 (the Dow with
@@ -1191,7 +1191,7 @@ load gap.
 
 **3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Reuse check:** [x] uses `_read`. Does not use `company_profiles()` or `usa_industry()` for the empty sector and CIK

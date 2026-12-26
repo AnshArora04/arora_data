@@ -27,13 +27,13 @@ def plan(sql, *literals):
 
 def test_the_names_are_the_stored_names():
     with pytest.raises(ValueError, match=r"use one of dowjones, nasdaq, sp500$"):
-        sync._sync(index_constituents.index_constituents)("ndx")
+        sync._sync(index_constituents.index_constituents)("ndx", today_et())
 
 
 def test_members_today_are_the_rows_with_no_removal():
     today = today_et()
     for name in ("sp500", "nasdaq", "dowjones"):
-        got = sync._sync(index_constituents.index_constituents)(name)
+        got = sync._sync(index_constituents.index_constituents)(name, today)
         current = query("SELECT ticker FROM reference.index_constituents WHERE index_name = $1 AND removal_date IS NULL"
                         " AND effective_date <= $2", name, today)
         assert sorted(r.ticker for r in got) == sorted(r["ticker"] for r in current)
