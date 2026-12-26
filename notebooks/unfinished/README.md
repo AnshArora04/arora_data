@@ -9,7 +9,7 @@ sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
 owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 12
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, grades_consensus, the 2 price target
-functions and financial_ratings), `gov/` (usa_beneficial_ownership, usa_congress_trades and usa_fmp_insider_trades),
+functions and financial_ratings), `gov/` (usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
 transcripts_series), `news/` (news) and `sec_content/` (usa_filing_numbers, usa_current_reports and
 usa_report_sections, the functions that read the content of SEC filings at call time). The notebook of
@@ -1524,32 +1524,6 @@ items of 1 to 3.
 
 **6. Human check:**
 
-## usa_beneficial_ownership(): gov/function_usa_beneficial_ownership.ipynb
-
-The Schedule 13D and 13G reports under a ticker. own_only (operator decision of 2026-12-20): by default only the
-reports about the company of the ticker.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/beneficial_ownership_proof.md` (PASS,
-2026-12-20). The rows about other issuers are measured (8 % of the rows, 991 tickers); the default leaves them out. N1
-(the order ties) is fixed: transaction_hash is the last ORDER BY column. Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 58 (a proposal of Coverage). No load gap.
-
-**2. Backend clean:** [x] no open code finding in the Coverage report.
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_beneficial_ownership.md` (2026-12-22): PASS for the default
-own_only=True. O1 (a changed CIK hides old reports with no sign): the function gives a warning, by the rule of
-`reports/coverage_2026-12-22/o1_cik_cause.md`, on all the dates of the ticker (a short start to end does not change the
-rule).
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data; the
-docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_filings()` for the older CIKs: it
-repairs only 4 of the 19 tickers with an empty list; the warning tells the caller. Share counts and percent: never
-converted.
-
-**6. Human check:**
-
 ## usa_congress_trades(): gov/function_usa_congress_trades.ipynb
 
 The STOCK Act trades of the Senate and the House.
@@ -1974,5 +1948,35 @@ internal); the docstring states the facts of the Coverage report, with its corre
 
 **5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`, and no public function. Does not use
 `grades_consensus()`: the 2 FMP sources do not agree and must not be mixed. Counts: never converted.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### usa_beneficial_ownership(): function_usa_beneficial_ownership.ipynb
+
+The Schedule 13D and 13G reports under a ticker. Each filing gives only the rows of its newest read (Control and the
+operator, 2026-12-26: the table keeps old copies, 20 % of the rows). The default reads all the tickers of the company
+(72 companies have reports under 2 or more tickers, and 82 % of these filings are under only one of them).
+own_only (operator decision of 2026-12-20): by default only the reports about the company of the ticker.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/beneficial_ownership_proof.md` (PASS,
+2026-12-20). The rows about other issuers are measured (8 % of the rows, 991 tickers); the default leaves them out. N1
+(the order ties) is fixed: transaction_hash is the last ORDER BY column. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 58 (a proposal of Coverage). No load gap.
+
+**2. Backend clean:** [x] no open code finding in the Coverage report. The loader keeps the old reads and has some wrong
+old rows (backlog of Backend): the function does not give them when a newer read of the filing is there.
+
+**3. Coverage proof:** [x] `reports/functions_checklist_2026-12-22/coverage_beneficial_ownership_1226.md`, last section
+(2026-12-26): PASS for the newest read of each filing, all the tickers of one CIK, and the warning. The proof before it: `reports/coverage_2026-12-22/reproof_beneficial_ownership.md`
+(2026-12-22): PASS for the default own_only=True. O1 (a changed CIK hides old reports with no sign): the function gives
+a warning, by the rule of `reports/coverage_2026-12-22/o1_cik_cause.md`, on all the dates and all the tickers of the
+company.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data; the
+docstring states the facts of the Coverage report, with its corrections.
+
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`, and no public data function. Does not use
+`usa_filings()` for the older CIKs: it repairs only 4 of the 19 tickers with an empty list; the warning tells the caller.
+Share counts and percent: never converted.
 
 **6. Human check:** [x] OK, operator, 2026-12-26

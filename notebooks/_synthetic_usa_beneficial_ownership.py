@@ -20,18 +20,25 @@ from arora_data import _db, usa_beneficial_ownership as bo
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 
-_TICKERS = ["AAPL", "NVDA", "JPM", "BRK-B"]
-_EXIT = 9  # each 9th report is an exit: 0 shares
+_TICKERS = ["AAPL", "NVDA", "JPM", "BRK-B", "GOOG", "GOOGL", "TSLA"]
+_TWINS = ["GOOG", "GOOGL"]  # 2 share classes of one company: one CIK
+_EXIT = 9  # each 9th report has 0 shares
 _PERSONS = [("Synthetic Advisers A", "IA"), ("Synthetic Holdings B", "HC"), ("Synthetic Person C", "IN"),
             ("Synthetic Insurance D", "IC, CO")]
 
 
-def _reports(n: int, ticker: str) -> list[dict]:
+_CIKS = {ticker: f"{9_000_000 + n:010d}" for n, ticker in enumerate(_TICKERS)}  # the own CIK of _reports()
+_CIKS[_TWINS[1]] = _CIKS[_TWINS[0]]
+
+
+def _reports(ticker: str) -> list[dict]:
     rng = random.Random(f"gov.beneficial_ownership/{ticker}")  # noqa: S311 - made-up data, not a secret
-    own_cik, rows = f"{9_000_000 + n:010d}", []
+    own_cik, rows = _CIKS[ticker], []
     for i in range(40):
         day = dt.date(2010, 1, 4) + dt.timedelta(days=rng.randrange(0, 6000))
         person, kind = rng.choice(_PERSONS)
+        if ticker == "TSLA":  # each person reports each February, for the example of all owners on one date
+            day, (person, kind) = dt.date(2015 + i // 4, 2, 1 + i % 4), _PERSONS[i % 4]
         # JPM files about other issuers too, as the real table shows.
         cik = own_cik if ticker != "JPM" or i % 3 else f"{8_000_000 + i:010d}"
         shares = 0 if (i + 1) % _EXIT == 0 else rng.randrange(5_000_000, 900_000_000)
@@ -41,21 +48,22 @@ def _reports(n: int, ticker: str) -> list[dict]:
                      "sole_dispositive_power": shares, "shared_dispositive_power": 0,
                      "amount_beneficially_owned": shares,
                      "percent_of_class": Decimal(f"{0 if shares == 0 else rng.uniform(5, 12):.4f}"),
-                     "url": f"https://example.com/{ticker}/13g/{i}"})
+                     "url": f"https://example.com/{ticker}/13g/{i}",
+                     "ingested_at": dt.datetime(2026, 12, 1, tzinfo=dt.UTC)})
     return sorted(rows, key=lambda r: (r["filing_date"], r["name_of_reporting_person"], r["cik"]))
 
 
-_ROWS = {ticker: _reports(n, ticker) for n, ticker in enumerate(_TICKERS)}
-_CIKS = {ticker: f"{9_000_000 + n:010d}" for n, ticker in enumerate(_TICKERS)}  # the own CIK of _reports()
+_ROWS = {ticker: _reports(ticker) for ticker in _TICKERS}
 
 
 async def _read(sql: str, *args) -> list[dict]:
     if sql == bo._CIK_SQL:
-        return [{"cik": _CIKS[args[0]]}] if args[0] in _CIKS else []
+        return [{"ticker": t, "cik": c} for t, c in _CIKS.items() if c == _CIKS.get(args[0])]
     if sql != bo._SQL:
         raise RuntimeError("synthetic data has no rows for this query")
-    ticker, start, end = args
-    return [dict(r) for r in _ROWS.get(ticker, []) if start <= r["filing_date"] <= end]
+    tickers, start, end = args
+    rows = [dict(r) for t in tickers for r in _ROWS.get(t, []) if start <= r["filing_date"] <= end]
+    return sorted(rows, key=lambda r: (r["filing_date"], r["name_of_reporting_person"], r["cik"]))
 
 
 def use() -> None:

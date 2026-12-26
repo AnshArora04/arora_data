@@ -102,7 +102,7 @@ flowchart LR
     ownership["<b>ownership</b><br/>5 tables · 47.8M rows<br/>13F positions<br/><i>usa_institutional_holdings() (unfinished)</i>"]
     holdings["<b>holdings</b><br/>4 tables · 9.5M rows<br/>ETF and fund holdings<br/><i>usa_fund_holdings(), usa_etf_holdings() (unfinished)</i>"]
     panels["<b>panels</b><br/>2 tables · 3.7M rows<br/>CFTC COT, FINRA short volume<br/><i>cftc_cot(), cftc_contracts() (unfinished)</i>"]
-    gov["<b>gov</b><br/>4 tables · 2.1M rows<br/>insider and Congress trades<br/><i>usa_beneficial_ownership(), usa_congress_trades(), usa_fmp_insider_trades() (unfinished)</i>"]
+    gov["<b>gov</b><br/>4 tables · 2.1M rows<br/>insider and Congress trades<br/><i>usa_beneficial_ownership(); usa_congress_trades() and usa_fmp_insider_trades() (unfinished)</i>"]
   end
   subgraph MA["Macro"]
     direction TB
@@ -184,7 +184,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `price_target_consensus(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The high, low, median and consensus price target of the analysts for one company, one row for each day of a read since 2026-04-11. No quote argument (no stored currency). FMP data is internal: the public outputs are synthetic |
 | `price_target_summary(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The count and the mean price target of the last month, quarter, year and all time, with the publishers, one row for each day of a read since 2026-06-14. A mean is 0 when its count is 0. No quote argument. FMP data is internal: the public outputs are synthetic |
 | `financial_ratings(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP's letter rating of one company and its 7 component scores (1 to 5), one row for each trading day (about 1 year of history). FMP data is internal: the public outputs are synthetic |
-| `usa_beneficial_ownership(ticker, start=None, end=None, own_only=True)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP SEC Schedule 13D and 13G reports under one ticker, one row for each reporting person: shares, voting and dispositive power, percent of class, filing date. By default only the reports about the company of the ticker (its CIK in `reference.company_profiles`); `own_only=False` also gives the schedules that the company filed about other issuers. A `UserWarning` names the rows that the default leaves out when they can be about the company itself, under an old CIK. FMP data is internal: the public outputs are synthetic |
+| `usa_beneficial_ownership(ticker, start=None, end=None, own_only=True)` | FMP SEC Schedule 13D and 13G reports under one ticker, one row for each reporting person: shares, voting and dispositive power, percent of class, filing date. Each filing gives only the rows of its newest read. By default only the reports about the company of the ticker (its CIK in `reference.company_profiles`), from all its tickers (GOOG and GOOGL give the same list); `own_only=False` also gives the schedules that the company filed about other issuers. A `UserWarning` names the rows that the default leaves out when they can be about the company itself, under an old CIK. FMP data is internal: the public outputs are synthetic |
 | `usa_congress_trades(chamber, ticker=None, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP stock trades that members of the Senate or the House disclose (STOCK Act reports): member, transaction and disclosure dates, owner, asset, type and the amount range as text. By chamber, ticker (all 3 forms of a share class) and transaction-date range. The House has few rows before 2024. FMP data is internal: the public outputs are synthetic |
 | `usa_fmp_insider_trades(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP insider transactions of one ticker from Forms 3, 4 and 5, one flat row each: insider, role, SEC code, shares, price, shares owned after, filing link. Stored rows only, about the latest 500 to 600 for each ticker; for the full SEC history use `usa_insider_trades()`. FMP data is internal: the public outputs are synthetic |
 | `cusip_tickers(cusip=None, ticker=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The ticker of a CUSIP, or the CUSIPs of a ticker, from the 2 maps of the 13F ownership data: the SEC 13F Securities List (universe share classes) and OpenFIGI (fallback). The SEC rows first; `source` tells the map. A CUSIP can have a different ticker in each map. The notebook is synthetic until the OpenFIGI terms are checked |
@@ -262,10 +262,12 @@ README. They are in one folder for each prod schema of their table, for example 
 
 The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA, DBnomics (unfinished), Census
 (unfinished), CFTC COT (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced
-notebooks (forex, commodities, crypto, index, splits, analyst_grades, grades_historical, usa_mergers_acquisitions, usa_treasury and usa_treasury_curve)
-and the ICI notebook (unfinished) show synthetic data: the terms of FMP and ICI don't allow displaying their data publicly, so their outputs
-come from made-up data in `notebooks/_synthetic.py` (for splits, the grades functions and
-usa_mergers_acquisitions, `_synthetic_splits.py`, `_synthetic_grades.py` and `_synthetic_mergers.py` in the same folder), run through the
+notebooks (forex, commodities, crypto, index, splits, analyst_grades, grades_historical, usa_beneficial_ownership,
+usa_mergers_acquisitions, usa_treasury and usa_treasury_curve) and the ICI notebook (unfinished) show synthetic data: the
+terms of FMP and ICI don't allow displaying their data publicly, so their outputs
+come from made-up data in `notebooks/_synthetic.py` (for splits, the grades functions, usa_mergers_acquisitions and
+usa_beneficial_ownership, `_synthetic_splits.py`, `_synthetic_grades.py`, `_synthetic_mergers.py` and
+`_synthetic_usa_beneficial_ownership.py` in the same folder), run through the
 functions' own, unchanged code. The owners of 27 FRED
 series (for example the ICE BofA bond indexes and S&P CoreLogic Case-Shiller) hold their copyright, thus the FRED
 notebook shows made-up values for them (`FRED_COPYRIGHTED` in `notebooks/_synthetic.py`). The other FRED series are
