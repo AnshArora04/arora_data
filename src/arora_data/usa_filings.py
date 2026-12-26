@@ -98,6 +98,9 @@ SELECT ticker, cik, form_type AS form, filed_date, period_of_report, accession_n
  ORDER BY filed_date, accession_number
 """
 
+# Each CIK of the ticker, with its last filing day (after a change of CIK, or when another company had the ticker).
+_CIKS_SQL = "SELECT cik, min(filed_date) AS first, max(filed_date) AS last FROM filings.filings WHERE ticker = $1 GROUP BY cik"
+
 
 class Filing(_Row):
     """One SEC filing of one company."""
@@ -131,6 +134,11 @@ async def _forms() -> list[str]:
 
 async def _filings(ticker: str, start: dt.date, end: dt.date, forms: list[str] | None) -> list[dict]:
     return await _readers._read(_FILINGS_SQL, ticker, start, end, forms)
+
+
+async def _ciks(ticker: str) -> dict[str, tuple[dt.date, dt.date]]:
+    """The first and the last filing day of each CIK of the ticker."""
+    return {r["cik"]: (r["first"], r["last"]) for r in await _readers._read(_CIKS_SQL, ticker)}
 
 
 async def usa_filings_series() -> list[str]:

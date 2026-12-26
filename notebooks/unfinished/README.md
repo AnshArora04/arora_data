@@ -11,7 +11,7 @@ owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peer
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price target
 functions and financial_ratings), `gov/` (usa_beneficial_ownership, usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
-transcripts_series), `news/` (news) and `sec_content/` (usa_insider_trades, usa_company_facts, usa_current_reports and
+transcripts_series), `news/` (news) and `sec_content/` (usa_company_facts, usa_current_reports and
 usa_report_sections, the functions that read the content of SEC filings at call time).
 
 ## The graduation rule
@@ -574,35 +574,6 @@ SEC rows. SEC data is public, thus the notebook shows real values.
 `filings.sec_companies` has rows. The rerun of 2026-12-11 shows PFBC, VRSA and TLWR.
 
 **5. Reuse check:** [x] `filings.filings` is already its second source of the CIK, in SQL. No amounts.
-
-**6. Human check:**
-
-## usa_insider_trades(): sec_content/function_usa_insider_trades.ipynb
-
-Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P2). No table: the function reads the
-content of each Form 3, 4 and 5 from SEC at call time (operator decision of 2026-12-18), with the main repo's parser
-(`form345.py`, 07f1754). The filing list comes from `filings.filings` (Forms 4 and 4/A) and from the SEC submissions
-JSON (Forms 3 and 5). SEC data is public, thus the notebook shows real values.
-
-**1. Desired coverage:** [x] the P2 pilot (2026-12-19, 5b99c11): the full Form 3/4/5 history of AAPL, ERIE, CLH,
-COMP and GE. `reports/functions_onDemand_2026-12-18/pilot/RESULT.md`: 11,465 filings, 32,819 rows, 0 refusals; 417
-real Form 3, 3/A and 5 filings parse. 11,498 SEC calls in the day, 0 HTTP 403. 171 filings of 2001-2003 with no XML
-are before the start dates (rule I2).
-
-**2. Backend clean:** [x] nothing to load. Mig 153 (main repo PR #362) dropped the 4 `filings.insider_*` tables and
-`form345.py`.
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-19/insider_trades_proof.md` (2026-12-19): PASS. 60 filings
-(244 rows) against the SEC XML: 0 value and 0 row-count differences. The `filings.filings` index of Forms 4 and 4/A
-(2004 on) against the SEC submissions JSON: 10,798 against 10,798. The rerun from the cache gives the pilot counts. The
-one deviation (the owners in CIK order, not in the filing order) is closed in 21b5169.
-
-**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 13:10 ET) and the rerun after the
-owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
-the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169).
-
-**5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. No quote: the form has no currency field; an SEC
-text that sets the currency would make it known. Does not use `stock()` or `splits()`: the rows are as filed.
 
 **6. Human check:**
 
@@ -1943,9 +1914,49 @@ rows have the legacy form "13F". Newest proof: `reports/coverage_2026-12-20/main
 
 **4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05). [x] The rerun after
 FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
-acceptance time (P8-2).
+acceptance time (P8-2). The notebook also runs with 0 errors on 2026-12-22 (`real_data`).
 
 **5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_industry()`: its CIK is the latest
 one only, wrong for old rows. No amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### usa_insider_trades(): function_usa_insider_trades.ipynb
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P2). No table: the function reads the
+content of each Form 3, 4 and 5 from SEC at call time (operator decision of 2026-12-18), with the main repo's parser
+(`form345.py`, 07f1754). The filing list comes from `filings.filings` (Forms 4 and 4/A) and from the SEC submissions
+JSON (Forms 3 and 5). SEC data is public, thus the notebook shows real values.
+
+**1. Desired coverage:** [x] the P2 pilot (2026-12-19, 5b99c11): the full Form 3/4/5 history of AAPL, ERIE, CLH,
+COMP and GE. `reports/functions_onDemand_2026-12-18/pilot/RESULT.md`: 11,465 filings, 32,819 rows, 0 refusals; 417
+real Form 3, 3/A and 5 filings parse. 11,498 SEC calls in the day, 0 HTTP 403. 171 filings of 2001-2003 with no XML
+are before the start dates (rule I2).
+
+**2. Backend clean:** [x] nothing to load. Mig 153 (main repo PR #362) dropped the 4 `filings.insider_*` tables and
+`form345.py`.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-19/insider_trades_proof.md` (2026-12-19): PASS. 60 filings
+(244 rows) against the SEC XML: 0 value and 0 row-count differences. The `filings.filings` index of Forms 4 and 4/A
+(2004 on) against the SEC submissions JSON: 10,798 against 10,798. The rerun from the cache gives the pilot counts. The
+one deviation (the owners in CIK order, not in the filing order) is closed in 21b5169. This proof is from before the
+change of 2026-12-26 (Forms 3 and 5 also from another CIK of the ticker), and its index check has only Forms 4 and 4/A.
+[x] `reports/sec_text_2026-12-26/XOM_FORMS_3_5.md` (2026-12-26): PASS for the Forms 3, 3/A and 5 of XOM, a ticker
+with 2 CIKs: 12 filings at SEC, 12 from the function, none two times, and the 21 rows are equal to the XML files.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 13:10 ET) and the rerun after the
+owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
+the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169). The key of the
+columns (2026-12-26) is in the notebook and in the docstring of `InsiderTrade`. [x] The run of the first table for the
+key (2026-12-26 00:31 ET): from the cache, 0 SEC calls, 0 errors, the same 172 lines in 61 filings. The other tables are
+from the run of 2026-12-19. The change of the filing list has offline tests and 1 production test (2026-12-26).
+
+Known limit: when a ticker goes to another company, the filings of the old company can come under it for some months.
+SATS was EchoStar before, and `filings.filings` has EchoStar filings under SATS to 2026-11-09. `issuer_cik` and
+`issuer_name` show the company. When the stored filings of an old CIK that is not active overlap in time with the next
+CIK, a later Form 3 or 5 of the old one can be missing.
+
+**5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. No quote: the form has no currency field; an SEC
+text that sets the currency would make it known. Does not use `stock()` or `splits()`: the rows are as filed.
 
 **6. Human check:** [x] OK, operator, 2026-12-26

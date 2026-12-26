@@ -23,6 +23,9 @@ FORM3, FORM5 = "0000002488-26-000150", "0000002488-26-000151"
 STORED = "https://www.sec.gov/Archives/edgar/data/0000002488/000000248826000145/xslF345X05/wk-form4_1755.xml"
 RAW = "https://www.sec.gov/Archives/edgar/data/2488/000000248826000145/wk-form4_1755.xml"
 TOP = "https://data.sec.gov/submissions/CIK0000002488.json"
+NEW, OLD = "0000002488", "0001449649"
+TOP_OLD = "https://data.sec.gov/submissions/CIK0001449649.json"
+OLD3, OLD5, OLD5_LATE = "0001449649-26-000003", "0001449649-26-000005", "0001449649-26-000020"
 RAW3 = "https://www.sec.gov/Archives/edgar/data/2488/000000248826000150/form3.xml"
 RAW5 = "https://www.sec.gov/Archives/edgar/data/2488/000000248826000151/form5.xml"
 TEXT = (FX / f"{AMD}.xml").read_text(encoding="utf-8")
@@ -60,8 +63,16 @@ def db(monkeypatch, sec):
         return [dict(r) for r in stored if r["ticker"] == ticker and start <= r["filed_date"] <= end
                 and (forms is None or r["form"] in forms)]
 
+    async def ciks(ticker):
+        reads.append(("ciks", ticker))
+        days = {}
+        for r in stored:
+            days.setdefault(r["cik"], []).append(r["filed_date"])
+        return {cik: (min(of), max(of)) for cik, of in days.items()}
+
     monkeypatch.setattr(usa_industry, "usa_industry", company)
     monkeypatch.setattr(usa_filings, "_filings", rows)
+    monkeypatch.setattr(usa_filings, "_ciks", ciks)
     recent = {"accessionNumber": [FORM5, AMD, FORM3], "form": ["5", "4", "3"],
               "filingDate": ["2026-08-21", "2026-08-18", "2026-08-20"], "reportDate": ["2026-08-14"] * 3,
               "primaryDocument": ["xslF345X05/form5.xml", "xslF345X05/wk-form4_1755.xml", "xslF345X02/form3.xml"]}
@@ -72,6 +83,25 @@ def db(monkeypatch, sec):
     monkeypatch.setattr(insider, "today_et", lambda: dt.date(2026, 12, 18))
     monkeypatch.setattr("arora_data._sec.today_et", lambda: dt.date(2026, 12, 18))
     return reads, stored
+
+
+def _sec_list(sec, cik, *filings):
+    """The SEC filing list of one CIK: (accession, form, filing date) of each filing."""
+    recent = {"accessionNumber": [f[0] for f in filings], "form": [f[1] for f in filings],
+              "filingDate": [f[2] for f in filings], "reportDate": ["2026-08-03"] * len(filings),
+              "primaryDocument": ["xslF345X05/doc.xml"] * len(filings)}
+    body = json.dumps({"cik": str(int(cik)), "filings": {"recent": recent, "files": []}}).encode()
+    sec.answers[f"https://data.sec.gov/submissions/CIK{cik}.json"] = [(200, {}, body)]
+
+
+@pytest.fixture
+def old_cik(db, sec):
+    """AMD with a change of CIK. The last stored filing of the old CIK is a Form 4 of 2026-08-05. The SEC filing list of
+    the old CIK holds a Form 3 of the day before, a Form 5 of that day and a Form 5 of 2026-08-20."""
+    db[1].append(_row(cik=OLD, accession_number="0001449649-26-000004", filed_date=dt.date(2026, 8, 5)))
+    _sec_list(sec, OLD, (OLD5_LATE, "5", "2026-08-20"), (OLD5, "5", "2026-08-05"), (OLD3, "3", "2026-08-04"))
+    sec.answers[f"https://www.sec.gov/Archives/edgar/data/1449649/{OLD3.replace('-', '')}/doc.xml"] = sec.answers[RAW3]
+    return sec
 
 
 def trades(ticker="AMD", start=START, end=END, form=None):
@@ -94,7 +124,7 @@ def test_a_form_4_gives_one_row_for_each_line_with_its_owner_and_footnote_texts(
         "M", Decimal("7369"), Decimal("84.85"), "A")
     assert list(first.footnotes) == ["shares"]
     assert first.footnotes["shares"][0].startswith("The stock option exercise reported in this Form 4")
-    assert db[0] == [("industry", "AMD"), ("filings", "AMD", START, END, ["4"])]
+    assert db[0] == [("industry", "AMD"), ("ciks", "AMD"), ("filings", "AMD", START, END, ["4"])]
 
 
 def test_forms_3_and_5_come_from_the_sec_filing_list_oldest_first(db, sec):
@@ -109,11 +139,11 @@ def test_forms_3_and_5_come_from_the_sec_filing_list_oldest_first(db, sec):
     assert len(form3.footnotes["filing"]) == 12  # footnotes that no line uses: under "filing", not lost
 
 
-def test_form_3_reads_no_stored_filing(db, sec):
+def test_form_3_reads_no_stored_form_4(db, sec):
     rows = trades(form=" 3 ")
     assert {r.form for r in rows} == {"3"}
-    assert db[0] == [("industry", "AMD")]
-    assert [c[0] for c in sec.calls] == [TOP, RAW3]
+    assert db[0] == [("industry", "AMD"), ("ciks", "AMD")]
+    assert [c[0] for c in sec.calls] == [TOP, RAW3]  # 1 CIK: 1 SEC filing list
 
 
 def test_form_4_a_in_lower_case_and_a_bad_form(db):
@@ -132,13 +162,81 @@ def test_i1_the_ticker_cik_as_a_reporting_owner(db):
     assert {r.as_owner for r in trades(form="4")} == {True}
 
 
-def test_forms_3_and_5_also_come_from_each_other_cik_of_the_stored_rows(db, sec):
-    db[1][0] = _row(cik="0001449649")  # as after a change of CIK: the stored rows have another CIK
-    other = "https://data.sec.gov/submissions/CIK0001449649.json"
-    empty = {k: [] for k in ("accessionNumber", "form", "filingDate", "reportDate", "primaryDocument")}
-    sec.answers[other] = [(200, {}, json.dumps({"cik": "1449649", "filings": {"recent": empty, "files": []}}).encode())]
-    trades()
-    assert {TOP, other} <= {c[0] for c in sec.calls}
+def _index(start=START, end=END, *forms):
+    return [(cik, acc) for cik, acc, _, _ in asyncio.run(insider._index("AMD", NEW, start, end, frozenset(forms)))]
+
+
+def test_forms_3_and_5_come_from_the_old_cik_too_with_and_without_a_form(old_cik):
+    everything = _index(START, END, "3", "3/A", "4", "4/A", "5", "5/A")
+    assert _index(START, END, "3") == [e for e in everything if e[1] in (OLD3, FORM3)] == [(OLD, OLD3), (NEW, FORM3)]
+    assert _index(START, END, "5") == [e for e in everything if e[1] in (OLD5, FORM5)] == [(OLD, OLD5), (NEW, FORM5)]
+    assert {TOP, TOP_OLD} == {c[0] for c in old_cik.calls}
+
+
+def test_the_old_cik_is_found_when_the_range_holds_no_stored_filing_of_it(old_cik):
+    assert _index(START, dt.date(2026, 8, 4), "3", "5") == [(OLD, OLD3)]  # the end of the range counts for it too
+
+
+def test_the_old_cik_does_not_count_from_the_first_stored_filing_of_the_next_cik(old_cik):
+    """From that day its filings are not of this ticker: another company can have the ticker now (as SATS)."""
+    last = dt.date(2026, 8, 5)
+    assert _index(last, last, "3", "5") == [(OLD, OLD5)]
+    assert (OLD, OLD5_LATE) not in _index(START, END, "3", "5")
+
+
+def test_the_old_cik_counts_to_the_day_before_the_first_stored_filing_of_the_next_cik(old_cik):
+    """The first stored filing of the new CIK is of 2026-08-18. A filing in the gap between the 2 CIKs is not lost."""
+    _sec_list(old_cik, OLD, (OLD5_LATE, "5", "2026-08-18"), (OLD3, "3", "2026-08-17"))
+    assert _index(START, END, "3", "5") == [(OLD, OLD3), (NEW, FORM3), (NEW, FORM5)]
+
+
+def test_three_ciks_one_after_the_other_each_count_to_the_next_one(db, sec):
+    """A to 08-05, B from 08-08 to 08-10, the CIK of the ticker from 08-18."""
+    a, b = "0000000001", "0009999999"
+    db[1][:0] = [_row(cik=c, accession_number=f"{c}-26-00000{n}", filed_date=dt.date(2026, 8, day))
+                 for c, n, day in ((b, 1, 10), (a, 1, 5), (b, 2, 8))]
+    for cik in (a, b):
+        _sec_list(sec, cik, *((f"{cik}-26-0001{day:02}", "3", f"2026-08-{day:02}") for day in (18, 17, 8, 7)))
+    assert _index(START, dt.date(2026, 8, 18), "3") == [
+        (a, f"{a}-26-000107"), (b, f"{b}-26-000107"), (b, f"{b}-26-000108"), (b, f"{b}-26-000117")]
+
+
+def test_an_old_cik_with_no_next_cik_counts_to_its_last_stored_filing(db, sec):
+    """The CIK of the ticker has no stored filing: nothing says when the ticker changed."""
+    db[1][:] = [_row(cik=OLD, accession_number="0001449649-26-000004", filed_date=dt.date(2026, 8, 5))]
+    _sec_list(sec, OLD, (OLD5_LATE, "5", "2026-08-06"), (OLD5, "5", "2026-08-05"))
+    assert _index(START, END, "5") == [(OLD, OLD5), (NEW, FORM5)]
+
+
+def test_a_range_after_the_last_day_of_the_old_cik_sends_no_sec_call_for_it(old_cik):
+    assert _index(dt.date(2026, 8, 18), END, "3", "5") == [(NEW, FORM3), (NEW, FORM5)]
+    assert TOP_OLD not in {c[0] for c in old_cik.calls}
+
+
+@pytest.mark.parametrize(("today", "given"), [(dt.date(2026, 11, 3), True), (dt.date(2026, 11, 4), False)])
+def test_another_cik_with_a_stored_filing_in_the_last_90_days_is_active_and_has_no_last_day(old_cik, monkeypatch, today, given):
+    monkeypatch.setattr(insider, "today_et", lambda: today)
+    assert ((OLD, OLD5_LATE) in _index(START, END, "5")) is given
+
+
+def test_a_filing_in_the_lists_of_two_ciks_comes_once_from_the_cik_of_the_ticker(db, sec):
+    low = "0000000001"  # sorts before the CIK of the ticker
+    db[1].append(_row(cik=low, accession_number="0000000001-26-000004", filed_date=dt.date(2026, 8, 30)))
+    _sec_list(sec, low, (FORM3, "3", "2026-08-20"), (FORM5, "5", "2026-08-21"))
+    assert _index(START, END, "3", "5") == [(NEW, FORM3), (NEW, FORM5)]
+
+
+def test_form_3_of_the_old_cik_gives_its_rows(old_cik):
+    assert [(r.filed_date, r.form) for r in trades(end=dt.date(2026, 8, 4), form="3")] == [(dt.date(2026, 8, 4), "3")]
+
+
+def test_a_ticker_with_no_stored_filing_raises_when_form_4_is_asked(db, sec):
+    db[1].clear()
+    for form in (None, "4", "4/A"):
+        with pytest.raises(ValueError, match="no filing of AMD, thus Forms 4 and 4/A .* form='3', '3/A', '5' or '5/A'"):
+            trades(form=form)
+    assert sec.calls == []
+    assert {r.form for r in trades(form="3")} == {"3"}
 
 
 def test_i1_a_cik_that_is_neither_issuer_nor_owner_raises(db):

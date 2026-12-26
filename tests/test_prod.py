@@ -1225,7 +1225,7 @@ def test_cftc_cot_gives_no_rows_for_a_stale_contract():
 # usa_filings: indexed reads only on the 3.5M rows (2026-12-10), and never the raw_text column.
 @pytest.mark.parametrize(("sql", "args"), [
     (usa_filings._TICKERS_SQL, ("", "CNOB")), (usa_filings._TICKERS_SQL, ("SITM", None)), (usa_filings._FORMS_SQL, ()), (usa_filings._TICKER_SQL, ("AAPL",)),
-    (usa_filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
+    (usa_filings._CIKS_SQL, ("AAPL",)), (usa_filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), None)),
     (usa_filings._FILINGS_SQL, ("AAPL", date(2020, 1, 1), date(2026, 12, 5), ["10-K"]))])
 def test_filings_queries_read_through_an_index_and_never_scan_the_table(sql, args):
     plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
@@ -1541,14 +1541,19 @@ def test_a_ticker_gives_the_sec_position_of_each_filer_in_the_latest_quarter():
         sync.usa_institutional_holdings(ticker="AAPL", date=first)
     both = sync.usa_institutional_holdings("1067983", "AAPL", on)
     assert [h.model_dump() for h in both] == [h.model_dump() for h in served if h.cik == berkshire.cik] != []
-    # 2025-09-30 is an SEC quarter of Scion only, which did not hold AAPL; the FMP rows of that quarter hold AAPL.
-    fmp = query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'AAPL' AND date = '2025-09-30'"
-                " AND source = 'fmp'")[0]["n"]
-    assert fmp > 0 and sync.usa_institutional_holdings(ticker="AAPL", date=date(2025, 9, 30)) == []
-    # TWTR has only FMP rows (Twitter left the exchange in 2022).
-    assert query("SELECT count(*) AS n FROM ownership.institutional_holdings WHERE symbol = 'TWTR'")[0]["n"] > 0
-    with pytest.raises(ValueError, match="^'TWTR' is not a ticker of a stored SEC 13F report$"):
-        sync.usa_institutional_holdings(ticker="TWTR")
+    # An SEC quarter in which only the FMP rows hold the ticker gives no row.
+    mine = sorted({h.symbol for h in sync.usa_institutional_holdings("1067983") if h.symbol})
+    (gap,) = query("SELECT f.symbol, f.date FROM ownership.institutional_holdings f WHERE f.source = 'fmp' AND f.symbol = ANY($1)"
+                   " AND f.date IN (SELECT date FROM ownership.institutional_filer_performance WHERE source = 'edgar')"
+                   " AND NOT EXISTS (SELECT 1 FROM ownership.institutional_holdings e WHERE e.symbol = f.symbol"
+                   " AND e.date = f.date AND e.source = 'edgar') LIMIT 1", mine)
+    assert sync.usa_institutional_holdings(ticker=gap["symbol"], date=gap["date"]) == []
+    # A ticker that has only FMP rows is not a ticker of the function.
+    (only,) = query("SELECT f.symbol FROM ownership.institutional_holdings f WHERE f.source = 'fmp' AND f.symbol IS NOT NULL"
+                    " AND NOT EXISTS (SELECT 1 FROM ownership.institutional_holdings e WHERE e.symbol = f.symbol"
+                    " AND e.source = 'edgar') LIMIT 1")
+    with pytest.raises(ValueError, match=f"^{re.escape(repr(only['symbol']))} is not a ticker of a stored SEC 13F report$"):
+        sync.usa_institutional_holdings(ticker=only["symbol"])
 
 
 # usa_industry: filings.filings (1.9M rows) is read through its ticker index. The filed_date index walks the table.
@@ -1634,6 +1639,14 @@ def test_insider_index_of_stored_form_4s_gives_raw_xml_urls_of_the_same_accessio
         raw = raw_xml_url(url)
         assert raw is not None, url  # I2: each 2026 Form 4 has an XML document
         assert raw.split("/")[-2] == acc.replace("-", ""), url  # I3
+
+
+def test_ciks_of_a_ticker_are_each_cik_of_its_stored_filings_with_its_first_and_last_day():
+    rows = query("SELECT cik, filed_date FROM filings.filings WHERE ticker = 'XOM' ORDER BY filed_date")
+    got = sync._sync(usa_filings._ciks)("XOM")
+    days = {cik: [r["filed_date"] for r in rows if r["cik"] == cik] for cik in {r["cik"] for r in rows}}
+    assert got == {cik: (of[0], of[-1]) for cik, of in days.items()}
+    assert {"0000034088", "0002115436"} <= set(got) and got["0000034088"][1] == date(2026, 7, 1)
 
 
 # usa_company_facts: the cache version is the newest filing with XBRL of the CIK (an index read). No SEC call here.

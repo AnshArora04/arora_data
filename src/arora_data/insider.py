@@ -9,7 +9,18 @@ How a call works (reports/functions_onDemand_2026-12-18/PLAN.md, sections 1.1 an
 - The filing list of Forms 4 and 4/A comes from filings.filings (as usa_filings() gives it). filings.filings has no Forms
   3, 3/A, 5 or 5/A: their list comes from the SEC filing list of the company (the submissions JSON, kept for the day
   in the disk cache, _sec.filing_index). It is read for the CIK of the ticker (usa_industry()) and for each other CIK of
-  its Form 4 rows (a ticker that changed its CIK, such as XOM).
+  the ticker in filings.filings (a ticker that changed its CIK, such as XOM), with or without form. Another CIK with no
+  stored filing in the last 90 days counts to the day before the first stored filing of the next CIK that starts after
+  its last stored filing (with no such CIK, to its own last stored filing), because another company can have the ticker
+  after it. Thus a Form 3 or 5 that it files later does not come. An active one counts to end (EQR has 2). A filing in
+  the lists of 2 CIKs comes once.
+- Known limit: when the stored filings of an old CIK that is not active overlap in time with the next CIK (NVRI and CLBK
+  have 2 such CIKs), a later Form 3 or 5 of the old one can be missing.
+- Known limit: when a ticker goes to another company, the filings of the old company can come under it for some months.
+  SATS was EchoStar before, and filings.filings has EchoStar filings under SATS to 2026-11-09. issuer_cik and issuer_name
+  show the company.
+- A ticker of filings.sec_companies with no filing in filings.filings (most are preferred shares and notes) has no list
+  of Forms 4 and 4/A: a call that asks for them, also with no form, raises ValueError.
 - The content of each filing is its XML at SEC: one call for each filing, at most 10 calls per second, then kept in
   the disk cache (_sec.py). An SEC filing never changes, thus a second call for the same dates sends no call. A first
   call for a long history takes minutes: the 1,376 Form 4s of AAPL (2003-2026) took about 2.3 minutes.
@@ -43,6 +54,7 @@ from arora_data.dates import today_et
 
 _STORED = ("4", "4/A")                  # filings.filings holds these forms
 _LISTED = frozenset({"3", "3/A", "5", "5/A"})  # these come from the SEC filing list (Q1)
+_ACTIVE = dt.timedelta(days=90)  # another CIK of the ticker with a stored filing in this time is active
 
 
 class InsiderOwner(_Row):
@@ -59,7 +71,29 @@ class InsiderOwner(_Row):
 
 
 class InsiderTrade(_Row):
-    """One line of an SEC Form 3, 4 or 5."""
+    """One line of an SEC Form 3, 4 or 5.
+
+    - kind: nonderiv_trans (a transaction in shares), nonderiv_holding (shares held, no transaction), deriv_trans (a
+      transaction in derivatives, such as options or stock units), deriv_holding (derivatives held, no transaction), or
+      None for a filing with no lines.
+    - line_no: the number of the line in the filing, from 1 for each kind.
+    - trans_date, trans_code: the date and the SEC code of the transaction. None for a holding.
+    - shares: the number in the transaction (derivatives on a deriv_trans line). None for a holding, and when the filing
+      gives only a value (total_value).
+    - price: the price of one share or one derivative. None for a holding, and when the filing gives no price (a footnote
+      usually gives the reason).
+    - acquired_disposed: A = acquired (in), D = disposed of (out). None for a holding. Not the codes A and D below.
+    - shares_after: the number held after the transaction (derivatives on a deriv_* line), for this line of ownership
+      only (direct_indirect), not the total of the person. None when the filing gives no number.
+
+    trans_code: P open market or private purchase; S open market or private sale; V reported early, voluntarily; A grant
+    or award; D sale or return to the company; F shares withheld or given for tax or the exercise price; I discretionary
+    transaction (plan); M exercise or conversion of a derivative (also a vested stock unit); C conversion of a
+    derivative; E expiration of a short derivative position; H expiration or cancellation of a long derivative position
+    with value received; O exercise of an out-of-the-money derivative; X exercise of an in-the-money or at-the-money
+    derivative; G gift; L small acquisition; W will or inheritance; Z deposit into or withdrawal from a voting trust;
+    J other (see the footnote); K equity swap; U tender of shares in a change of control.
+    """
 
     ticker: str
     accession_number: str
@@ -104,15 +138,25 @@ class InsiderTrade(_Row):
 
 async def _index(ticker: str, cik: str, start: dt.date, end: dt.date, forms: frozenset[str]) -> list[tuple[str, str, dt.date, str]]:
     """(cik, accession_number, filed_date, filing URL) of each filing, oldest first."""
-    entries: list[tuple[str, str, dt.date, str]] = []
+    ciks = await usa_filings._ciks(ticker)
+    entries: dict[str, tuple[str, str, dt.date, str]] = {}  # by accession: SEC lists one filing under each of its CIKs
     if stored := [f for f in _STORED if f in forms]:
-        entries += [(r["cik"], r["accession_number"], r["filed_date"], r["url"])
-                    for r in await usa_filings._filings(ticker, start, end, stored)]
+        if not ciks:
+            raise ValueError(f"filings.filings has no filing of {ticker}, thus Forms 4 and 4/A are not available: use "
+                             "form='3', '3/A', '5' or '5/A', or another ticker of the company")
+        for r in await usa_filings._filings(ticker, start, end, stored):
+            entries[r["accession_number"]] = r["cik"], r["accession_number"], r["filed_date"], r["url"]
     if listed := forms & _LISTED:
-        for each in sorted({cik} | {e[0] for e in entries}):
-            entries += [(r.cik, r.accession_number, r.filed_date, r.url)
-                        for r in await _sec.filing_index(each, start, end, listed)]
-    return sorted(entries, key=lambda e: (e[2], e[1]))
+        # An old CIK counts to the day before the first stored filing of the next CIK (to its own last one if there is
+        # no next CIK): after it, another company can have the ticker.
+        old = {c: min((first - dt.timedelta(1) for first, _ in ciks.values() if first > last), default=last)
+               for c, (_, last) in ciks.items() if c != cik and today_et() - last > _ACTIVE}
+        for each in [cik, *sorted(ciks.keys() - {cik})]:
+            until = min(end, old.get(each, end))
+            if start <= until:
+                for f in await _sec.filing_index(each, start, until, listed):
+                    entries.setdefault(f.accession_number, (f.cik, f.accession_number, f.filed_date, f.url))
+    return sorted(entries.values(), key=lambda e: (e[2], e[1]))
 
 
 def _rows(ticker: str, cik: str, filing: _form345.InsiderFiling) -> list[InsiderTrade]:
@@ -154,7 +198,9 @@ async def usa_insider_trades(ticker: str, start: dt.date, end: dt.date | None = 
 
     ticker is a ticker of a company at SEC, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B").
     form (for example "4" or "4/A"; any case) keeps only the filings of that form: "3", "3/A", "4", "4/A", "5" or
-    "5/A". An unknown ticker or form raises ValueError.
+    "5/A". An unknown ticker or form raises ValueError, and so does Form 4 (or no form) for a ticker with no stored
+    filing. The filings under an earlier CIK of the ticker come too, to the first filing of the next CIK (see the module
+    text).
 
     The content comes from SEC: set ARORA_SEC_USER_AGENT first (README). The first call for a long history takes
     minutes (about 0.1 s for each filing), the next call for the same dates takes about 1 s (the disk cache). A filing
