@@ -7,7 +7,7 @@ cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_e
 and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `market/` (stock, dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
-owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 13
+owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 12
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price target
 functions and financial_ratings), `gov/` (usa_beneficial_ownership, usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
@@ -1317,27 +1317,6 @@ currency would make it known. Does not use `usa_filings()`: it has no proxy stat
 
 **6. Human check:**
 
-## usa_mergers_acquisitions(): reference/function_usa_mergers_acquisitions.ipynb
-
-5,038 rows on 2026-12-20, filing dates from 1994.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/mergers_acquisitions_proof.md` (PASS,
-2026-12-20). G1: the FMP feed is thin (cash deals are not in it); the docstring says so. N1 (the order ties) is fixed:
-id is the last ORDER BY column. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 48 (a proposal of
-Coverage). No load gap.
-
-**2. Backend clean:** [x] no open code finding in the Coverage report.
-
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_filings()`: it has no merger forms.
-No amounts.
-
-**6. Human check:**
-
 ## share_float(): reference/function_share_float.ipynb
 
 One row for each weekly FMP read since 2026-06.
@@ -1966,5 +1945,26 @@ acceptance time (P8-2). The notebook also runs with 0 errors on 2026-12-22 (`rea
 
 **5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_industry()`: its CIK is the latest
 one only, wrong for old rows. No amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### usa_mergers_acquisitions(): function_usa_mergers_acquisitions.ipynb
+
+5,038 rows on 2026-12-20, filing dates from 1994.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/mergers_acquisitions_proof.md` (PASS,
+2026-12-20). G1: the FMP feed is thin (cash deals are not in it); the docstring says so. N1 (the order ties) is fixed:
+id is the last ORDER BY column. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 48 (a proposal of
+Coverage). No load gap.
+
+**2. Backend clean:** [x] no open code finding in the Coverage report.
+
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
+
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`, and no public function. Does not use
+`usa_filings()`: it has no merger forms. No amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-26

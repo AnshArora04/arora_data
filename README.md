@@ -91,7 +91,7 @@ flowchart LR
   end
   subgraph CO["Companies"]
     direction TB
-    reference["<b>reference</b><br/>24 tables · 1.8M rows<br/>tickers, profiles, peers<br/><i>company_profiles() and 14 more (unfinished)</i>"]
+    reference["<b>reference</b><br/>24 tables · 1.8M rows<br/>tickers, profiles, peers<br/><i>usa_mergers_acquisitions(); company_profiles() and 13 more (unfinished)</i>"]
     fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments<br/><i>income_statements() and 10 more (unfinished)</i>"]
     estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets<br/><i>consensus_estimates() and 7 more (unfinished)</i>"]
     filings["<b>filings</b><br/>3 tables · 1.9M rows<br/>SEC filing metadata, SIC codes<br/><i>usa_filings(); usa_industry() (unfinished)</i>"]
@@ -197,7 +197,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `usa_company_notes(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The securities that one company registers under Section 12(b) of its 10-K (notes, shares, units, warrants), as FMP lists them, with the note symbol, the exchange and `as_of`. A matured note can stay in the list. FMP data is internal: the public outputs are synthetic |
 | `employee_counts(ticker)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP number of employees of one ticker at the end of each fiscal year, from the annual report at SEC (10-K, 20-F, 40-F), with the form, filing date and link, oldest first. FMP data is internal: the public outputs are synthetic |
 | `usa_executive_compensation(ticker, year=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The pay of the named executives of one company by fiscal year, from the proxy statement: salary, bonus, stock and option awards, incentive plan, other and total, with the filing. No quote argument (no stored currency). FMP data is internal: the public outputs are synthetic |
-| `usa_mergers_acquisitions(ticker=None, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). Merger and acquisition filings at SEC (for example S-4), as FMP lists them: the acquirer, the target and the link to the filing, by filing date. A ticker matches the acquirer or the target. A list of filings, not of closed deals. FMP data is internal: the public outputs are synthetic |
+| `usa_mergers_acquisitions(ticker=None, start=None, end=None)` | Merger and acquisition filings at SEC (for example S-4), as FMP lists them: the acquirer, the target and the link to the filing, by filing date. A ticker matches the acquirer or the target. A list of filings, not of closed deals. FMP data is internal: the public outputs are synthetic |
 | `share_float(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP free float (percent), float shares and shares outstanding of one ticker, one row for each weekly FMP read since 2026-06, oldest first. FMP values can jump with no corporate action. FMP data is internal: the public outputs are synthetic |
 | `dcf_valuations(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP discounted cash flow value of one share against the share price, one row for each weekly read since 2026-04-11, oldest first. `dcf` can be None. No quote argument (no stored currency). FMP data is internal: the public outputs are synthetic |
 | `financial_scores(ticker, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP Altman Z-score and Piotroski score (0 to 9) of one ticker, with the statement values that FMP used, one row for each weekly read since 2026-04-11, oldest first. Values in the statement currency: `reported_currency` names it on rows since 2026-12-22: it is None on the older rows, and can be None on a new row. No quote argument. FMP data is internal: the public outputs are synthetic |
@@ -262,9 +262,10 @@ README. They are in one folder for each prod schema of their table, for example 
 
 The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA, DBnomics (unfinished), Census
 (unfinished), CFTC COT (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced
-notebooks (forex, commodities, crypto, index, splits, usa_treasury and usa_treasury_curve) and the ICI notebook
-(unfinished) show synthetic data: the terms of FMP and ICI don't allow displaying their data publicly, so their outputs
-come from made-up data in `notebooks/_synthetic.py` (for splits, `notebooks/_synthetic_splits.py`), run through the
+notebooks (forex, commodities, crypto, index, splits, usa_mergers_acquisitions, usa_treasury and usa_treasury_curve)
+and the ICI notebook (unfinished) show synthetic data: the terms of FMP and ICI don't allow displaying their data publicly, so their outputs
+come from made-up data in `notebooks/_synthetic.py` (for splits and usa_mergers_acquisitions,
+`notebooks/_synthetic_splits.py` and `notebooks/_synthetic_mergers.py`), run through the
 functions' own, unchanged code. The owners of 27 FRED
 series (for example the ICE BofA bond indexes and S&P CoreLogic Case-Shiller) hold their copyright, thus the FRED
 notebook shows made-up values for them (`FRED_COPYRIGHTED` in `notebooks/_synthetic.py`). The other FRED series are

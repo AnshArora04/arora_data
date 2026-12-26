@@ -1651,9 +1651,9 @@ MUTATIONS = [
     ('mergers.py', 'first, last = start or _FIRST, end or _LAST', 'first, last = start or _FIRST, _LAST'),
     ('mergers.py', '    if ticker is None:\n        return', '    if not ticker:\n        return'),
     ('mergers.py', '_read(_TICKER_SQL, first, last, key)', '_read(_TICKER_SQL, first, last, ticker)'),
-    ('../../notebooks/unfinished/reference/_synthetic_mergers.py', '    _db._pool = no_database\n', ''),
-    ('../../notebooks/unfinished/reference/_synthetic_mergers.py', '    mergers._read = _read\n', ''),
-    ('../../notebooks/unfinished/reference/_synthetic_mergers.py', 'if os.environ.get("ARORA_REAL_DATA") == "1":', 'if os.environ.get("ARORA_REAL_DATA") != "1":'),
+    ('../../notebooks/_synthetic_mergers.py', '    _db._pool = no_database\n', ''),
+    ('../../notebooks/_synthetic_mergers.py', '    mergers._read = _read\n', ''),
+    ('../../notebooks/_synthetic_mergers.py', 'if os.environ.get("ARORA_REAL_DATA") == "1":', 'if os.environ.get("ARORA_REAL_DATA") != "1":'),
     # ref-share-float
     ('share_float.py', ' WHERE symbol = $1 AND date >= $2 AND date <= $3', ' WHERE symbol = $1 AND date > $2 AND date <= $3'),
     ('share_float.py', ' WHERE symbol = $1 AND date >= $2 AND date <= $3', ' WHERE symbol = $1 AND date >= $2 AND date < $3'),

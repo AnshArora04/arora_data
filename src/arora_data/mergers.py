@@ -14,7 +14,7 @@ usa_mergers_acquisitions() gives the rows as the table stores them, with these r
   (reference.tickers).
 - targeted_symbol is None for 1,450 rows (a private target or a business unit of a company), and targeted_cik is
   None for 3,112 rows. targeted_company_name is the name as the filing writes it, thus it can be a possessive form
-  or a short name.
+  or a short name. FMP reads the name from the text of the filing, and some names are wrong: check the filing (link).
 - 20 rows have the same ticker as the acquirer and the target.
 - FMP lists only SEC merger filings: a cash deal can be missing.
 - The rows of one filing date, time, acquirer and target name (36 groups) come in the order of their table id, thus

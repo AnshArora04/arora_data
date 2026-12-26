@@ -74,7 +74,7 @@ def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch,
     monkeypatch.setattr(_db, "_pool", _db._pool)
     monkeypatch.setattr(mergers, "_read", mergers._read)
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "reference"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks"))
     synthetic = importlib.import_module("_synthetic_mergers")  # the notebook folder is not a package
 
     synthetic.use()
