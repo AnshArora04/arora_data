@@ -11,7 +11,7 @@ owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peer
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price target
 functions and financial_ratings), `gov/` (usa_beneficial_ownership, usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
-transcripts_series), `news/` (news) and `sec_content/` (usa_company_facts, usa_current_reports and
+transcripts_series), `news/` (news) and `sec_content/` (usa_filing_numbers, usa_current_reports and
 usa_report_sections, the functions that read the content of SEC filings at call time). The notebook of
 usa_insider_trades() stays in `notebooks/`: only condition 7 below is open.
 
@@ -622,7 +622,10 @@ text that sets the currency would make it known. Does not use `stock()` or `spli
 
 **6. Human check:** [x] OK, operator, 2026-12-26
 
-## usa_company_facts(): sec_content/function_usa_company_facts.ipynb
+## usa_filing_numbers(): sec_content/function_usa_filing_numbers.ipynb
+
+It waits for `usa_industry()` (condition 7). All the other conditions are done. The name was `usa_company_facts()` until
+2026-12-26 (the operator approved the new name).
 
 Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P3, rules X1-X6). No table: the function
 reads the SEC companyfacts JSON of one company at call time (operator decision of 2026-12-18), one call for each
@@ -650,7 +653,7 @@ are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfa
 2026-12-22: value stays as filed, and quote_value has the amount at the close of end). The notebook has no quote cell:
 it shows real SEC data, and a converted value would publish an FMP rate.
 
-**6. Human check:**
+**6. Human check:** [x] OK, operator, 2026-12-26
 
 ## usa_current_reports(): sec_content/function_usa_current_reports.ipynb
 

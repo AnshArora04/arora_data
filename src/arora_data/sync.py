@@ -40,7 +40,7 @@ from arora_data import equity_risk_premium as _equity_risk_premium
 from arora_data import etf_list as _etf_list
 from arora_data import usa_events as _events
 from arora_data import usa_executive_compensation as _executive_compensation
-from arora_data import facts as _facts
+from arora_data import filing_numbers as _filing_numbers
 from arora_data import usa_filings as _filings
 from arora_data import financial_scores as _financial_scores
 from arora_data import fmp_insider as _fmp_insider
@@ -156,7 +156,7 @@ usa_institutional_holdings_series = _sync(_ownership.usa_institutional_holdings_
 usa_industry = _sync(_industry.usa_industry)
 usa_industries = _sync(_industry.usa_industries)
 usa_insider_trades = _sync(_insider.usa_insider_trades)
-usa_company_facts = _sync(_facts.usa_company_facts)
+usa_filing_numbers = _sync(_filing_numbers.usa_filing_numbers)
 usa_current_reports = _sync(_current.usa_current_reports)
 usa_report_sections = _sync(_sections.usa_report_sections)
 stock = _sync(_stock.stock)

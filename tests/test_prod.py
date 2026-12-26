@@ -9,7 +9,7 @@ from decimal import Context, Decimal
 
 import pytest
 
-from arora_data import _damodaran, _db, _fxconv, _readers, usa_bea, usa_bls, catalog, usa_census, commodities, crypto, damodaran_editions, dbnomics, usa_eia, facts, usa_filings, forex, fred, holdings, usa_ici, index, usa_industry, insider, usa_nyfed, usa_ofr, ownership, series, sync, usa_treasury, usa_treasury_curve, usa_treasury_fiscal, usa_usda
+from arora_data import _damodaran, _db, _fxconv, _readers, usa_bea, usa_bls, catalog, usa_census, commodities, crypto, damodaran_editions, dbnomics, usa_eia, filing_numbers, usa_filings, forex, fred, holdings, usa_ici, index, usa_industry, insider, usa_nyfed, usa_ofr, ownership, series, sync, usa_treasury, usa_treasury_curve, usa_treasury_fiscal, usa_usda
 from arora_data._form345 import raw_xml_url
 from arora_data.dates import EASTERN, today_et
 from arora_data import cftc_cot
@@ -1649,16 +1649,16 @@ def test_ciks_of_a_ticker_are_each_cik_of_its_stored_filings_with_its_first_and_
     assert {"0000034088", "0002115436"} <= set(got) and got["0000034088"][1] == date(2026, 7, 1)
 
 
-# usa_company_facts: the cache version is the newest filing with XBRL of the CIK (an index read). No SEC call here.
-def test_company_facts_version_is_the_newest_xbrl_filing_of_the_cik_from_the_ticker_index():
-    plan = "\n".join(r[0] for r in query(f"EXPLAIN {facts._NEWEST_XBRL_SQL}", "AAPL", "0000320193"))
+# usa_filing_numbers: the cache version is the newest filing with XBRL of the CIK (an index read). No SEC call here.
+def test_filing_numbers_version_is_the_newest_xbrl_filing_of_the_cik_from_the_ticker_index():
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {filing_numbers._NEWEST_XBRL_SQL}", "AAPL", "0000320193"))
     assert "idx_filings_ticker" in plan and "idx_filings_filed" not in plan and "Seq Scan on filings " not in plan, plan
-    newest = sync._sync(facts._newest_xbrl)("AAPL", "0000320193")
+    newest = sync._sync(filing_numbers._newest_xbrl)("AAPL", "0000320193")
     assert newest is not None and re.fullmatch(r"0\d{9}-\d{2}-\d{6}", newest)
     row = query("SELECT form_type, is_xbrl, filed_date FROM filings.filings WHERE ticker = $1 AND accession_number = $2",
                 "AAPL", newest)[0]
     assert row["is_xbrl"] and row["filed_date"] >= date(2026, 11, 1)  # AAPL files a 10-K, 10-Q or 8-K each quarter
-    assert sync._sync(facts._newest_xbrl)("AAPL", "0000000001") is None
+    assert sync._sync(filing_numbers._newest_xbrl)("AAPL", "0000000001") is None
 
 
 # market (Functions market): stock() reads market.daily_prices through its primary key (ticker, date, region).

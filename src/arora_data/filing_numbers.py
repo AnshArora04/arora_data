@@ -1,5 +1,6 @@
-"""The XBRL financial facts of each company: every value of the SEC companyfacts JSON (10-K, 10-Q, 20-F, 40-F, 8-K
-and other forms with XBRL), with its accession. Source: SEC EDGAR, at call time (the main repo does not store them).
+"""The numbers that a company tags in its SEC filings (XBRL): every value of the SEC companyfacts JSON (10-K, 10-Q, 20-F,
+40-F, 8-K and other forms with XBRL), with its accession. SEC calls each tagged number a fact. Source: SEC EDGAR, at call
+time (the main repo does not store them).
 
 The information on the SEC web site is public information: a user can copy and distribute it without the permission of
 the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
@@ -65,8 +66,8 @@ SELECT accession_number FROM filings.filings
  LIMIT 1"""
 
 
-class Fact(_Row):
-    """One value of the SEC companyfacts JSON."""
+class FilingNumber(_Row):
+    """One number of the SEC companyfacts JSON (an XBRL fact), as one filing gives it."""
 
     ticker: str
     cik: str
@@ -166,10 +167,10 @@ async def _in_quote(found: list[dict[str, Any]], quote: str) -> list[dict[str, A
     return [{k: v for k, v in r.items() if k != "_currency"} for r in rows]
 
 
-async def usa_company_facts(ticker: str, tag: str | None = None, taxonomy: str | None = None,
-                        quote: str | None = None) -> list[Fact]:
-    """The XBRL facts of one company: one row for each value of its SEC companyfacts JSON, in the order of the file.
-    Source: SEC EDGAR, at call time.
+async def usa_filing_numbers(ticker: str, tag: str | None = None, taxonomy: str | None = None,
+                             quote: str | None = None) -> list[FilingNumber]:
+    """The numbers that one company tagged in its SEC filings (XBRL facts): one row for each value of its SEC companyfacts
+    JSON, in the order of the file. Source: SEC EDGAR, at call time.
 
     ticker is a ticker of a company at SEC, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B").
     tag (for example "Revenues") and taxonomy (for example "us-gaap" or "dei") keep only those facts; they are exact
@@ -200,4 +201,4 @@ async def usa_company_facts(ticker: str, tag: str | None = None, taxonomy: str |
         raise ValueError(f"no fact of {company.ticker} {asked}")
     if quote is not None:
         rows = await _in_quote(rows, quote)
-    return [Fact(ticker=company.ticker, cik=cik, **f) for f in rows]
+    return [FilingNumber(ticker=company.ticker, cik=cik, **f) for f in rows]
