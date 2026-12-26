@@ -2,7 +2,7 @@
 without the licensed data of FMP.
 
 use() points the read of grades.py at made-up rows. Five tickers have rows (SYMBOLS); another ticker has none. Each
-ticker has 60 grades of the firms in FIRMS from 2024-01-08, daily grade counts on DAYS (2026-06-14 to 2026-12-19) and
+ticker has 60 grades of the firms in FIRMS, one each Friday from 2025-11-07 to 2026-12-25, daily grade counts on DAYS (2026-06-14 to 2026-12-19) and
 monthly grade counts on MONTHS (the first day of each month of 2024 to 2026-12). Each value is a seeded random choice,
 thus a value is the same on every call. Nothing here is FMP data, and only the functions' inputs are replaced: their
 code runs unchanged.
@@ -32,7 +32,7 @@ def _changes(ticker: str, rng: random.Random) -> list[dict]:
         firm, new = rng.choice(FIRMS), rng.choice(GRADES)
         old, last[firm] = last[firm], new
         action = "maintain" if new == old else ("upgrade" if GRADES.index(new) > GRADES.index(old) else "downgrade")
-        rows.append({"ticker": ticker, "date": dt.date(2024, 1, 8) + dt.timedelta(weeks=i), "grading_company": firm,
+        rows.append({"ticker": ticker, "date": dt.date(2025, 11, 7) + dt.timedelta(weeks=i), "grading_company": firm,
                      "previous_grade": old, "new_grade": new, "action": action})
     return rows
 
@@ -48,9 +48,14 @@ def _counts(ticker: str, rng: random.Random, days: list[dt.date], consensus: boo
     return rows
 
 
-async def _read(sql: str, ticker: str) -> list[dict]:
-    if ticker not in SYMBOLS:
-        return []
+async def _read(sql: str, tickers: list[str], start: dt.date = dt.date.min, end: dt.date = dt.date.max) -> list[dict]:
+    held = [t for t in SYMBOLS if t in tickers]
+    if "AS stored" in sql:  # grades._KNOWN_SQL: the tickers that the table holds
+        return [{"ticker": t} for t in held]
+    return [r for t in held for r in _of(sql, t) if start <= r["date"] <= end]
+
+
+def _of(sql: str, ticker: str) -> list[dict]:
     rng = random.Random(f"{sql}/{ticker}")  # noqa: S311 - made-up data, not a secret
     if sql == grades._GRADES_SQL:
         return _changes(ticker, rng)

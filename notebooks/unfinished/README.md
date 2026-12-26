@@ -1435,7 +1435,7 @@ rows; a currency column of FMP would make it known.
 
 ## analyst_grades(): estimates/function_analyst_grades.ipynb
 
-Each grade change of each analyst firm.
+Each grade of each analyst firm, for one ticker or a list, and for dates (operator, 2026-12-26).
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/analyst_grades_proof.md` (PASS,
 2026-12-20). No data gap. N1 (the dotted ticker form) is fixed: the function uses the shared ticker rule. Target:
@@ -1445,11 +1445,12 @@ Each grade change of each analyst firm.
 
 **3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [x] uses `_read` and `_ticker`. Grades are words: no amounts. No other public function gives a
-correct value for its fields.
+**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`, and no public function. The rule for an
+unknown ticker is that of `stock()`. Grades are words: no amounts. No other public function gives a correct value for
+its fields.
 
 **6. Human check:**
 
@@ -1470,7 +1471,7 @@ lost days cannot be read again (FMP gives no history).
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
-**5. Reuse check:** [x] uses `_read` and `_ticker`. Counts: never converted.
+**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`. Counts: never converted.
 
 **6. Human check:**
 
@@ -1489,8 +1490,8 @@ Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 37 (a proposal of 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `grades_consensus()`: the 2 FMP sources do not agree
-and must not be mixed. Counts: never converted.
+**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`. Does not use `grades_consensus()`: the 2 FMP
+sources do not agree and must not be mixed. Counts: never converted.
 
 **6. Human check:**
 

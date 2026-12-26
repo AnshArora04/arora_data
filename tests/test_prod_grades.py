@@ -1,5 +1,7 @@
 """Read-only checks of grades.py against prod: the index of each read and the rows of the table. Skipped when there is
 no login."""
+from datetime import date
+
 import pytest
 
 from arora_data import _db, grades, sync
@@ -27,12 +29,18 @@ GRADES = [(grades.analyst_grades, grades._GRADES_SQL, "analyst_grades", grades.A
 
 @pytest.mark.parametrize(("fn", "sql", "table", "model", "order", "left_out"), GRADES)
 def test_grades_read_the_index_and_give_the_rows_of_the_table(fn, sql, table, model, order, left_out):
-    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", "AAPL"))
+    plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", ["AAPL", "MSFT"], date.min, date.max))
     assert f"{table}_" in plan and "Seq Scan" not in plan, plan  # the primary key or another index of the table
     rows = query(f"SELECT * FROM estimates.{table} WHERE ticker = 'AAPL' ORDER BY {order}")  # noqa: S608 - constants only
     served = sync._sync(fn)(" aapl ")
     assert [r.model_dump() for r in served] == [{k: r[k] for k in model.model_fields} for r in rows]
     assert len(served) >= 90 and {r["source"] for r in rows} == {"fmp"}
+    # A list and 2 limits give the same rows as one call for each ticker, cut to the dates.
+    start, end = rows[-60]["date"], rows[-30]["date"]
+    both = sync._sync(fn)(["MSFT", "AAPL"], start, end)
+    assert both == [r for t in ("AAPL", "MSFT") for r in sync._sync(fn)(t) if start <= r.date <= end] and both
+    with pytest.raises(ValueError, match=f"^estimates.{table} has no ticker 'NOT-A-TICKER'$"):
+        sync._sync(fn)("NOT-A-TICKER")
     columns = query("SELECT column_name::text AS c FROM information_schema.columns"
                     " WHERE table_schema = 'estimates' AND table_name = $1", table)
     assert {r["c"] for r in columns} - set(model.model_fields) == left_out

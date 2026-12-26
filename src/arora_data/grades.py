@@ -13,7 +13,7 @@ The tables on 2026-12-19 (all rows have source 'fmp'):
 - grades_historical: 237,840 rows of 3,339 tickers, one row for each month (the first day) from 2018-03-01 to
   2026-12-01. Most tickers start in 2019-01 or later, and some months inside the range have no row (FMP's data).
 
-The functions give the rows as the tables store them, oldest date first, with these rules:
+The functions give the rows as the tables store them, by ticker and then the oldest date first, with these rules:
 - One analyst_grades row is one grade of one firm (grading_company) on date: new_grade, the grade before
   (previous_grade) and the action. The grades are the words of each firm (for example "Buy", "Outperform",
   "Overweight").
@@ -23,8 +23,9 @@ The functions give the rows as the tables store them, oldest date first, with th
 from __future__ import annotations
 
 import datetime as dt
+import warnings
 
-from arora_data._readers import _read, _ticker
+from arora_data._readers import _check_range, _read, _ticker, _tickers
 from arora_data.catalog import _Row
 
 
@@ -60,43 +61,76 @@ class GradesConsensus(GradeCounts):
 def _sql(table: str, model: type[_Row], order: str) -> str:
     # The table, the columns (the model's fields) and the order are constants. Each table has a unique index that
     # starts with (ticker, date).
-    return f"SELECT {', '.join(model.model_fields)} FROM estimates.{table} WHERE ticker = $1 ORDER BY {order}"  # noqa: S608 - constants only
+    return (f"SELECT {', '.join(model.model_fields)} FROM estimates.{table} WHERE ticker = ANY($1)"  # noqa: S608 - constants only
+            f" AND date >= $2 AND date <= $3 ORDER BY {order}")
 
 
-_GRADES_SQL = _sql("analyst_grades", AnalystGrade, "date, grading_company")
-_CONSENSUS_SQL = _sql("grades_consensus", GradesConsensus, "date")
-_HISTORICAL_SQL = _sql("grades_historical", GradeCounts, "date")
+_GRADES_SQL = _sql("analyst_grades", AnalystGrade, "ticker, date, grading_company")
+_CONSENSUS_SQL = _sql("grades_consensus", GradesConsensus, "ticker, date")
+_HISTORICAL_SQL = _sql("grades_historical", GradeCounts, "ticker, date")
+
+# Which of these tickers are stored at all? One index lookup each, only for those with no row in the dates (as stock()).
+_KNOWN_SQL = """
+SELECT k.ticker FROM unnest($1::text[]) AS k(ticker)
+ CROSS JOIN LATERAL (SELECT 1 FROM estimates.{table} WHERE ticker = k.ticker LIMIT 1) AS stored
+"""
 
 
-async def _rows(sql: str, ticker: str, kind: str) -> list[dict]:
-    symbol = _ticker(ticker) or ""
-    rows = await _read(sql, symbol) if symbol else []
-    if not rows:
-        raise ValueError(f"{ticker!r} has no stored {kind}")
+async def _rows(sql: str, table: str, ticker: str | list[str], start: dt.date | None, end: dt.date | None) -> list[dict]:
+    """The rows of one or more tickers dated from start to end. A ticker that the table does not hold gives a warning, or
+    ValueError when the table holds none of them."""
+    start, end = start or dt.date.min, end or dt.date.max
+    _check_range(start, end)
+    given = _tickers(ticker)
+    keys = [_ticker(t) or "" for t in given]
+    rows = await _read(sql, keys, start, end)
+    stored = {r["ticker"] for r in rows}
+    if no_row := sorted(set(keys) - stored):
+        stored |= {r["ticker"] for r in await _read(_KNOWN_SQL.format(table=table), no_row)}
+        unknown = [t for t, key in zip(given, keys, strict=True) if key not in stored]
+        names = dict.fromkeys(map(repr, unknown))  # each one time, as the caller wrote it
+        text = f"estimates.{table} has no ticker {', '.join(names)}"
+        if len(unknown) == len(given):
+            raise ValueError(text)
+        if unknown:
+            warnings.warn(f"{text}: no rows for {'it' if len(names) == 1 else 'them'}", stacklevel=3)
     return rows
 
 
-async def analyst_grades(ticker: str) -> list[AnalystGrade]:
-    """Each grade of each firm for ticker, oldest first (then by firm). Source: FMP, via estimates.analyst_grades.
+async def analyst_grades(ticker: str | list[str], start: dt.date | None = None, end: dt.date | None = None
+                         ) -> list[AnalystGrade]:
+    """Each grade of each firm for one or more stocks, dated from start to end, oldest first (then by firm). Source: FMP,
+    via estimates.analyst_grades.
 
-    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". start and end are None for no limit: thus the
+    default gives all the stored grades. For one day, give the same date two times. A stored ticker with no grade in the
+    dates gives []. A ticker with no stored row raises ValueError.
+
+    ticker can also be a list of tickers: one query reads them all. The result is one flat list, sorted by ticker and
+    then by date. A ticker of the list with no stored row gives no rows, and the call gives one warning that names each
+    such ticker; when the table holds none of them, it raises ValueError. Another collection (a tuple, a set, a table
+    column) raises TypeError.
     """
-    return [AnalystGrade(**r) for r in await _rows(_GRADES_SQL, ticker, "analyst grades")]
+    return [AnalystGrade(**r) for r in await _rows(_GRADES_SQL, "analyst_grades", ticker, start, end)]
 
 
-async def grades_consensus(ticker: str) -> list[GradesConsensus]:
-    """The grade counts and the consensus grade of ticker, one row for each day of read since 2026-06-14, oldest
-    first. Source: FMP, via estimates.grades_consensus.
+async def grades_consensus(ticker: str | list[str], start: dt.date | None = None, end: dt.date | None = None
+                           ) -> list[GradesConsensus]:
+    """The grade counts and the consensus grade of one or more stocks, one row for each day of read since 2026-06-14,
+    dated from start to end, oldest first. Source: FMP, via estimates.grades_consensus.
 
-    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    ticker, start and end work as in analyst_grades(): one ticker or a list, None for no limit, and a warning or
+    ValueError for a ticker with no stored row.
     """
-    return [GradesConsensus(**r) for r in await _rows(_CONSENSUS_SQL, ticker, "grades consensus")]
+    return [GradesConsensus(**r) for r in await _rows(_CONSENSUS_SQL, "grades_consensus", ticker, start, end)]
 
 
-async def grades_historical(ticker: str) -> list[GradeCounts]:
-    """The grade counts of ticker, one row for each month since 2018-03-01, oldest first. Source: FMP, via
-    estimates.grades_historical.
+async def grades_historical(ticker: str | list[str], start: dt.date | None = None, end: dt.date | None = None
+                            ) -> list[GradeCounts]:
+    """The grade counts of one or more stocks, one row for each month (its first day) since 2018-03-01, dated from start
+    to end, oldest first. Source: FMP, via estimates.grades_historical.
 
-    ticker is in the FMP form, any case and spacing: "AAPL", "brk-b". A ticker with no stored row raises ValueError.
+    ticker, start and end work as in analyst_grades(): one ticker or a list, None for no limit, and a warning or
+    ValueError for a ticker with no stored row.
     """
-    return [GradeCounts(**r) for r in await _rows(_HISTORICAL_SQL, ticker, "historical grades")]
+    return [GradeCounts(**r) for r in await _rows(_HISTORICAL_SQL, "grades_historical", ticker, start, end)]
