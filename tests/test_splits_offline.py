@@ -81,7 +81,7 @@ def test_synthetic_splits_replaces_the_splits_read_and_blocks_the_database(monke
     for obj, attr in [(_db, "_pool"), (splits, "_read")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "market"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks"))
     import _synthetic_splits  # pyright: ignore[reportMissingImports] (on sys.path at run time)
 
     _synthetic_splits.use()

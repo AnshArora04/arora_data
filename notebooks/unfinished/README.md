@@ -4,7 +4,7 @@ This folder holds the notebooks of functions that are not finished. The function
 but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each notebook is
 in the folder of the prod schema of its table: `indicators/` (usa_census, dbnomics and usa_ici), `panels/` (cftc_cot and
 cftc_contracts), `filings/` (usa_filings), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_etf_holdings)
-and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `market/` (stock, dividends, splits,
+and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `market/` (stock, dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
 owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 13
@@ -822,27 +822,6 @@ internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the o
 
 **5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote, with the currency of the `stock()` bar of the
 ex-date). A dividend with no bar or with a price step below half of it has no known currency: no amount and a warning.
-
-**6. Human check:**
-
-## splits(): market/function_splits.ipynb
-
-6,602 rows of 1,926 tickers on 2026-12-22 (after the ETF load), dates from 1930-05-25 to 2026-12-21.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/splits_proof.md` (PASS on values, row
-counts, order, the docstring counts and the price check, 2026-12-20; 0 deviations). Gap table: 74 tickers were last
-written from May to November (probably delisted; not checked one by one). Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 17 (a proposal of Coverage). No load gap.
-
-**2. Backend clean:** [x] no open code finding in the Coverage report.
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_splits.md` (2026-12-22): PASS for all 1,926 tickers, with the
-ETF splits. S1 (the old docstring counts) is fixed.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-22.
-
-**5. Reuse check:** [x] uses `_readers`. The values are share ratios: no amounts.
 
 **6. Human check:**
 
@@ -1950,3 +1929,24 @@ table. test_prod pins the counts and the forecast months.
 2026-12-20). The rule: 18 months after 12-31 of the next year for an annual series, 90 days after the end of the
 next month for a monthly series.
 On 2026-12-20 only the wheat yield September forecast (1990 to 1999) is stale.
+
+### splits(): function_splits.ipynb
+
+6,602 rows of 1,926 tickers on 2026-12-22 (after the ETF load), dates from 1930-05-25 to 2026-12-21.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/splits_proof.md` (PASS on values, row
+counts, order, the docstring counts and the price check, 2026-12-20; 0 deviations). Gap table: 74 tickers were last
+written from May to November (probably delisted; not checked one by one). Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 17 (a proposal of Coverage). No load gap.
+
+**2. Backend clean:** [x] no open code finding in the Coverage report.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_splits.md` (2026-12-22): PASS for all 1,926 tickers, with the
+ETF splits. S1 (the old docstring counts) is fixed.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors on synthetic data (FMP data is
+internal) and on real data (2026-12-23, also with a list of tickers); the docstring states the facts of 2026-12-22.
+
+**5. Reuse check:** [x] uses `_readers`. The values are share ratios: no amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-25
