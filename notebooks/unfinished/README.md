@@ -3,7 +3,7 @@
 This folder holds the notebooks of functions that are not finished. The function code and its tests are in the library,
 but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each notebook is
 in the folder of the prod schema of its table: `indicators/` (usa_census, dbnomics and usa_ici), `panels/` (cftc_cot and
-cftc_contracts), `filings/` (usa_filings), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_etf_holdings)
+cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_etf_holdings)
 and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `market/` (stock, dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
@@ -312,95 +312,6 @@ needs its trader groups in `tests/test_prod.py` `_COT_GROUPS`, and a stored name
 
 **5. Reuse check:** [x] uses `_readers`. The values are contracts, not money. `cftc_contracts()` names a code: the
 caller can join.
-
-**6. Human check:**
-
-## usa_filings() and usa_filings_series(): filings/function_usa_filings.ipynb
-
-Coverage report: `reports/coverage_2026-12-05/filings.md`. Earlier report: `reports/coverage_2026-11-24/sec_edgar.md`.
-Plan row: none on the board yet.
-
-`filings.filings` holds 1,899,397 SEC EDGAR filings of 3,590 tickers (3,420 CIKs), filed from 1994-01-04 to
-2026-12-04, in 5 forms: "4", "8-K", "10-Q", "10-K" and "13F". In a sample of 20 companies, the table holds each
-in-scope filing of the SEC's latest block (7,254 of 7,254), with 0 field differences. But the main repo reads only that
-block, thus most older filings are missing (gap 1). The functions read the table by ticker through its ticker index,
-and never read the `raw_text` column. SEC EDGAR data is public information, thus the notebook shows real values.
-After the FIL-ADD backfill (done 2026-12-10), the table holds 3,504,455 rows of 3,759 tickers in 27 forms as the SEC
-sends them, with the new fields `items`, `acceptance_datetime`, `is_xbrl` and `size_bytes` (Coverage P8 report
-`reports/coverage_2026-12-10/filings.md`).
-
-**1. Desired coverage** (the report's gaps, ranks 1 to 7):
-
-- [x] 1. The older filing history (the SEC's `files[]` pages): in the sample, 13,830 of 14,687 older in-scope
-      filings (94 %) are missing. The client already pages through them (`include_older=True`): one backfill.
-      Loaded by the FIL-ADD backfill (2026-12-10): the first filing is equal to the SEC's for 3,611 of 3,611
-      tickers, and the row counts for 25,039 of 25,042 (ticker, form) pairs (P8 report, check 1).
-- [x] 2. The 8-K item codes: all 409,437 8-K rows. One column. Loaded by FIL-ADD (column `items`): only 1 8-K has
-      no items (SPB, the SEC sends none), and 0 other forms have items (P8 report, section 3).
-- [x] 3. The company SIC code for each CIK (3,420 CIKs), from the same SEC JSON. Then `industry_classification` can
-      join to each filing through `cik`. Loaded by FIL-ADD (`filings.sec_companies`, 3,592 rows, 3,526 with a SIC
-      that joins `industry_classification`). Read-only count by Functions (2026-12-10 20:32 ET): 3,597 of the 3,607
-      polled tickers have filings, of 3,455 CIKs. All 3,455 CIKs have a row, and 3,393 have a SIC that joins. The
-      other 62 CIKs (74 tickers, for example the BDCs ARCC, MAIN and PSEC) have no SIC: the client stores NULL when
-      SEC's `sic` is empty or "0000". The 10 tickers with no filings are industry findings A and B (Backend).
-- [x] 4. The forms of foreign issuers and the other forms (20-F, 40-F, 6-K, S-1, DEF 14A, SC 13D/G, Forms 3, 5 and
-      144): 148 polled tickers have 0 rows. Loaded by FIL-ADD: 20-F, 40-F, 6-K and their /A, for 146 of 146 foreign
-      filers (P8 report, section 2). The other forms are out of scope: the operator dropped them in writing on
-      2026-12-05 ("drop gap 7 and the other forms", `reports/fil_add_2026-12-05/PLAN.md`, line 5).
-- [x] 5. The amendments (10-K/A, 10-Q/A, 8-K/A, 4/A): 255 in the sample. Store the SEC form as it is. Loaded by
-      FIL-ADD with the SEC form: for example 4/A 53,911, 8-K/A 16,995, 10-K/A 6,897 and 10-Q/A 5,744 rows (P8 report,
-      section 3).
-- [x] 6. The fields of each filing: `acceptanceDateTime` (the filing time), `isXBRL`, `size` and others. Loaded by
-      FIL-ADD (`acceptance_datetime`, `is_xbrl`, `size_bytes`): only 3 Form 4 rows are blank, and the sample is equal
-      to the SEC's on each field (P8 report, section 3).
-- [x] 7. The filing text: all rows (`raw_text` is NULL in all rows). High cost. Dropped by the operator in writing,
-      2026-12-10.
-
-The operator can drop a gap in writing.
-
-**2. Backend clean** (findings of the report, and one that Functions found):
-
-- [x] A (medium). The history depth depends on how much a company files: the table stops at about the latest 1,000
-      filings. The data catalog does not state this limit. Gap 1 fixes it. Fixed by the FIL-ADD backfill: the history
-      is complete (P8 report, section 1).
-- [x] B (low). Each form that starts with "13F" is stored as "13F", thus a 13F-HR and its amendment look the same.
-      Fixed by FIL-ADD: 0 rows have the form "13F", and migration 147 validates the CHECK (P8 report, section 4).
-- [x] C (low). After a CIK change, the history stays under the old CIK, and the old entity is not polled now (10
-      polled tickers, for example XOM). Dropped by the operator in writing, 2026-12-10.
-- [x] D (low). One accession can be in many tickers (share classes and notes of one CIK), thus a row count is about
-      4.5 % more than the number of filings. Some Form 4 rows under a ticker are trades in another company's stock.
-      Dropped by the operator in writing, 2026-12-10.
-- [x] E (low). 155 polled tickers have no rows: 148 have no filing of the 5 forms (gap 4), and 7 are not in the SEC's
-      ticker map. Dropped by the operator in writing, 2026-12-10.
-- [x] F (info). `raw_text` is NULL and `parsed` is false in all rows. Dropped by the operator in writing, 2026-12-05.
-- [x] G (info). `ingested_at` is not the time when a row was first seen: 92 % of the rows have 2026-11-27. Dropped by
-      the operator in writing, 2026-12-05.
-- [x] H (info). `filing_url` works. 1,749 URLs end at the folder, and a Form 4 URL opens the SEC's formatted view.
-      Dropped by the operator in writing, 2026-12-05.
-- [x] I (info). `period_of_report`: 2 NULL, and 46 after `filed_date`, as at the SEC. Dropped by the operator in
-      writing, 2026-12-05.
-- [x] J (info). The giant-table guards are safe after the statistics reset. Dropped by the operator in writing,
-      2026-12-05.
-- [x] K (low, Functions, 2026-12-05). Only 2,643 of the 58,645 table pages are all-visible, and the table has no
-      vacuum or analyze on record. Thus the ticker list in `usa_filings_series()` reads one table page for each ticker:
-      0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it. Fixed by
-      the VACUUM of FIL-ADD step P7 (2026-12-10 12:36 ET): 108,316 of 108,316 pages are all-visible
-      (`reports/fil_add_147_2026-12-10/p7_after_out.txt`). The rows after the VACUUM brought the slow cold read back
-      (2026-12-22: 5,459 pages from disk, 3.4 s, and one timeout). Thus `usa_filings_series()` reads the tickers in 5
-      parts at the same time, with the same rows and order.
-
-The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-10/filings.md` (2026-12-10): PASS. The history is equal to the
-SEC's for 3,611 of 3,611 tickers, the 146 foreign filers have rows, the new fields have only 4 known blanks, and 0
-rows have the legacy form "13F". Newest proof: `reports/coverage_2026-12-20/main_filings_proof.md` (PASS, 2026-12-20).
-
-**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05). [x] The rerun after
-FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
-acceptance time (P8-2).
-
-**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_industry()`: its CIK is the latest
-one only, wrong for old rows. No amounts.
 
 **6. Human check:**
 
@@ -1950,3 +1861,92 @@ internal) and on real data (2026-12-23, also with a list of tickers); the docstr
 **5. Reuse check:** [x] uses `_readers`. The values are share ratios: no amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-25
+
+### usa_filings() and usa_filings_series(): function_usa_filings.ipynb
+
+Coverage report: `reports/coverage_2026-12-05/filings.md`. Earlier report: `reports/coverage_2026-11-24/sec_edgar.md`.
+Plan row: none on the board yet.
+
+`filings.filings` holds 1,899,397 SEC EDGAR filings of 3,590 tickers (3,420 CIKs), filed from 1994-01-04 to
+2026-12-04, in 5 forms: "4", "8-K", "10-Q", "10-K" and "13F". In a sample of 20 companies, the table holds each
+in-scope filing of the SEC's latest block (7,254 of 7,254), with 0 field differences. But the main repo reads only that
+block, thus most older filings are missing (gap 1). The functions read the table by ticker through its ticker index,
+and never read the `raw_text` column. SEC EDGAR data is public information, thus the notebook shows real values.
+After the FIL-ADD backfill (done 2026-12-10), the table holds 3,504,455 rows of 3,759 tickers in 27 forms as the SEC
+sends them, with the new fields `items`, `acceptance_datetime`, `is_xbrl` and `size_bytes` (Coverage P8 report
+`reports/coverage_2026-12-10/filings.md`).
+
+**1. Desired coverage** (the report's gaps, ranks 1 to 7):
+
+- [x] 1. The older filing history (the SEC's `files[]` pages): in the sample, 13,830 of 14,687 older in-scope
+      filings (94 %) are missing. The client already pages through them (`include_older=True`): one backfill.
+      Loaded by the FIL-ADD backfill (2026-12-10): the first filing is equal to the SEC's for 3,611 of 3,611
+      tickers, and the row counts for 25,039 of 25,042 (ticker, form) pairs (P8 report, check 1).
+- [x] 2. The 8-K item codes: all 409,437 8-K rows. One column. Loaded by FIL-ADD (column `items`): only 1 8-K has
+      no items (SPB, the SEC sends none), and 0 other forms have items (P8 report, section 3).
+- [x] 3. The company SIC code for each CIK (3,420 CIKs), from the same SEC JSON. Then `industry_classification` can
+      join to each filing through `cik`. Loaded by FIL-ADD (`filings.sec_companies`, 3,592 rows, 3,526 with a SIC
+      that joins `industry_classification`). Read-only count by Functions (2026-12-10 20:32 ET): 3,597 of the 3,607
+      polled tickers have filings, of 3,455 CIKs. All 3,455 CIKs have a row, and 3,393 have a SIC that joins. The
+      other 62 CIKs (74 tickers, for example the BDCs ARCC, MAIN and PSEC) have no SIC: the client stores NULL when
+      SEC's `sic` is empty or "0000". The 10 tickers with no filings are industry findings A and B (Backend).
+- [x] 4. The forms of foreign issuers and the other forms (20-F, 40-F, 6-K, S-1, DEF 14A, SC 13D/G, Forms 3, 5 and
+      144): 148 polled tickers have 0 rows. Loaded by FIL-ADD: 20-F, 40-F, 6-K and their /A, for 146 of 146 foreign
+      filers (P8 report, section 2). The other forms are out of scope: the operator dropped them in writing on
+      2026-12-05 ("drop gap 7 and the other forms", `reports/fil_add_2026-12-05/PLAN.md`, line 5).
+- [x] 5. The amendments (10-K/A, 10-Q/A, 8-K/A, 4/A): 255 in the sample. Store the SEC form as it is. Loaded by
+      FIL-ADD with the SEC form: for example 4/A 53,911, 8-K/A 16,995, 10-K/A 6,897 and 10-Q/A 5,744 rows (P8 report,
+      section 3).
+- [x] 6. The fields of each filing: `acceptanceDateTime` (the filing time), `isXBRL`, `size` and others. Loaded by
+      FIL-ADD (`acceptance_datetime`, `is_xbrl`, `size_bytes`): only 3 Form 4 rows are blank, and the sample is equal
+      to the SEC's on each field (P8 report, section 3).
+- [x] 7. The filing text: all rows (`raw_text` is NULL in all rows). High cost. Dropped by the operator in writing,
+      2026-12-10.
+
+The operator can drop a gap in writing.
+
+**2. Backend clean** (findings of the report, and one that Functions found):
+
+- [x] A (medium). The history depth depends on how much a company files: the table stops at about the latest 1,000
+      filings. The data catalog does not state this limit. Gap 1 fixes it. Fixed by the FIL-ADD backfill: the history
+      is complete (P8 report, section 1).
+- [x] B (low). Each form that starts with "13F" is stored as "13F", thus a 13F-HR and its amendment look the same.
+      Fixed by FIL-ADD: 0 rows have the form "13F", and migration 147 validates the CHECK (P8 report, section 4).
+- [x] C (low). After a CIK change, the history stays under the old CIK, and the old entity is not polled now (10
+      polled tickers, for example XOM). Dropped by the operator in writing, 2026-12-10.
+- [x] D (low). One accession can be in many tickers (share classes and notes of one CIK), thus a row count is about
+      4.5 % more than the number of filings. Some Form 4 rows under a ticker are trades in another company's stock.
+      Dropped by the operator in writing, 2026-12-10.
+- [x] E (low). 155 polled tickers have no rows: 148 have no filing of the 5 forms (gap 4), and 7 are not in the SEC's
+      ticker map. Dropped by the operator in writing, 2026-12-10.
+- [x] F (info). `raw_text` is NULL and `parsed` is false in all rows. Dropped by the operator in writing, 2026-12-05.
+- [x] G (info). `ingested_at` is not the time when a row was first seen: 92 % of the rows have 2026-11-27. Dropped by
+      the operator in writing, 2026-12-05.
+- [x] H (info). `filing_url` works. 1,749 URLs end at the folder, and a Form 4 URL opens the SEC's formatted view.
+      Dropped by the operator in writing, 2026-12-05.
+- [x] I (info). `period_of_report`: 2 NULL, and 46 after `filed_date`, as at the SEC. Dropped by the operator in
+      writing, 2026-12-05.
+- [x] J (info). The giant-table guards are safe after the statistics reset. Dropped by the operator in writing,
+      2026-12-05.
+- [x] K (low, Functions, 2026-12-05). Only 2,643 of the 58,645 table pages are all-visible, and the table has no
+      vacuum or analyze on record. Thus the ticker list in `usa_filings_series()` reads one table page for each ticker:
+      0.1 s with a warm cache, about 3 s with a cold one, near the 5 s timeout of `_db`. A VACUUM fixes it. Fixed by
+      the VACUUM of FIL-ADD step P7 (2026-12-10 12:36 ET): 108,316 of 108,316 pages are all-visible
+      (`reports/fil_add_147_2026-12-10/p7_after_out.txt`). The rows after the VACUUM brought the slow cold read back
+      (2026-12-22: 5,459 pages from disk, 3.4 s, and one timeout). Thus `usa_filings_series()` reads the tickers in 5
+      parts at the same time, with the same rows and order.
+
+The low and info findings (B to K) close with a fix, or when the operator drops them in writing.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-10/filings.md` (2026-12-10): PASS. The history is equal to the
+SEC's for 3,611 of 3,611 tickers, the 146 foreign filers have rows, the new fields have only 4 known blanks, and 0
+rows have the legacy form "13F". Newest proof: `reports/coverage_2026-12-20/main_filings_proof.md` (PASS, 2026-12-20).
+
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-05). [x] The rerun after
+FIL-ADD (2026-12-10): the new fields, the complete history, the foreign forms, the 13F forms, the 8-K items and the
+acceptance time (P8-2).
+
+**5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`. Does not use `usa_industry()`: its CIK is the latest
+one only, wrong for old rows. No amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
