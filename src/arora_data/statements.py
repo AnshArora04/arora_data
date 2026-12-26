@@ -4,31 +4,34 @@ fundamentals.balance_sheets and fundamentals.cash_flow_statements.
 
 FMP data is not public: do not publish the rows.
 
-The tables on 2026-12-19 (all rows have source 'fmp'):
-- income_statements: 162,655 rows of 3,690 tickers, period ends from 2005-03-31 to 2026-12-03.
-- balance_sheets: 163,124 rows of 3,689 tickers, period ends from 1983-06-30 to 2026-12-03.
-- cash_flow_statements: 164,518 rows of 3,680 tickers, period ends from 1995-12-31 to 2026-12-31. One row is after
-  2026-12-19 (an annual row with period end 2026-12-31, but a filing date earlier in 2026).
-Most tickers have about 40 to 45 quarters. The most rows of one ticker for one period are 62 (income_statements),
-73 (balance_sheets) and 67 (cash_flow_statements) on 2026-12-20. Each function gives the full history of the ticker.
+The tables on 2026-12-26 (all rows have source 'fmp'), after the load of the full FMP history on 2026-12-25:
+- income_statements: 74,835 annual rows of 3,692 tickers and 288,565 quarterly rows of 3,709 tickers, period ends from
+  1983-07-31 to 2026-12-03.
+- balance_sheets: 73,511 annual rows of 3,692 tickers and 274,039 quarterly rows of 3,711 tickers, period ends from
+  1983-06-30 to 2026-12-03.
+- cash_flow_statements: 71,733 annual rows of 3,686 tickers and 272,817 quarterly rows of 3,695 tickers, period ends
+  from 1983-12-31 to 2026-12-31. One row is after 2026-12-26 (an annual row with period end 2026-12-31, but a filing
+  date earlier in 2026).
+The first year is different for each ticker: half of the tickers have 17 annual rows or more, and about 60 quarterly
+rows or more. The most rows of one ticker are 44 annual and 166 quarterly. Each function gives the full history of the
+ticker.
 
 The functions give the rows as the tables store them, oldest period end first, with these rules:
-- The amounts are in reported_currency (USD for 97 % of the income statements; also CAD, CNY, EUR and 15 more).
+- The amounts are in reported_currency (USD for 98 % of the income statements; also CAD, CNY, EUR and 15 more).
 - fiscal_quarter is 1 to 4 for a quarterly row. For an annual row it is 0 in income_statements and None in the other
   two tables.
 - The fiscal year of a company can end in a different calendar year. Thus join the three statements on
   (period, period_end_date), not on fiscal_year.
-- A ticker can have two rows with the same key: income_statements has 193 (ticker, period, period_end_date) pairs with
-  two fiscal years (2 annual rows on one period end), and balance_sheets has 2,849 (ticker, period, fiscal_year,
-  fiscal_quarter) groups with two period ends (2 dates some days apart). cash_flow_statements has 2,948 such groups
-  (Coverage, 2026-12-20). The functions give both rows.
-- filing_date is None for 10,958 income statements.
+- A ticker can have two rows with the same key: income_statements has 20 (ticker, period, period_end_date) groups with
+  two fiscal years, and balance_sheets has 144 (ticker, period, fiscal_year, fiscal_quarter) groups with two period
+  ends. cash_flow_statements has 115 such groups (2026-12-26). The functions give both rows.
+- filing_date is None for 6,840 income statements (2026-12-26).
 
 With quote (a currency that forex() can price), every amount is in quote: the stored amount times forex(
 reported_currency, quote) at the close of period_end_date, or of the latest earlier day, for at most 7 days. quote_date
-names that day. A row before the first rate, or after a longer gap, keeps its row with the amounts None, and the call
-gives 1 warning. The share counts (weighted_average_shs_out, shares_diluted) are not amounts and stay. A flow (revenue,
-cash flow) is converted at the closing rate of the period end, not at the average rate of the period.
+names that day. A row before the first rate (for example before 1999 for EUR), or after a longer gap, keeps its
+row with the amounts None, and the call gives 1 warning. The share counts (weighted_average_shs_out, shares_diluted) are
+not amounts and stay. A flow (revenue, cash flow) is converted at the closing rate of the period end, not at the average rate of the period.
 """
 from __future__ import annotations
 

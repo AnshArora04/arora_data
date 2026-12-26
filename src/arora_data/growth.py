@@ -3,18 +3,18 @@ fundamentals.financial_growth and fundamentals.owner_earnings.
 
 FMP data is not public: do not publish the rows.
 
-The tables on 2026-12-21 (all rows have source 'fmp'):
-- financial_growth: 32,531 annual rows of 3,672 tickers (fiscal years 2006 to 2027) and 118,994 quarterly rows
-  (116,173 with a fiscal quarter, of 3,402 tickers).
-- owner_earnings: 108,889 rows, all quarterly (106,503 with a fiscal quarter, of 3,180 tickers), dates from
+The tables on 2026-12-26 (all rows have source 'fmp'), after the load of the full FMP history on 2026-12-25:
+- financial_growth: 74,988 annual rows of 3,694 tickers (fiscal years 1983 to 2027) and 283,493 quarterly rows
+  (281,120 with a fiscal quarter, of 3,429 tickers).
+- owner_earnings: 129,659 rows, all quarterly (127,847 with a fiscal quarter, of 3,206 tickers), dates from
   1995-03-31 to 2026-12-03.
 
 fiscal_quarter is 1 to 4 for a quarterly row and 0 for an annual row: a quarterly row is one fiscal quarter (the main
 repo fetched the quarters again on 2026-12-21). A quarterly row with fiscal_quarter 0 is from an older load, when the
 key had no quarter: it is one quarter of its fiscal year, and it stays only where the table has no quarter row with
-the same fiscal year and date (2,821 rows in financial_growth and 2,386 in owner_earnings on 2026-12-21: tickers
-outside the main universe, and years before the 40-quarter window; 1 row in each table is in a fiscal year that also
-has quarter rows). For a quarterly series, keep the rows with fiscal_quarter > 0.
+the same fiscal year and date (2,373 rows in financial_growth and 1,812 in owner_earnings on 2026-12-26; 23 of the
+rows in owner_earnings are in a fiscal year that also has quarter rows). For a quarterly series, keep the rows with
+fiscal_quarter > 0.
 
 The functions give the rows as the tables store them, oldest fiscal year first, with these rules:
 - A growth rate is a fraction against the period before, not a percent: revenue_growth 0.05 is 5 %. The
@@ -22,8 +22,8 @@ The functions give the rows as the tables store them, oldest fiscal year first, 
 - owners_earnings, growth_capex, maintenance_capex and average_ppe are amounts in reported_currency as FMP gives them
   (average_ppe has a median of 0.2, thus it is not an amount for most rows). owners_earnings_per_share is for each
   share.
-- date is the end of the period. A ticker can have two fiscal years on the same date (11 pairs in owner_earnings on
-  2026-12-19; in financial_growth 32 annual and 15 quarterly pairs on 2026-12-20); the functions give both rows.
+- date is the end of the period. A ticker can have two fiscal years on the same date (on 2026-12-26:
+  9 annual and 17 quarterly pairs in financial_growth, none in owner_earnings); the functions give both rows.
 - financial_growth has no quote: it gives rates only.
 
 With quote (a currency that forex() can price), owner_earnings() gives owners_earnings, owners_earnings_per_share,
@@ -31,7 +31,7 @@ growth_capex and maintenance_capex in quote: the stored amount times forex(repor
 date, or of the latest earlier day, for at most 7 days; quote_date names that day. A row already in quote stays as
 stored. A row with no such rate keeps its row with no amounts, and the call gives 1 warning. average_ppe stays as stored,
 because it is not an amount for most rows. The amounts are flows of a quarter: they use the closing rate, not the average
-rate of the quarter. Each row has a reported_currency (108,869 rows on 2026-12-22); a row with none makes a quote raise
+rate of the quarter. Each row has a reported_currency (2026-12-26); a row with none makes a quote raise
 ValueError.
 """
 from __future__ import annotations

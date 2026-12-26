@@ -77,7 +77,7 @@ def test_a_quote_gives_the_stored_amounts_times_the_rate_of_the_date(fn, table, 
 
 @pytest.mark.parametrize(("table", "period"), [("key_metrics", "annual"), ("owner_earnings", "quarterly")])
 def test_each_row_has_a_reported_currency(table, period):
-    # The quote raises ValueError for a row with none. The tables are small (below 110,000 rows of each period).
+    # The quote raises ValueError for a row with none. The tables are small (below 300,000 rows of each period).
     (got,) = query(f"SELECT count(*) AS n, count(reported_currency) AS known FROM fundamentals.{table}"  # noqa: S608 - constants only
                    " WHERE period = $1", period)
     assert got["n"] == got["known"] > Decimal(30000)

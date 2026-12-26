@@ -1,7 +1,7 @@
 """Read-only checks of statements.py against prod: the index of each read and the rows of the table. Skipped when there is no
 login."""
 import warnings
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
@@ -19,7 +19,7 @@ def query(sql, *args):
     return sync._sync(_query)(sql, *args)
 
 
-# statements: each read uses the unique index that starts with (ticker, period). A ticker has 73 rows at most.
+# statements: each read uses the unique index that starts with (ticker, period). A ticker has 166 rows at most (2026-12-26).
 STATEMENTS = [(statements.income_statements, statements._INCOME_SQL, "income_statements", statements.IncomeStatement),
               (statements.balance_sheets, statements._BALANCE_SQL, "balance_sheets", statements.BalanceSheet),
               (statements.cash_flow_statements, statements._CASH_FLOW_SQL, "cash_flow_statements",
@@ -57,23 +57,25 @@ def test_statements_in_a_quote_are_the_stored_amounts_times_the_period_end_rate(
              and f not in statements._SHARES]
     for ticker in ("AAPL", cad["ticker"]):
         stored = sync._sync(fn)(ticker)
-        with warnings.catch_warnings(record=True):  # an old row can have no rate: checked below
+        with warnings.catch_warnings(record=True):  # a row before the first rate: checked below
             warnings.simplefilter("always")
             eur = sync._sync(fn)(ticker, quote="eur")
         start, end = stored[0].period_end_date - timedelta(days=14), stored[-1].period_end_date
-        rates = {c: {r.date: r.close for r in sync.forex(c, "EUR", start, end)}  # ACOG: CAD to 2022, then USD
-                 for c in {r.reported_currency for r in stored} - {"EUR"}}
+        rates = {c: {r.date: r.close for r in sync.forex(c, "EUR", start, end) if r.close is not None}
+                 for c in {r.reported_currency for r in stored} - {"EUR"}}  # a company can change its currency
+        # The first rate of EUR is of January 1999: a forex() that loses its early rates fails here.
+        assert all(min(days) <= max(start + timedelta(days=7), date(1999, 1, 31)) for days in rates.values()), ticker
         assert len(eur) == len(stored) and {r.quote for r in eur} == {"EUR"}
-        converted = [r for r in eur if r.quote_date is not None]
-        assert len(converted) >= len(eur) - 2, ticker  # at most the 2 oldest rows lack a rate
         for s, e in zip(stored, eur, strict=True):
             if s.reported_currency == "EUR":  # already in quote
                 assert e.quote_date is None and all(getattr(e, f) == getattr(s, f) for f in money)
                 continue
-            if e.quote_date is None:
-                assert all(getattr(e, f) is None for f in money) and e.period_end_date < converted[0].period_end_date
+            if s.period_end_date < min(rates[s.reported_currency]):  # before the first rate, for example EURUSD in 1999
+                assert e.quote_date is None and all(getattr(e, f) is None for f in money), (ticker, s.period_end_date)
                 continue
-            assert timedelta(0) <= s.period_end_date - e.quote_date <= _fxconv.MAX_CARRY
+            # Each other row has the rate of the latest day on or before its period end.
+            assert e.quote_date == max(d for d in rates[s.reported_currency] if d <= s.period_end_date), ticker
+            assert s.period_end_date - e.quote_date <= _fxconv.MAX_CARRY
             rate = rates[s.reported_currency][e.quote_date]
             times = _fxconv.times
             assert all(getattr(e, f) == (None if getattr(s, f) is None else times(getattr(s, f), rate))
