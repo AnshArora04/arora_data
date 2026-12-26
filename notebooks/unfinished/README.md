@@ -8,12 +8,13 @@ and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `mark
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
 owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 12
-reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 3 grades functions, the 2 price target
+reference functions), `estimates/` (consensus_estimates, earnings_surprises, grades_consensus, the 2 price target
 functions and financial_ratings), `gov/` (usa_beneficial_ownership, usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
 transcripts_series), `news/` (news) and `sec_content/` (usa_filing_numbers, usa_current_reports and
 usa_report_sections, the functions that read the content of SEC filings at call time). The notebook of
-usa_insider_trades() stays in `notebooks/`: only condition 7 below is open.
+usa_insider_trades() stays in `notebooks/`: only condition 7 below is open, and a notebook that moved there before this
+condition (2026-12-26) does not move back.
 
 ## The graduation rule
 
@@ -647,7 +648,8 @@ closed in this change.
 
 **4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 16:39 ET, outputs in 21226d1) from the
 cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
-are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18.
+are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18. The rerun with
+the new name (2026-12-26), from the cache: 0 SEC calls, 0 errors, the same values.
 
 **5. Reuse check:** [x] uses `usa_industry()`, `_read`, `_sec`, `forex()` and `_fxconv` (quote, operator decision D1 of
 2026-12-22: value stays as filed, and quote_value has the amount at the close of end). The notebook has no quote cell:
@@ -1436,27 +1438,6 @@ rows; a currency column of FMP would make it known.
 
 **6. Human check:**
 
-## analyst_grades(): estimates/function_analyst_grades.ipynb
-
-Each grade of each analyst firm, for one ticker or a list, and for dates (operator, 2026-12-26).
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/analyst_grades_proof.md` (PASS,
-2026-12-20). No data gap. N1 (the dotted ticker form) is fixed: the function uses the shared ticker rule. Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 35 (a proposal of Coverage). No load gap.
-
-**2. Backend clean:** [x] no open code finding in the Coverage report.
-
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`, and no public function. The rule for an
-unknown ticker is that of `stock()`. Grades are words: no amounts. No other public function gives a correct value for
-its fields.
-
-**6. Human check:**
-
 ## grades_consensus(): estimates/function_grades_consensus.ipynb
 
 The daily grade counts of each ticker since 2026-06-14.
@@ -1470,31 +1451,11 @@ lost days cannot be read again (FMP gives no history).
 
 **3. Coverage proof:** [ ] a new proof after 2.
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
 items of 1 to 3.
 
 **5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`. Counts: never converted.
-
-**6. Human check:**
-
-## grades_historical(): estimates/function_grades_historical.ipynb
-
-The monthly grade counts of each ticker.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/grades_historical_proof.md` (PASS,
-2026-12-20). G1 (about 8 years) and G2 (missing months) are FMP's own data. N1 (the start month) is in the docstring.
-Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 37 (a proposal of Coverage). No load gap.
-
-**2. Backend clean:** [x] no open code finding in the Coverage report.
-
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`. Does not use `grades_consensus()`: the 2 FMP
-sources do not agree and must not be mixed. Counts: never converted.
 
 **6. Human check:**
 
@@ -1970,5 +1931,48 @@ internal); the docstring states the facts of the Coverage report, with its corre
 
 **5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`, and no public function. Does not use
 `usa_filings()`: it has no merger forms. No amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### analyst_grades(): function_analyst_grades.ipynb
+
+Each grade of each analyst firm, for one ticker or a list, and for dates (operator, 2026-12-26).
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/analyst_grades_proof.md` (PASS,
+2026-12-20). No data gap. N1 (the dotted ticker form) is fixed: the function uses the shared ticker rule. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 35 (a proposal of Coverage). No load gap.
+
+**2. Backend clean:** [x] no open code finding in the Coverage report.
+
+**3. Coverage proof:** [x] `reports/functions_checklist_2026-12-22/coverage_grades_1226.md` (2026-12-26): PASS for the
+list of tickers and the dates.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
+
+**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`, and no public function. The rule for an
+unknown ticker is that of `stock()`. Grades are words: no amounts. No other public function gives a correct value for
+its fields.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### grades_historical(): function_grades_historical.ipynb
+
+The monthly grade counts of each ticker.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/grades_historical_proof.md` (PASS,
+2026-12-20). G1 (about 8 years) and G2 (missing months) are FMP's own data. N1 (the start month) is in the docstring.
+Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 37 (a proposal of Coverage). No load gap.
+
+**2. Backend clean:** [x] no open code finding in the Coverage report.
+
+**3. Coverage proof:** [x] `reports/functions_checklist_2026-12-22/coverage_grades_1226.md` (2026-12-26): PASS for the
+list of tickers and the dates.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
+
+**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`, and no public function. Does not use
+`grades_consensus()`: the 2 FMP sources do not agree and must not be mixed. Counts: never converted.
 
 **6. Human check:** [x] OK, operator, 2026-12-26

@@ -16,7 +16,7 @@ FUNCTIONS = [
     (grades.grades_consensus, grades._CONSENSUS_SQL, grades.GradesConsensus, "grades_consensus", LIMITS),
     (grades.grades_historical, grades._HISTORICAL_SQL, grades.GradeCounts, "grades_historical", LIMITS)]
 IDS = [f.__name__ for f, *_ in FUNCTIONS]
-SYNTHETIC = Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "estimates"
+SYNTHETIC = Path(__file__).resolve().parents[1] / "notebooks"
 DAYS = {"AAPL": (date(2026, 11, 1), date(2026, 12, 1)), "MSFT": (date(2026, 12, 1),)}
 ALL = (date.min, date.max)
 each_function = pytest.mark.parametrize(("fn", "sql", "model", "table", "tail"), FUNCTIONS, ids=IDS)

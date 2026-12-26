@@ -44,7 +44,7 @@ TABLES: dict[str, tuple[str, str | None]] = {
     "commodities.prices": ("FMP. Daily prices for all 40 FMP commodity and futures symbols.", "date"),
     "crypto.prices": ("FMP. Daily crypto prices.", "date"),
     "equity_indexes.prices": ("FMP. Daily market index prices.", "date"),
-    "estimates.analyst_grades": ("FMP. Individual analyst grade changes.", "date"),
+    "estimates.analyst_grades": ("FMP. Each grade of each analyst firm.", "date"),
     "estimates.analyst_recommendations": ("Retired yfinance feed of buy, hold and sell counts.", None),
     "estimates.consensus_estimates": ("FMP. Consensus revenue, EBITDA and EPS estimates.", None),
     "estimates.earnings_surprises": ("FMP. Estimated against actual EPS and revenue.", "date"),

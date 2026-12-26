@@ -1,5 +1,5 @@
-"""The grades of the analysts for a company: each grade change of each firm, and the buy, hold and sell counts. Source:
-FMP (Financial Modeling Prep, a vendor), via estimates.analyst_grades, estimates.grades_consensus and
+"""The grades of the analysts for a company: each grade of each firm, and the buy, hold and sell counts. Source: FMP
+(Financial Modeling Prep, a vendor), via estimates.analyst_grades, estimates.grades_consensus and
 estimates.grades_historical.
 
 FMP data is not public: do not publish the rows.
@@ -110,6 +110,8 @@ async def analyst_grades(ticker: str | list[str], start: dt.date | None = None, 
     then by date. A ticker of the list with no stored row gives no rows, and the call gives one warning that names each
     such ticker; when the table holds none of them, it raises ValueError. Another collection (a tuple, a set, a table
     column) raises TypeError.
+
+    A read stops after 5 seconds with an error: ask for the full history of hundreds of tickers in parts.
     """
     return [AnalystGrade(**r) for r in await _rows(_GRADES_SQL, "analyst_grades", ticker, start, end)]
 
