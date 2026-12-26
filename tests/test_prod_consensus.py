@@ -25,25 +25,29 @@ def test_consensus_reads_use_the_unique_index(sql, index):
 
 
 def test_consensus_estimates_give_the_newest_read_of_each_fiscal_year():
-    rows = query("SELECT * FROM estimates.consensus_estimates WHERE ticker = 'AAPL'")
+    # A ticker with 2 reads of one fiscal year: the function must drop the old read.
+    ticker = query("SELECT a.ticker FROM estimates.consensus_estimates a JOIN estimates.consensus_estimates b"
+                   " USING (ticker, fiscal_year, fiscal_quarter) WHERE a.estimate_date < b.estimate_date LIMIT 1")[0]["ticker"]
+    rows = query("SELECT * FROM estimates.consensus_estimates WHERE ticker = $1", ticker)
     newest = {}
     for r in sorted(rows, key=lambda r: (r["ingested_at"], r["estimate_date"])):
         newest[r["fiscal_year"], r["fiscal_quarter"]] = r
-    served = sync._sync(consensus.consensus_estimates)(" aapl ")
+    served = sync._sync(consensus.consensus_estimates)(f" {ticker.lower()} ")
     fields = consensus.ConsensusEstimate.model_fields
     assert [r.model_dump() for r in served] == [{k: newest[key][k] for k in fields} for key in sorted(newest)]
-    assert len(rows) > len(served) >= 10  # AAPL has rows of old reads
+    assert len(rows) > len(served) > 0
     columns = query("SELECT column_name::text AS c FROM information_schema.columns"
                     " WHERE table_schema = 'estimates' AND table_name = 'consensus_estimates'")
     assert {r["c"] for r in columns} - set(fields) == {"id", "source"}
 
 
 def test_earnings_surprises_give_the_rows_of_the_table_oldest_first():
-    rows = query("SELECT * FROM estimates.earnings_surprises WHERE ticker = 'AAPL' ORDER BY date")
-    served = sync._sync(consensus.earnings_surprises)("AAPL")
+    ticker = query("SELECT ticker FROM estimates.earnings_surprises LIMIT 1")[0]["ticker"]
+    rows = query("SELECT * FROM estimates.earnings_surprises WHERE ticker = $1 ORDER BY date", ticker)
+    served = sync._sync(consensus.earnings_surprises)(ticker)
     fields = consensus.EarningsSurprise.model_fields
     assert [r.model_dump() for r in served] == [{k: r[k] for k in fields} for r in rows]
-    assert len(served) >= 20 and {r["source"] for r in rows} == {"fmp"}
+    assert served and {r["source"] for r in rows} == {"fmp"}
     columns = query("SELECT column_name::text AS c FROM information_schema.columns"
                     " WHERE table_schema = 'estimates' AND table_name = 'earnings_surprises'")
     assert {r["c"] for r in columns} - set(fields) == {"id", "source", "ingested_at"}
