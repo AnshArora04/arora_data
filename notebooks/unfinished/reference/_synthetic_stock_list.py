@@ -1,15 +1,14 @@
-"""Synthetic stand-ins for reference.stock_list (FMP), so the stock_list() notebook can be published without FMP data.
+"""Synthetic stand-ins for the tables of stock_list() (FMP), so its notebook can be published without FMP data.
 
-use() points stock_list() at made-up rows and blocks every other read of the database. The symbols are real symbols, so
-the notebook calls are the same with real data. The names are made up, and 2 rows have an older as_of, as a symbol
-that left the FMP list. Nothing here is FMP data.
+use() points stock_list() at made-up rows and blocks every other read of the database. BRK-B and SAP.DE are real tickers,
+so the notebook calls are the same with real data. All the values of all the rows are made up: these two have a country
+and a currency that do not exist. Nothing here is FMP data.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used. Do not commit the
 outputs of a real-data run.
 """
 from __future__ import annotations
 
-import datetime as dt
 import os
 
 from arora_data import _db, stock_list
@@ -17,19 +16,19 @@ from arora_data import _db, stock_list
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 
-_TODAY = dt.date(2026, 12, 19)
-# (symbol, days since the last read)
-_SYMBOLS = [("AAPL", 0), ("BRK-B", 0), ("SPY", 0), ("0144-HK", 0), ("CEPU-BA", 0), ("8967-T", 0), ("NTU-AX", 0),
-            ("0RPV-L", 0), ("ZZOLD", 140), ("ZZGONE", 7)]
-_ROWS = sorted(({"symbol": s, "name": f"Synthetic {s}", "as_of": _TODAY - dt.timedelta(days=age)}
-                for s, age in _SYMBOLS), key=lambda r: r["symbol"])
+# (ticker, country of the company, currency of the listing, trades now)
+_STOCKS = [("BRK-B", "XA", "XTS", True), ("SAP.DE", "XB", "XTS", False), ("ZZAA", "US", "USD", True), ("ZZAB", "IL", "USD", True),
+           ("ZZAC", "US", "USD", False), ("ZZAD.L", "GB", "GBP", True), ("ZZAE.L", "IE", "GBP", True),
+           ("ZZAF.T", "JP", "JPY", True), ("ZZAG.HK", "CN", "HKD", True), ("ZZAH.HK", "CN", "HKD", False),
+           ("ZZAI-B.ST", "SE", "SEK", True), ("ZZAJ.PA", "FR", "EUR", True)]
+_ROWS = sorted(({"ticker": t, "name": f"Synthetic {t}", "country": country, "currency": currency, "trades_now": trades,
+                 "exchange": f"Synthetic {t.rpartition('.')[2]}" if "." in t else "Synthetic US"}
+                for t, country, currency, trades in _STOCKS), key=lambda r: r["ticker"])
 
 
 async def _stock_list_read(sql: str, *args: object) -> list[dict]:
-    if sql == stock_list._SYMBOL_SQL:
-        return [dict(r) for r in _ROWS if r["symbol"] == args[0]]
-    if sql == stock_list._LIST_SQL:
-        return [dict(r) for r in _ROWS]
+    if sql == stock_list._SQL:
+        return [dict(r) for r in _ROWS if args[0] in (None, r["ticker"].replace(".", "-"))]
     raise RuntimeError("synthetic data has no rows for this query")
 
 

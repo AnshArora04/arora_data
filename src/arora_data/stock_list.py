@@ -1,58 +1,73 @@
-"""The list of stock symbols that FMP (Financial Modeling Prep) covers, on all exchanges, with the name of each. Source:
-FMP, via reference.stock_list.
+"""The stocks that have daily prices in our database: the US stocks of market.daily_prices and the foreign stocks of
+market.international_prices. Source: FMP (Financial Modeling Prep), via reference.tickers, reference.company_profiles
+and reference.international_listings.
 
 FMP data is for internal use only: do not publish the rows.
 
-The table on 2026-12-19: 97,135 symbols, each with a name. It is the full FMP list, not the platform's universe: it
-has symbols of many exchanges outside the US, with a suffix for the exchange (for example "0144-HK" or "CEPU-BA").
-Every symbol is upper case, with a dash and no dot ("BRK-B"). The list has the ETFs too (etf_list() gives them).
+On 2026-12-27: 16,366 stocks, 3,571 US and 12,795 foreign. The ETFs are not in the list: etf_list() gives the full FMP
+list of ETFs. The profile of the ticker tells whether it is an ETF, because reference.etfs also keeps closed ETFs, and a
+company can have such a ticker now. stock() does not give the foreign prices yet.
 
-The main repo reads the FMP list again from time to time (each date of a row is a Saturday) and writes each symbol of
-it. It does not delete a symbol that leaves the FMP list, thus that row keeps the date of its last read: as_of gives
-that date (US/Eastern). On 2026-12-19, 97,131 rows have as_of 2026-12-19, and 4 rows are older (2026-08-01 to
-2026-12-12).
+- ticker has the form of the price tables: "BRK-B" for a US stock, "SAP.DE" for a foreign stock (the part after the last
+  dot is the exchange).
+- A US stock is in the list when it has a price from 2026-01-01 on (on 2026-12-27, each US ticker with prices has one).
+- One row is one listing: a company with 2 share classes or 2 exchanges has 2 rows. Some US rows are notes, preferred
+  shares, units, rights or warrants, because FMP calls them companies. No stored column shows this.
+- country is the country of the company (a 2-letter code), not of the market: a company of one country can trade in
+  another one. Thus the foreign stocks have more countries (88) than markets (49), and a US stock can have a foreign
+  country.
+- currency is the currency of the listing. A price in pence is given in GBP (most London stocks).
+- trades_now tells whether the newest read of the FMP list of trading symbols has the stock (one read each Saturday, see
+  actively_trading()). It is None for a stock that this list never had (no stock on 2026-12-26).
 """
 from __future__ import annotations
-
-import datetime as dt
 
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
-# fetch() sets the time zone to US/Eastern, thus ingested_at::date is the Eastern date. The unique index on symbol
-# serves _SYMBOL_SQL.
-_SYMBOL_SQL = """
-SELECT symbol, name, ingested_at::date AS as_of
-  FROM reference.stock_list
- WHERE symbol = $1
-"""
-
-_LIST_SQL = """
-SELECT symbol, name, ingested_at::date AS as_of
-  FROM reference.stock_list
- ORDER BY symbol
+# The scalar subquery reads one index entry for each ticker. PostgreSQL changes an EXISTS into a scan of all the prices,
+# which is longer than the time limit of the login (5 s).
+# shortcut: a US stock whose last price is before 2026 is not found (there is none on 2026-12-27). Run
+# test_prod_stock_list.py after a load of old US prices: it fails when there is one. Then use an earlier date.
+_SQL = """
+SELECT x.ticker, x.name, x.country, x.exchange, x.currency, a.is_actively_trading AS trades_now
+  FROM (SELECT t.ticker, p.country, p.exchange, p.currency,
+               coalesce(p.company_name, (SELECT s.name FROM reference.stock_list s WHERE s.symbol = t.ticker)) AS name
+          FROM reference.tickers t
+          LEFT JOIN reference.company_profiles p ON p.ticker = t.ticker
+         WHERE p.is_etf IS NOT TRUE
+           AND (SELECT true FROM market.daily_prices d
+                 WHERE d.region = 'us' AND d.ticker = t.ticker AND d.date >= DATE '2026-01-01' LIMIT 1)
+        UNION ALL
+        SELECT ticker, country, exchange, currency, name FROM reference.international_listings) x
+  LEFT JOIN reference.actively_trading_status a ON a.symbol = replace(x.ticker, '.', '-')
+ WHERE $1::text IS NULL OR replace(x.ticker, '.', '-') = $1
+ ORDER BY x.ticker
 """
 
 
 class Stock(_Row):
-    """One symbol of the FMP stock list."""
+    """One stock that has daily prices in our database."""
 
-    symbol: str
+    ticker: str
     name: str | None
-    as_of: dt.date
+    country: str | None
+    exchange: str | None
+    currency: str | None
+    trades_now: bool | None
 
 
 async def stock_list(symbol: str | None = None) -> list[Stock]:
-    """Each symbol of the FMP stock list with its name, by symbol. Source: FMP.
+    """Each stock that has daily prices in our database, US and foreign, by ticker, with no ETFs. Source: FMP.
 
-    symbol, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"), gives a list with only that
-    symbol. A symbol that the table does not have raises ValueError. as_of is the date of the last read of the row: a
-    row with an older as_of than the others left the FMP list.
+    symbol, for example "BRK-B" or "SAP.DE" (any case and spacing; a dot and a dash are the same: "SAP-DE" is "SAP.DE"),
+    gives a list with only that stock. A symbol that is not in the list raises ValueError.
+    country is the country of the company, not of the market. stock() does not give the foreign prices yet.
     """
     if symbol is None:
-        return [Stock(**r) for r in await _read(_LIST_SQL)]
+        return [Stock(**r) for r in await _read(_SQL, None)]
     key = _ticker(symbol)
-    rows = await _read(_SYMBOL_SQL, key) if key else []
+    rows = await _read(_SQL, key) if key else []
     if not rows:
-        raise ValueError(f"{symbol!r} is not a symbol of reference.stock_list")
-    return [Stock(**rows[0])]
+        raise ValueError(f"{symbol!r} is not a stock with daily prices in our database (for an ETF, use etf_list())")
+    return [Stock(**r) for r in rows]

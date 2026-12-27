@@ -1,9 +1,8 @@
 """Synthetic stand-ins for reference.actively_trading_status (FMP), so the actively_trading() notebook can be
 published without FMP data.
 
-use() points actively_trading() at made-up rows and blocks every other read of the database. The symbols are real
-symbols, so the notebook calls are the same with real data. The names, the dates and the status are made up. Nothing
-here is FMP data.
+use() points actively_trading() at made-up rows and blocks every other read of the database. The symbols, the names and
+the dates are all made up, also the dates of the reads. Nothing here is FMP data.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used. Do not commit the
 outputs of a real-data run.
@@ -18,24 +17,20 @@ from arora_data import _db, actively_trading
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 
-_LAST = dt.date(2026, 12, 19)
-_WEEK = dt.timedelta(days=7)
-# (symbol, first_seen, weeks since the last read that had it; 0 is actively trading)
-_SYMBOLS = [("AAPL", dt.date(2026, 6, 17), 0), ("BRK-B", dt.date(2026, 6, 17), 0), ("SPY", dt.date(2026, 6, 17), 0),
-            ("ZZAA-L", dt.date(2026, 7, 18), 0), ("ZZAB-V", dt.date(2026, 7, 18), 0), ("ZZAC", dt.date(2026, 6, 17), 0),
-            ("ZZAD", dt.date(2026, 8, 1), 0), ("ZZAE-L", dt.date(2026, 7, 18), 1), ("ZZAF-DE", dt.date(2026, 7, 18), 3),
-            ("ZZGONE", dt.date(2026, 6, 17), 12)]
-_ROWS = sorted(({"symbol": s, "name": f"Synthetic {s}", "is_actively_trading": weeks == 0, "first_seen": first,
-                 "last_seen": _LAST - weeks * _WEEK, "inactive_since": _LAST - (weeks - 1) * _WEEK if weeks else None}
-                for s, first, weeks in _SYMBOLS), key=lambda r: r["symbol"])
+_READS = [dt.date(2026, 7, 1) + dt.timedelta(days=14 * n) for n in range(13)]  # each second Wednesday to 2026-12-16
+_A, _B = _READS[:2]
+# (symbol, first_seen, inactive_since)
+_SYMBOLS = [("ZZ-B", _A, None), ("ZZAA-L", _B, None), ("ZZAB-V", _B, None), ("ZZAC", _A, None), ("ZZAD", _READS[7], None),
+            ("ZZAE-L", _B, _READS[12]), ("ZZAF-DE", _B, _READS[10]), ("ZZAG", _A, None), ("ZZAH", _B, None),
+            ("ZZGONE", _A, _READS[5])]
 
 
 async def _actively_trading_read(sql: str, *args: object) -> list[dict]:
-    if sql == actively_trading._SYMBOL_SQL:
-        return [dict(r) for r in _ROWS if r["symbol"] == args[0]]
-    if sql == actively_trading._LIST_SQL:
-        return [dict(r) for r in _ROWS]
-    raise RuntimeError("synthetic data has no rows for this query")
+    if sql != actively_trading._SQL:
+        raise RuntimeError("synthetic data has no rows for this query")
+    as_of, key = args
+    return [{"symbol": s, "name": f"Synthetic {s}", "first_seen": first, "inactive_since": stop,
+             "read_date": max(d for d in _READS if d <= as_of)} for s, first, stop in _SYMBOLS if key in (None, s)]
 
 
 def use() -> None:

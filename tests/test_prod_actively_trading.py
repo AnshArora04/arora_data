@@ -1,9 +1,11 @@
 """Read-only checks of actively_trading() against prod. Skipped when there is no login. The asserts print no FMP
 values."""
+import datetime as dt
+
 import pytest
 
 from arora_data import _db, actively_trading, sync
-from arora_data.dates import EASTERN
+from arora_data.dates import today_et
 
 pytestmark = pytest.mark.skipif(not _db._found_dsn(), reason="no login")
 
@@ -17,22 +19,23 @@ def query(sql, *args):
     return sync._sync(_query)(sql, *args)
 
 
-def test_one_symbol_is_the_row_of_the_table():
-    (got,) = sync._sync(actively_trading.actively_trading)(" brk.b ")
-    row = query("SELECT * FROM reference.actively_trading_status WHERE symbol = 'BRK-B'")[0]
-    assert (got.symbol, got.name, got.is_actively_trading) == (row["symbol"], row["name"], row["is_actively_trading"])
-    assert (got.first_seen, got.last_seen) == (row["first_seen_at"].astimezone(EASTERN).date(),
-                                               row["last_seen_at"].astimezone(EASTERN).date())
+def test_today_is_the_active_symbols_of_the_newest_read():
+    got = sync._sync(actively_trading.actively_trading)(today_et())
+    row = query("""SELECT count(*) FILTER (WHERE is_actively_trading) AS n, max(ingested_at)::date AS newest
+                     FROM reference.actively_trading_status""")[0]
+    assert len(got) == len({s.symbol for s in got}) == row["n"]
+    assert {s.read_date for s in got} == {row["newest"]} and not any(s.inactive_since for s in got)
 
 
-def test_all_symbols_gives_every_row_once_and_inactive_since_only_for_inactive_rows():
-    got = sync._sync(actively_trading.actively_trading)()
-    assert len(got) == query("SELECT count(*) AS n FROM reference.actively_trading_status")[0]["n"]
-    assert len({s.symbol for s in got}) == len(got)  # the order is the database collation, not Python's
-    assert all((s.inactive_since is None) == s.is_actively_trading for s in got)
-    assert all(s.inactive_since > s.last_seen for s in got if s.inactive_since)
+@pytest.mark.parametrize("as_of", [actively_trading.FIRST_DATE, dt.date(2026, 8, 20)])
+def test_a_past_date_is_the_rule_of_the_table(as_of):
+    got = sync._sync(actively_trading.actively_trading)(as_of)
+    row = query("""SELECT count(*) AS n FROM reference.actively_trading_status
+                    WHERE first_seen_at::date <= $1 AND (is_actively_trading OR ingested_at::date > $1)""", as_of)[0]
+    assert len(got) == row["n"] > 60_000  # a read with only the US has about 26,000
+    assert {s.read_date for s in got} == {as_of - dt.timedelta(days=(as_of.weekday() - 5) % 7)}  # the Saturday
 
 
-def test_one_symbol_reads_the_symbol_index():
-    plan = "\n".join(r[0] for r in query("EXPLAIN " + actively_trading._SYMBOL_SQL.replace("$1", "'AAPL'")))
-    assert "Index Scan" in plan and "Seq Scan" not in plan, plan
+def test_one_symbol():
+    (got,) = sync._sync(actively_trading.actively_trading)(today_et(), " brk.b ")
+    assert got.symbol == "BRK-B" and got.name

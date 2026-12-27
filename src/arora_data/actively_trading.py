@@ -1,67 +1,87 @@
-"""Which symbols FMP (Financial Modeling Prep) lists as actively trading, with the dates on which the main repo first
-and last saw each one in that list. Source: FMP, via reference.actively_trading_status.
+"""The symbols that traded on a date, from the list of trading symbols of FMP (Financial Modeling Prep), on all
+exchanges. Source: FMP, via reference.actively_trading_status.
 
 FMP data is for internal use only: do not publish the rows.
 
-The table on 2026-12-19: 75,665 symbols of all exchanges (for example "0LHL-L"), each with a name. Each symbol is
-also in reference.stock_list. 72,284 are actively trading and 3,381 are not. The main repo reads the FMP list of
-actively trading symbols again from time to time and writes each symbol of it:
-- first_seen is the date (US/Eastern) of the first read that had the symbol. The table starts on 2026-06-17, thus
-  first_seen is not the date of the listing: 26,309 symbols have 2026-06-17 and 42,205 have 2026-07-18.
-- last_seen is the date of the last read that had the symbol. For an actively trading symbol it is the date of the
-  last read (2026-12-19).
-- A symbol that a read does not have stays in the table with is_actively_trading False. inactive_since is the date
-  of that read (always after last_seen), else None. A later read does not change the row again.
+The main repo reads the FMP list each Saturday (one read was on a Friday, 2026-07-31). The answer for a date comes from
+the newest read on or before that date, and read_date gives the date of this read (US/Eastern). On 2026-12-26 the list
+has 72,363 symbols, and 3,396 symbols of older reads had stopped.
 
-A symbol that left the FMP list before 2026-06-17 is not in the table (for example a ticker delisted early in 2026;
-delisted_companies() gives it).
+- The first date is 2026-07-18. The earlier reads, from 2026-06-17, had only about 26,000 symbols, nearly all of the US.
+  The read of 2026-07-18 was the first one with the other exchanges, and brought 42,205 new symbols.
+- first_seen is the date of the first read that had the symbol. It is not the date of the listing.
+- inactive_since is the date of the first read that did not have the symbol any more, else None. The symbol stopped in
+  the days before this read. In an answer it is always after as_of, thus a test of an old date must not use it.
+- name is the name in the last read that had the symbol.
+- The 4 reads from 2026-09-19 to 2026-10-10 had only about 35,500 symbols. The function gives the other symbols too,
+  because they came back on 2026-10-17. An inactive_since of 2026-09-19 can be up to 4 weeks too early.
+- Known limit: a symbol that stopped and came back later shows no gap. The table then has only its first date, and the
+  function gives it for the days of the gap too.
+
+delisted_companies() gives the delisted companies, also those from before 2026-07-18. It is not complete before 2021.
 """
 from __future__ import annotations
 
 import datetime as dt
+import warnings
 
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
+from arora_data.dates import today_et
 
-# fetch() sets the time zone to US/Eastern, thus a timestamp::date is the Eastern date. The unique index on symbol
-# serves _SYMBOL_SQL.
-_SYMBOL_SQL = """
-SELECT symbol, name, is_actively_trading, first_seen_at::date AS first_seen, last_seen_at::date AS last_seen,
-       CASE WHEN NOT is_actively_trading THEN ingested_at::date END AS inactive_since
-  FROM reference.actively_trading_status
- WHERE symbol = $1
-"""
+FIRST_DATE = dt.date(2026, 7, 18)  # the first read with all the exchanges
 
-_LIST_SQL = """
-SELECT symbol, name, is_actively_trading, first_seen_at::date AS first_seen, last_seen_at::date AS last_seen,
-       CASE WHEN NOT is_actively_trading THEN ingested_at::date END AS inactive_since
+# fetch() sets the time zone to US/Eastern, thus a timestamp::date is the Eastern date. Each read changes some rows, thus
+# the dates of the rows give the dates of the reads.
+_SQL = """
+SELECT symbol, name, first_seen_at::date AS first_seen,
+       CASE WHEN NOT is_actively_trading THEN ingested_at::date END AS inactive_since,
+       (SELECT max(read.day)
+          FROM reference.actively_trading_status r
+         CROSS JOIN LATERAL (VALUES (r.first_seen_at::date), (r.last_seen_at::date), (r.ingested_at::date)) read (day)
+         WHERE read.day <= $1) AS read_date
   FROM reference.actively_trading_status
+ WHERE $2::text IS NULL OR symbol = $2
  ORDER BY symbol
 """
 
 
-class TradingStatus(_Row):
-    """Whether FMP lists one symbol as actively trading, and the dates of the reads that had it."""
+class TradingSymbol(_Row):
+    """One symbol that traded on a date, and the date of the read that says it."""
 
     symbol: str
     name: str | None
-    is_actively_trading: bool
     first_seen: dt.date
-    last_seen: dt.date
     inactive_since: dt.date | None
+    read_date: dt.date
 
 
-async def actively_trading(symbol: str | None = None) -> list[TradingStatus]:
-    """Each symbol of reference.actively_trading_status, active or not, by symbol. Source: FMP.
+async def actively_trading(as_of: dt.date, symbol: str | None = None) -> list[TradingSymbol]:
+    """The symbols that traded on as_of, by symbol, on all exchanges. Source: FMP, one read each Saturday: read_date is
+    the date of the read that the answer comes from.
 
-    symbol, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"), gives a list with only that
-    symbol. A symbol that the table does not have raises ValueError: the table has only the symbols that the FMP
-    list had on 2026-06-17 or later.
+    as_of is necessary. A date before 2026-07-18 (the first read with all the exchanges) or in the future raises
+    ValueError.
+    symbol, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"), gives a list with only that symbol.
+    When it did not trade on as_of, the list is empty and one UserWarning gives its dates. A symbol that no read had
+    raises ValueError.
+    A symbol that stopped and came back later shows no gap.
     """
-    if symbol is None:
-        return [TradingStatus(**r) for r in await _read(_LIST_SQL)]
-    key = _ticker(symbol)
-    rows = await _read(_SYMBOL_SQL, key) if key else []
-    if not rows:
+    if type(as_of) is not dt.date:  # a datetime is a date too, but has no order with one
+        raise ValueError(f"as_of {as_of!r}: give a date, for example datetime.date(2026, 8, 15)")
+    if as_of < FIRST_DATE:
+        raise ValueError(f"as_of {as_of}: the first date is {FIRST_DATE}, because the earlier reads had nearly only US symbols")
+    if as_of > today_et():
+        raise ValueError(f"as_of {as_of} is in the future")
+    key = None if symbol is None else _ticker(symbol) or ""
+    rows = [TradingSymbol(**r) for r in await _read(_SQL, as_of, key)]
+    if symbol is not None and not rows:
         raise ValueError(f"{symbol!r} is not a symbol of reference.actively_trading_status")
-    return [TradingStatus(**rows[0])]
+    traded = [r for r in rows if r.first_seen <= as_of and (r.inactive_since is None or r.inactive_since > as_of)]
+    if symbol is not None and not traded:
+        (row,) = rows
+        why = (f"the first read that had it is of {row.first_seen}" if row.first_seen > as_of
+               else f"the read of {row.inactive_since} did not have it any more")
+        # No registry, so it is not deduplicated: warnings.warn shows a warning once per calling line.
+        warnings.warn_explicit(f"{row.symbol} did not trade on {as_of}: {why}", UserWarning, __file__, 0)
+    return traded

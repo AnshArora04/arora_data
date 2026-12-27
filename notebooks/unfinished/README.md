@@ -1128,43 +1128,47 @@ a currency column would make it known.
 
 ## actively_trading(): reference/function_actively_trading.ipynb
 
-75,665 symbols on 2026-12-19, from 2026-06-17.
+The symbols that traded on a date (the operator, 2026-12-26: the function must have an as-of date). 75,759 symbols in the
+table on 2026-12-26; 72,363 of them trade.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/actively_trading_proof.md` (PASS,
 2026-12-20). Note N1 (the reach of the table). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 53, with
 a weekly read in place of a daily one (operator, 2026-12-22: weekly is enough). No load gap.
 
-**2. Backend clean:** [x] no open code finding in the Coverage report.
+**2. Backend clean:** [x] no open code finding in the Coverage report. Limit of the loader: a symbol that stopped and came
+back keeps only its first date.
 
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
+**3. Coverage proof:** [x] `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md` (2026-12-27): PASS for the
+rule, the first date and the read date. The docstring has the line on the 4 short reads.
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
+internal).
 
-**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `stock_list()`: the caller can join on symbol. No
-amounts.
+**5. Reuse check:** [x] uses `_read`, `_ticker` and `today_et`, and no public function. No amounts.
 
-**6. Human check:**
+**6. Human check:** [x] OK, operator, 2026-12-26
 
 ## stock_list(): reference/function_stock_list.ipynb
 
-97,135 symbols on 2026-12-19.
+The stocks that have daily prices in the database (the operator, 2026-12-26), in place of the full FMP list: 16,366 on
+2026-12-27, 3,571 US and 12,795 foreign.
 
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/stock_list_proof.md` (PASS, 2026-12-20). 0
-data gaps against the FMP list. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 51 (a proposal of
-Coverage). No load gap.
+**1. Desired coverage:** [ ] OPEN: `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md` (2026-12-27)
+found 4 missing companies. The function now takes the ETF rule from the profile, which gives them. The new target of the
+operator (2026-12-26): all the stocks in the database.
 
-**2. Backend clean:** [x] no open code finding in the Coverage report.
+**2. Backend clean:** [x] the same report: no fault in reference.international_listings. No job writes this table: it is a
+load by hand (2026-12-26).
 
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs.
+**3. Coverage proof:** [ ] OPEN: the same report: PASS for each value; a check of the 4 more rows is necessary.
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
+internal).
 
-**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `etf_list()` or `actively_trading()` as flags: many
-symbols have no row there, thus a flag would be None. No amounts.
+**5. Reuse check:** [x] uses `_read` and `_ticker`, and no public function. It joins the tables in SQL: `etf_list()`,
+`company_profiles()` and `actively_trading()` would each read a full table. No amounts.
 
-**6. Human check:**
+**6. Human check:** [x] OK, operator, 2026-12-26
 
 ## etf_list(): reference/function_etf_list.ipynb
 
@@ -1181,7 +1185,7 @@ Coverage). No load gap.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `stock_list()`: it adds no field. No amounts.
+**5. Reuse check:** [x] uses `_read` and `_ticker`. Does not use `stock_list()`: that list has no ETFs. No amounts.
 
 **6. Human check:**
 

@@ -5,7 +5,8 @@ FMP data is for internal use only: do not publish the rows.
 
 The table on 2026-12-19: 17,738 ETFs, each with a name. It is the full FMP list, not the platform's universe: it has
 ETFs of many exchanges outside the US, with a suffix for the exchange (for example "XNZE-L" or "DBXK-DE"). Every
-symbol is upper case, with a dash and no dot. Each ETF is also in reference.stock_list (stock_list() gives it).
+symbol is upper case, with a dash and no dot. Each ETF is also in reference.stock_list. stock_list()
+gives no ETFs.
 
 The main repo reads the FMP list again from time to time (each date of a row is a Saturday) and writes each ETF of it.
 It does not delete an ETF that leaves the FMP list, thus that row keeps the date of its last read: as_of gives that
