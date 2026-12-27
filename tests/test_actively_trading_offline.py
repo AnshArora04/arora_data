@@ -98,7 +98,7 @@ def test_synthetic_mode_serves_made_up_symbols_and_blocks_the_database(monkeypat
     monkeypatch.setattr(_db, "_pool", _db._pool)
     monkeypatch.setattr(actively_trading, "_read", actively_trading._read)
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "reference"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks"))
     importlib.import_module("_synthetic_actively_trading").use()
     assert capsys.readouterr().out == "Data: synthetic\n"
     got = asyncio.run(actively_trading.actively_trading(D(2026, 8, 20)))

@@ -1546,12 +1546,12 @@ MUTATIONS = [
     ('stock_list.py', 'key = _ticker(symbol)', 'key = symbol'),
     ('stock_list.py', 'rows = await _read(_SQL, key) if key else []', 'rows = await _read(_SQL, key)'),
     ('stock_list.py', '    if not rows:\n', '    if False:\n'),
-    ('../../notebooks/unfinished/reference/_synthetic_actively_trading.py', '    _db._pool = no_database\n', ''),
-    ('../../notebooks/unfinished/reference/_synthetic_actively_trading.py', '    actively_trading._read = _actively_trading_read\n', ''),
-    ('../../notebooks/unfinished/reference/_synthetic_actively_trading.py', 'if os.environ.get("ARORA_REAL_DATA") == "1":', 'if os.environ.get("ARORA_REAL_DATA") != "1":'),
-    ('../../notebooks/unfinished/reference/_synthetic_stock_list.py', '    _db._pool = no_database\n', ''),
-    ('../../notebooks/unfinished/reference/_synthetic_stock_list.py', '    stock_list._read = _stock_list_read\n', ''),
-    ('../../notebooks/unfinished/reference/_synthetic_stock_list.py', 'if os.environ.get("ARORA_REAL_DATA") == "1":', 'if os.environ.get("ARORA_REAL_DATA") != "1":'),
+    ('../../notebooks/_synthetic_actively_trading.py', '    _db._pool = no_database\n', ''),
+    ('../../notebooks/_synthetic_actively_trading.py', '    actively_trading._read = _actively_trading_read\n', ''),
+    ('../../notebooks/_synthetic_actively_trading.py', 'if os.environ.get("ARORA_REAL_DATA") == "1":', 'if os.environ.get("ARORA_REAL_DATA") != "1":'),
+    ('../../notebooks/_synthetic_stock_list.py', '    _db._pool = no_database\n', ''),
+    ('../../notebooks/_synthetic_stock_list.py', '    stock_list._read = _stock_list_read\n', ''),
+    ('../../notebooks/_synthetic_stock_list.py', 'if os.environ.get("ARORA_REAL_DATA") == "1":', 'if os.environ.get("ARORA_REAL_DATA") != "1":'),
     # ref-actively-trading
     # ref-company-notes
     ('usa_company_notes.py', ' WHERE ticker = $1\n', ' WHERE ticker <> $1\n'),

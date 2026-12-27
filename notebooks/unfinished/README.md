@@ -7,7 +7,7 @@ cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_e
 and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `market/` (stock, dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
-owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 12
+owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 10
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, grades_consensus, the 2 price target
 functions and financial_ratings), `gov/` (usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
@@ -1126,50 +1126,6 @@ a currency column would make it known.
 
 **6. Human check:**
 
-## actively_trading(): reference/function_actively_trading.ipynb
-
-The symbols that traded on a date (the operator, 2026-12-26: the function must have an as-of date). 75,759 symbols in the
-table on 2026-12-26; 72,363 of them trade.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/actively_trading_proof.md` (PASS,
-2026-12-20). Note N1 (the reach of the table). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 53, with
-a weekly read in place of a daily one (operator, 2026-12-22: weekly is enough). No load gap.
-
-**2. Backend clean:** [x] no open code finding in the Coverage report. Limit of the loader: a symbol that stopped and came
-back keeps only its first date.
-
-**3. Coverage proof:** [x] `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md` (2026-12-27): PASS for the
-rule, the first date and the read date. The docstring has the line on the 4 short reads.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
-internal).
-
-**5. Reuse check:** [x] uses `_read`, `_ticker` and `today_et`, and no public function. No amounts.
-
-**6. Human check:** [x] OK, operator, 2026-12-26
-
-## stock_list(): reference/function_stock_list.ipynb
-
-The stocks that have daily prices in the database (the operator, 2026-12-26), in place of the full FMP list: 16,366 on
-2026-12-27, 3,571 US and 12,795 foreign.
-
-**1. Desired coverage:** [ ] OPEN: `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md` (2026-12-27)
-found 4 missing companies. The function now takes the ETF rule from the profile, which gives them. The new target of the
-operator (2026-12-26): all the stocks in the database.
-
-**2. Backend clean:** [x] the same report: no fault in reference.international_listings. No job writes this table: it is a
-load by hand (2026-12-26).
-
-**3. Coverage proof:** [ ] OPEN: the same report: PASS for each value; a check of the 4 more rows is necessary.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
-internal).
-
-**5. Reuse check:** [x] uses `_read` and `_ticker`, and no public function. It joins the tables in SQL: `etf_list()`,
-`company_profiles()` and `actively_trading()` would each read a full table. No amounts.
-
-**6. Human check:** [x] OK, operator, 2026-12-26
-
 ## etf_list(): reference/function_etf_list.ipynb
 
 17,738 ETFs on 2026-12-19.
@@ -1982,5 +1938,49 @@ docstring states the facts of the Coverage report, with its corrections.
 **5. Reuse check:** [x] uses `_check_range`, `_read` and `_ticker`, and no public data function. Does not use
 `usa_filings()` for the older CIKs: it repairs only 4 of the 19 tickers with an empty list; the warning tells the caller.
 Share counts and percent: never converted.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### actively_trading(): function_actively_trading.ipynb
+
+The symbols that traded on a date (the operator, 2026-12-26: the function must have an as-of date). 75,759 symbols in the
+table on 2026-12-26; 72,363 of them trade.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/actively_trading_proof.md` (PASS,
+2026-12-20). Note N1 (the reach of the table). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 53, with
+a weekly read in place of a daily one (operator, 2026-12-22: weekly is enough). No load gap.
+
+**2. Backend clean:** [x] no open code finding in the Coverage report. Limit of the loader: a symbol that stopped and came
+back keeps only its first date.
+
+**3. Coverage proof:** [x] `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md` (2026-12-27): PASS for the
+rule, the first date, the read date and the docstring.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-27) on synthetic data (FMP data is
+internal).
+
+**5. Reuse check:** [x] uses `_read`, `_ticker` and `today_et`, and no public function. No amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### stock_list(): function_stock_list.ipynb
+
+The stocks that have daily prices in the database (the operator, 2026-12-26), in place of the full FMP list: 16,366 on
+2026-12-27, 3,571 US and 12,795 foreign.
+
+**1. Desired coverage:** [x] `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md`, last section
+(2026-12-27): PASS, each stock with daily prices is in the list. Target of the operator (2026-12-26): all the stocks in the
+database.
+
+**2. Backend clean:** [x] the same report: no fault in reference.international_listings. No job writes this table: it is a
+load by hand (2026-12-26).
+
+**3. Coverage proof:** [x] the same report, last section: PASS for the 16,366 rows with their 6 fields.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-27) on synthetic data (FMP data is
+internal).
+
+**5. Reuse check:** [x] uses `_read` and `_ticker`, and no public function. It joins the tables in SQL: `etf_list()`,
+`company_profiles()` and `actively_trading()` would each read a full table. No amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-26

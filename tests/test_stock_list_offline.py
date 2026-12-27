@@ -81,7 +81,7 @@ def test_synthetic_mode_serves_made_up_stocks_and_blocks_the_database(monkeypatc
     monkeypatch.setattr(_db, "_pool", _db._pool)
     monkeypatch.setattr(stock_list, "_read", stock_list._read)
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "reference"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks"))
     importlib.import_module("_synthetic_stock_list").use()
     assert capsys.readouterr().out == "Data: synthetic\n"
     tickers = [s["ticker"] for s in get()]

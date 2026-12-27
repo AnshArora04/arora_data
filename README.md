@@ -91,7 +91,7 @@ flowchart LR
   end
   subgraph CO["Companies"]
     direction TB
-    reference["<b>reference</b><br/>24 tables · 1.8M rows<br/>tickers, profiles, peers<br/><i>usa_mergers_acquisitions(); company_profiles() and 13 more (unfinished)</i>"]
+    reference["<b>reference</b><br/>24 tables · 1.8M rows<br/>tickers, profiles, peers<br/><i>usa_mergers_acquisitions(), stock_list(), actively_trading(); company_profiles() and 12 more (unfinished)</i>"]
     fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments<br/><i>income_statements() and 10 more (unfinished)</i>"]
     estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets<br/><i>analyst_grades(), grades_historical(); consensus_estimates() and 5 more (unfinished)</i>"]
     filings["<b>filings</b><br/>3 tables · 1.9M rows<br/>SEC filing metadata, SIC codes<br/><i>usa_filings(); usa_industry() (unfinished)</i>"]
@@ -171,8 +171,8 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `revenue_segments(ticker, segment_type=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP revenue of one company by product or geographic segment for each fiscal year, from 2009. No quote argument (no stored currency). FMP data is for internal use only: the public outputs are synthetic |
 | `company_profiles(ticker=None, quote=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP profile of each universe ticker: name, sector, industry, exchange, CIK, ISIN, CUSIP, CEO, employees, and price, market cap and volume on `as_of` (no history). Inactive tickers keep their last profile. With `quote="EUR"` (any currency that `forex()` can price), price, market cap and last dividend are converted at the rate of `as_of`, at most 7 days old; a row with no such rate keeps its row with these values None, and a warning. FMP data is internal: the public outputs are synthetic |
 | `stock_peers(ticker, all_reads=False)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The peer companies of one ticker, as FMP picks them: the peer's ticker and name, and its price and market cap on `as_of` (no history). By default only the peers of the newest read; `all_reads=True` gives every stored row, also the peers of older reads. No quote argument (no stored currency). FMP data is internal: the public outputs are synthetic |
-| `actively_trading(as_of, symbol=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The symbols that traded on a date, on all exchanges, from the FMP list that the platform reads each Saturday. `read_date` is the date of the read that the answer comes from. The date is necessary; the first one is 2026-07-18. A symbol that did not trade then gives an empty list and a `UserWarning` with its dates. A symbol that stopped and came back shows no gap. FMP data is internal: the public outputs are synthetic |
-| `stock_list(symbol=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). Each stock that has daily prices in the database, US and foreign, with no ETFs (16,366 stocks on 2026-12-27): ticker, name, country of the company, exchange, currency, and whether it trades now. `"SAP.DE"` and `"SAP-DE"` are the same. `stock()` does not give the foreign prices yet. FMP data is internal: the public outputs are synthetic |
+| `actively_trading(as_of, symbol=None)` | The symbols that traded on a date, on all exchanges, from the FMP list that the platform reads each Saturday. `read_date` is the date of the read that the answer comes from. The date is necessary; the first one is 2026-07-18. A symbol that did not trade then gives an empty list and a `UserWarning` with its dates. A symbol that stopped and came back shows no gap. FMP data is internal: the public outputs are synthetic |
+| `stock_list(symbol=None)` | Each stock that has daily prices in the database, US and foreign, with no ETFs (16,366 stocks on 2026-12-27): ticker, name, country of the company, exchange, currency, and whether it trades now. `"SAP.DE"` and `"SAP-DE"` are the same. `stock()` does not give the foreign prices yet. FMP data is internal: the public outputs are synthetic |
 | `etf_list(symbol=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). Each ETF of the FMP ETF list on all exchanges, with its name and `as_of` (the date of its last read). An ETF that leaves the FMP list stays, with an older `as_of`. FMP data is internal: the public outputs are synthetic |
 | `delisted_companies(ticker=None, start=None, end=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The delistings that FMP lists on all exchanges: symbol, name, exchange, IPO date and delisting date, by symbol or by a range of delisting dates. A date can be in the future (an announced delisting). Not complete before 2021. FMP data is internal: the public outputs are synthetic |
 | `symbol_changes(ticker=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The ticker symbol changes that FMP lists: old symbol, new symbol, date and FMP name of the security, all or those of one ticker (as the old or the new symbol). Only from 2026-02-19. FMP data is internal: the public outputs are synthetic |
@@ -262,11 +262,12 @@ README. They are in one folder for each prod schema of their table, for example 
 
 The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA, DBnomics (unfinished), Census
 (unfinished), CFTC COT (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced
-notebooks (forex, commodities, crypto, index, splits, analyst_grades, grades_historical, usa_beneficial_ownership,
-usa_mergers_acquisitions, usa_treasury and usa_treasury_curve) and the ICI notebook (unfinished) show synthetic data: the
+notebooks (forex, commodities, crypto, index, splits, analyst_grades, grades_historical, stock_list, actively_trading,
+usa_beneficial_ownership, usa_mergers_acquisitions, usa_treasury and usa_treasury_curve) and the ICI notebook (unfinished) show synthetic data: the
 terms of FMP and ICI don't allow displaying their data publicly, so their outputs
-come from made-up data in `notebooks/_synthetic.py` (for splits, the grades functions, usa_mergers_acquisitions and
-usa_beneficial_ownership, `_synthetic_splits.py`, `_synthetic_grades.py`, `_synthetic_mergers.py` and
+come from made-up data in `notebooks/_synthetic.py` (for splits, the grades functions, stock_list,
+actively_trading, usa_mergers_acquisitions and usa_beneficial_ownership, `_synthetic_splits.py`, `_synthetic_grades.py`,
+`_synthetic_stock_list.py`, `_synthetic_actively_trading.py`, `_synthetic_mergers.py` and
 `_synthetic_usa_beneficial_ownership.py` in the same folder), run through the
 functions' own, unchanged code. The owners of 27 FRED
 series (for example the ICE BofA bond indexes and S&P CoreLogic Case-Shiller) hold their copyright, thus the FRED
