@@ -2,10 +2,9 @@
 and the rules E1-E5 of reports/functions_onDemand_2026-12-18/PLAN.md, section 3. The database and the SEC transport
 are faked (conftest.py): no test sends a call to SEC or reads prod.
 
-REAL SEC files (tests/fixtures/sec/8k): the main document and the EX-99.1 of the AAPL 8-K 0000320193-26-000024
-(Coverage, 2026-12-18 04:31 ET, byte-identical), and the filing header of the BRC 8-K 0001213900-26-125525
-(FIL-ADD P0, 2026-12-06). HAND-MADE, not an SEC file: the AAPL filing header (HEADER below). It has the shape of the
-BRC header and the document names of the AAPL filing index (Coverage 8k_index.json)."""
+REAL SEC files (tests/fixtures/sec/8k): the main document, the EX-99.1 (Coverage, 2026-12-18 04:31 ET, byte-identical)
+and the filing header (2026-12-26 04:38 ET, byte-identical) of the AAPL 8-K 0000320193-26-000024, and the filing header
+of the BRC 8-K 0001213900-26-125525 (FIL-ADD P0, 2026-12-06)."""
 import asyncio
 import datetime as dt
 import re
@@ -27,20 +26,7 @@ STORED = "https://www.sec.gov/Archives/edgar/data/0000320193/000032019326000024/
 START, END = dt.date(2026, 11, 1), dt.date(2026, 11, 30)
 
 
-def _doc(kind: str, seq: int, name: str, about: str) -> str:
-    return (f"&lt;DOCUMENT&gt;\n&lt;TYPE&gt;{kind}\n&lt;SEQUENCE&gt;{seq}\n&lt;FILENAME&gt;{name}\n"
-            f"&lt;DESCRIPTION&gt;{about}\n&lt;TEXT&gt;\n<a href=\"{name}\">Document {seq} - file: {name}</a><br>\n"
-            "&lt;/DOCUMENT&gt;\n")
-
-
-HEADER = ("<HTML><HEAD><TITLE>SEC EDGAR Submission 0000320193-26-000024</TITLE>\n</HEAD><BODY>\n<PRE>"
-          f"&lt;SEC-DOCUMENT&gt;{ACC}-index.html : 20261102\n"
-          + _doc("8-K", 1, "aapl-20261102.htm", "8-K")
-          + _doc("EX-99.1", 2, "a8-kex991q4202609262026.htm", "EX-99.1")
-          + _doc("GRAPHIC", 3, "aapl-20261102_g1.jpg", "GRAPHIC")
-          + _doc("EX-101.SCH", 4, "aapl-20261102.xsd", "XBRL TAXONOMY EXTENSION SCHEMA DOCUMENT")
-          + _doc("EX-95", 5, "ex95.htm", "MINE SAFETY DISCLOSURE")  # EX-9x, not EX-99: no row
-          + "&lt;/SEC-DOCUMENT&gt;</PRE></BODY></HTML>\n").encode()
+HEADER = (FX / f"{ACC}-index-headers.html").read_bytes()
 TEXT = (FX / "aapl-20261102.htm").read_bytes()
 
 
@@ -205,6 +191,11 @@ def test_e3_the_exhibit_type_comes_from_the_header_of_a_real_filing():
          "PRO FORMA CONDENSED COMBINED FINANCIAL INFORMATION FOR THE NINE MONTHS ENDED SEPTEMBER 30, 2026 AND FOR THE "
          "YEAR ENDED DECEMBER 31, 2025, AND RELATED NOTES"),
         ("EX-99.2", "ea031382401ex99-2.htm", "PRESS RELEASE, DATED DECEMBER 1, 2026, ISSUED BY BRC")]
+
+
+def test_e3_an_ex_95_gives_no_row(db, sec):
+    sec.answers[HDR] = [(200, {}, HEADER.replace(b"EX-101.SCH", b"EX-95").replace(b"aapl-20261102.xsd", b"ex95.htm"))]
+    assert [r.code for r in reports() if r.part == "exhibit"] == ["EX-99.1"]
 
 
 def test_e3_an_exhibit_named_like_another_type_keeps_its_header_type(db, sec):

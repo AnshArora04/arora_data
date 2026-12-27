@@ -676,9 +676,8 @@ P4-N1 (a full-submission `.txt` gives no SEC header block) and P4-N2 (its last i
 
 **4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-26): the 3 filings of Apple from 2026-09-01 to
 2026-12-18, 5 SEC calls (a go of the operator), then a run from the cache with 0 SEC calls and 0 errors. The code and
-the offline tests are in P4 (no SEC call). Test fixtures: the real main document and EX-99.1 of the AAPL 8-K
-0000320193-26-000024 and the real filing header of the BRC 8-K 0001213900-26-125525. The AAPL filing header is
-HAND-MADE (an SEC call for the real file was not made).
+the offline tests are in P4 (no SEC call). Test fixtures: the real main document, EX-99.1 and filing header of the AAPL 8-K
+0000320193-26-000024, and the real filing header of the BRC 8-K 0001213900-26-125525.
 
 **5. Reuse check:** [x] uses `usa_filings()` and `_sec`. Text only, no amounts.
 
@@ -692,8 +691,10 @@ filing list comes from `filings.filings`. SEC data is public, thus the notebook 
 
 **1. Desired coverage:** [ ] the P5 pilot: 50 10-Ks and 50 10-Qs (about 110 SEC calls, a go of the operator). Gate:
 all asked sections found on at least 95 % of the reports, and each failure listed with its rule. The pilot of 2026-12-26
-(103 SEC calls) does NOT pass: `reports/sec_text_2026-12-26/PILOT_SECTIONS.md`. Rule S1 (the last heading of each item)
-needs a repair: a page header or a sentence of the text can repeat a heading.
+(103 SEC calls) did NOT pass: 79 of 100, `reports/sec_text_2026-12-26/PILOT_SECTIONS.md`. The repair of the same day (new
+rule S1, warnings S2, the EX-13 of a full submission) gave 95 of 100 (QA 2 found 1 more wrong report). The second
+repair (a line of a sentence is not a heading) gives 96 of 100 on the same files (48 of 50 for each form). The rule was
+made on these files, thus the gate needs a second sample of other companies (a go of the operator).
 
 **2. Backend clean:** [x] nothing to load. The main repo stores only the list of the filings.
 
@@ -701,7 +702,7 @@ needs a repair: a page header or a sentence of the text can repeat a heading.
 after the pilot. Interim proof on 1 saved 10-K: `reports/coverage_2026-12-20/main_sections_proof.md` (PASS,
 2026-12-20).
 
-**4. Notebook, docstring and tests:** [ ] the first notebook run (it sends SEC calls: it needs the operator's go). The
+**4. Notebook, docstring and tests:** [x] the notebook run (2026-12-26) from the cache: 0 SEC calls, 0 errors. The
 code and the offline tests are in P5 (no SEC call). Test fixture: the real main document of the AAPL 10-K
 0000320193-26-000026. The 10-Q, the EX-13 and the plain-text cases are HAND-MADE (no real file is on disk).
 
