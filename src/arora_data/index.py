@@ -117,7 +117,7 @@ _BY_NAME = {name: symbol for symbol, (name, _) in INDEXES.items()} | ALIASES
 
 
 class IndexBar(_Row):
-    """One day of one index, as stored (route stored) or times a currency rate (route crossed: no high, low or VWAP)."""
+    """One day of one index, as stored (route stored) or times a currency rate (route crossed: no high or low)."""
 
     index: str
     name: str | None
@@ -131,7 +131,6 @@ class IndexBar(_Row):
     low: Decimal | None
     close: Decimal | None
     volume: int | None
-    vwap: Decimal | None
 
 
 async def _symbols() -> set[str]:
@@ -158,7 +157,7 @@ def _convert(symbol: str, quote: str | None, bars: list[_readers.PriceBar], fx: 
     same = {"index": symbol, "name": name, "currency": currency, "quote": quote}
     if fx is None:
         return [IndexBar(**same, date=b.date, route="stored", quote_date=None, open=b.open, high=b.high, low=b.low,
-                         close=b.close, volume=b.volume, vwap=b.vwap) for b in bars]
+                         close=b.close, volume=b.volume) for b in bars]
     rate = _fxconv.rates(fx)
     rows = []
     for b in bars:
@@ -168,8 +167,7 @@ def _convert(symbol: str, quote: str | None, bars: list[_readers.PriceBar], fx: 
         rate_open, rate_close, quote_date = got or (None, None, None)  # a gap of more than 7 days: no prices
         rows.append(IndexBar(**same, date=b.date, route="crossed", quote_date=quote_date,
                              open=None if rate_open is None else _fxconv.times(b.open, rate_open), high=None, low=None,
-                             close=None if rate_close is None else _fxconv.times(b.close, rate_close), volume=b.volume,
-                             vwap=None))
+                             close=None if rate_close is None else _fxconv.times(b.close, rate_close), volume=b.volume))
     return rows
 
 
@@ -179,7 +177,7 @@ async def index(base: str, start: dt.date, end: dt.date | None = None, quote: st
     base is a stored symbol, with or without its caret, or a name or alias, such as "^GSPC", "gspc", "s&p 500" or
     "dow" (any case and spacing), or "ALL" for every stored index, ordered by symbol then date. ^SPX returns ^GSPC.
     The scaled copies (^DJX, ^XSP, ^NANOS, ^MRUT) and any other unstored symbol raise ValueError.
-    quote is None (the stored level, with high, low and VWAP) or any currency forex() can price: the level is then
+    quote is None (the stored level, with high and low) or any currency forex() can price: the level is then
     multiplied by forex(currency, quote), carrying the latest earlier rate over days the pair has no bar for at most
     7 days (a later day keeps its row with open and close None, and a warning), and an index already in quote is
     served as stored. Days before the pair's first rate are skipped. An index with no currency

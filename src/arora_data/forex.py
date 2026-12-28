@@ -49,7 +49,6 @@ class FxBar(_Row):
     low: Decimal | None
     close: Decimal
     volume: int | None
-    vwap: Decimal | None
 
 
 async def _stored() -> set[str]:
@@ -94,24 +93,23 @@ def _bars(
     if route == "stored":
         return [
             FxBar(pair=pair, date=b.date, route=route, open=b.open, high=b.high, low=b.low, close=b.close,
-                  volume=b.volume, vwap=b.vwap)
+                  volume=b.volume)
             for b in read[legs[0][0]]
         ]
     with localcontext() as ctx:
         ctx.prec = SIG_DIGITS
         if route == "inverted":
             # Flipping swaps high and low. FMP's volume is a tick count, the same either way round.
-            # 1/vwap is close to the inverse's VWAP, not equal: off by about (day's range / price) squared.
             return [
                 FxBar(pair=pair, date=b.date, route=route, open=1 / b.open, high=1 / b.low, low=1 / b.high,
-                      close=1 / b.close, volume=b.volume, vwap=None if b.vwap is None else 1 / b.vwap)
+                      close=1 / b.close, volume=b.volume)
                 for b in read[legs[0][0]]
             ]
         base_usd, quote_usd = (usd[s] for s, _ in legs)
         # A date where either USD pair has no bar is skipped: carrying the last rate forward would invent one.
         return [
             FxBar(pair=pair, date=d, route=route, open=base_usd[d][0] / quote_usd[d][0], high=None, low=None,
-                  close=base_usd[d][1] / quote_usd[d][1], volume=None, vwap=None)
+                  close=base_usd[d][1] / quote_usd[d][1], volume=None)
             for d in sorted(base_usd.keys() & quote_usd.keys())
         ]
 

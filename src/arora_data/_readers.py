@@ -18,12 +18,12 @@ from arora_data._db import connection, fetch
 from arora_data.catalog import SERIES, _Row
 from arora_data.dates import today_et
 
-# Price table: its extra column (the commodity tables have currency, the others vwap).
+# Price table: the SQL of its currency (only the commodity table has the column).
 _PRICE_TABLES: dict[str, str] = {
-    "commodities.prices": "currency",
-    "crypto.prices": "vwap",
-    "equity_indexes.prices": "vwap",
-    "forex.prices": "vwap",
+    "commodities.prices": "currency::text",
+    "crypto.prices": "NULL::text",
+    "equity_indexes.prices": "NULL::text",
+    "forex.prices": "NULL::text",
 }
 
 # Value table: the provider value its index starts with, or None outside indicators.*. Every value table carries
@@ -53,7 +53,6 @@ class PriceBar(_Row):
     low: Decimal
     close: Decimal
     volume: int | None
-    vwap: Decimal | None
     currency: str | None
 
 
@@ -137,11 +136,8 @@ async def _read_prices(table: str, symbol: str, start: date, end: date) -> list[
         raise ValueError(f"{table} is not a price table")
     where, args = _filter(table, symbol, None)
     _check_range(start, end)
-    extra = _PRICE_TABLES[table]
-    vwap = "vwap" if extra == "vwap" else "NULL::numeric"
-    currency = "currency::text" if extra == "currency" else "NULL::text"
-    # table and the column names are constants from _PRICE_TABLES.
-    sql = f"SELECT date, open, high, low, close, volume, {vwap} AS vwap, {currency} AS currency FROM {table} "
+    # table and its currency are constants from _PRICE_TABLES.
+    sql = f"SELECT date, open, high, low, close, volume, {_PRICE_TABLES[table]} AS currency FROM {table} "
     async with connection() as conn:
         rows = await fetch(conn, sql + _in_range(where, len(args)), *args, start, end)
     return [PriceBar(**dict(r)) for r in rows]

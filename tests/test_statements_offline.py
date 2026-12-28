@@ -145,7 +145,7 @@ def quoted(monkeypatch):
 
     async def read_prices(table, symbol, start, end):
         close = Decimal(FX_CLOSE[symbol])
-        return [_readers.PriceBar(date=d, open=Decimal(9), high=close, low=close, close=close, volume=None, vwap=None,
+        return [_readers.PriceBar(date=d, open=Decimal(9), high=close, low=close, close=close, volume=None,
                                   currency=None) for d in fx_bars.get(symbol, []) if start <= d <= end]
 
     monkeypatch.setattr(statements, "_read", read)

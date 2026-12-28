@@ -109,7 +109,7 @@ def fx(monkeypatch):
 
     async def read_prices(table, symbol, start, end):
         return [_readers.PriceBar(date=d, open=Decimal(o), high=Decimal(o), low=Decimal(c), close=Decimal(c), volume=None,
-                                  vwap=None, currency=None) for d, o, c in bars if symbol == "EURUSD" and start <= d <= end]
+                                  currency=None) for d, o, c in bars if symbol == "EURUSD" and start <= d <= end]
 
     monkeypatch.setattr(forex, "_stored", stored)
     monkeypatch.setattr(_readers, "_read_prices", read_prices)

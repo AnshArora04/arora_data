@@ -13,13 +13,12 @@ D1, D2 = date(2026, 11, 5), date(2026, 11, 6)
 
 def bar(d, close, volume=7):
     c = Decimal(close)
-    return _readers.PriceBar(date=d, open=c - 1, high=c + 2, low=c - 3, close=c, volume=volume, vwap=c + 1,
-                             currency=None)
+    return _readers.PriceBar(date=d, open=c - 1, high=c + 2, low=c - 3, close=c, volume=volume, currency=None)
 
 
 def rate(d, open_, close):
     return fx.FxBar(pair="", date=d, route="stored", open=Decimal(open_), high=None, low=None, close=Decimal(close),
-                    volume=None, vwap=None)
+                    volume=None)
 
 
 # forex(base, quote): USD/EUR has no D2 bar, so D2 carries D1's close.
@@ -66,8 +65,8 @@ def test_bars_come_back_as_stored_with_name_and_currency(db):
     rows = run("^GSPC")
     assert [(r.index, r.name, r.currency, r.date) for r in rows] == [
         ("^GSPC", "s&p 500", "USD", D1), ("^GSPC", "s&p 500", "USD", D2)]
-    assert (rows[0].open, rows[0].high, rows[0].low, rows[0].close, rows[0].volume, rows[0].vwap) == (
-        Decimal("7349"), Decimal("7352"), Decimal("7347"), Decimal("7350"), 7, Decimal("7351"))
+    assert (rows[0].open, rows[0].high, rows[0].low, rows[0].close, rows[0].volume) == (
+        Decimal("7349"), Decimal("7352"), Decimal("7347"), Decimal("7350"), 7)
     assert db == ["^GSPC"]
 
 
@@ -141,7 +140,7 @@ def test_a_quote_multiplies_by_the_days_rate_and_carries_the_last_close_over_day
     assert [(r.open, r.close) for r in rows] == [
         (Decimal("7349") * Decimal("0.9"), Decimal("7350") * Decimal("0.8")),
         (Decimal("7375") * Decimal("0.8"), Decimal("7376") * Decimal("0.8"))]
-    assert [(r.high, r.low, r.vwap, r.volume) for r in rows] == [(None, None, None, 7)] * 2
+    assert [(r.high, r.low, r.volume) for r in rows] == [(None, None, 7)] * 2
     assert db == [("USD", "EUR", D1 - timedelta(days=14), D2), "^GSPC"]
 
 
@@ -157,8 +156,8 @@ def test_days_before_the_first_rate_are_skipped(db, monkeypatch):
 
 def test_an_index_already_in_the_quote_is_served_as_stored(db):
     rows = run("^GSPC", quote="usd")
-    assert [(r.quote, r.route, r.quote_date, r.high, r.vwap) for r in rows] == [
-        ("USD", "stored", None, Decimal("7352"), Decimal("7351")), ("USD", "stored", None, Decimal("7378"), Decimal("7377"))]
+    assert [(r.quote, r.route, r.quote_date, r.high, r.low) for r in rows] == [
+        ("USD", "stored", None, Decimal("7352"), Decimal("7347")), ("USD", "stored", None, Decimal("7378"), Decimal("7373"))]
     assert db == ["^GSPC"]
 
 

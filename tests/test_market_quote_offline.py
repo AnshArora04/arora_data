@@ -29,7 +29,7 @@ def db(monkeypatch):
 
     async def prices(table, symbol, start, end):
         close = CLOSES[symbol]
-        return [_readers.PriceBar(date=d, open=Decimal(9), high=Decimal(9), low=close, close=close, volume=None, vwap=None,
+        return [_readers.PriceBar(date=d, open=Decimal(9), high=Decimal(9), low=close, close=close, volume=None,
                                   currency=None) for d in DAYS if start <= d <= end]
 
     for module in (ev, dividends, valuation):

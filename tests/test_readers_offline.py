@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from arora_data import _readers, catalog
+from arora_data import _readers, catalog, crypto, forex, index
 
 START, END = date(2026, 1, 1), date(2026, 1, 31)
 
@@ -77,12 +77,17 @@ def test_prices_pass_values_as_parameters(conn):
     assert "USDCAD" not in conn.sql and "2026" not in conn.sql
     assert conn.args == ("USDCAD", START, END)
     assert conn.sql.endswith("WHERE symbol = $1 AND date >= $2 AND date <= $3 ORDER BY date")
-    assert "vwap AS vwap, NULL::text AS currency" in conn.sql
+    assert "volume, NULL::text AS currency FROM" in conn.sql
+
+
+def test_no_price_row_has_the_average_price_of_fmp():
+    for row in (_readers.PriceBar, crypto.CryptoBar, forex.FxBar, index.IndexBar):
+        assert "vwap" not in row.model_fields  # mostly the plain average of open, high, low and close
 
 
 def test_commodity_prices_read_currency(conn):
     asyncio.run(_readers._read_prices("commodities.prices", "GCUSD", START, END))
-    assert "NULL::numeric AS vwap, currency::text AS currency" in conn.sql
+    assert "volume, currency::text AS currency FROM" in conn.sql
 
 
 def test_indicator_values_filter_on_the_whole_index_prefix(conn):

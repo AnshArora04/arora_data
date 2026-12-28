@@ -56,7 +56,7 @@ def test_literal_columns_are_strings():
     from arora_data.forex import FxBar
 
     row = FxBar(pair="CADUSD", date=date(2026, 11, 6), route="inverted", open=None, high=None, low=None,
-                close=Decimal("0.71"), volume=None, vwap=None)
+                close=Decimal("0.71"), volume=None)
     df = to_df([row], FxBar)
     assert df.schema["route"] == pl.String and df["route"].to_list() == ["inverted"]
 

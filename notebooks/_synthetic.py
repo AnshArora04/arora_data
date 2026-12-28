@@ -93,7 +93,7 @@ async def _read_prices(table: str, symbol: str, start: D, end: D) -> list[_reade
     lo, hi = bisect_left(days, start), bisect_right(days, end)
     currency = ("USX" if symbol.endswith("USX") else "USD") if table == "commodities.prices" else None
     return [_readers.PriceBar(date=d, open=_dec(o), high=_dec(h), low=_dec(lw), close=_dec(c), volume=v,
-                              vwap=None if currency else _dec((h + lw + c) / 3), currency=currency)
+                              currency=currency)
             for d, (o, h, lw, c, v) in zip(days[lo:hi], bars[lo:hi])]
 
 

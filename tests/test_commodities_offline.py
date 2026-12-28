@@ -13,7 +13,7 @@ D0, D1, D2, D3 = date(2026, 10, 1), date(2026, 11, 2), date(2026, 11, 3), date(2
 
 def bar(d, close, open_=None, high=None, low=None, currency="USD"):
     return _readers.PriceBar(date=d, open=Decimal(open_ or close), high=Decimal(high or close),
-                             low=Decimal(low or close), close=Decimal(close), volume=7, vwap=None, currency=currency)
+                             low=Decimal(low or close), close=Decimal(close), volume=7, currency=currency)
 
 
 DATA = {

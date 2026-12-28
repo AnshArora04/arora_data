@@ -23,7 +23,7 @@ async def _read_prices(table: str, symbol: str, start: dt.date, end: dt.date) ->
         raise RuntimeError("synthetic data has no other price read")
     first = max(start, FIRST)
     days = [first + dt.timedelta(i) for i in range((end - first).days + 1)]
-    return [_readers.PriceBar(date=d, open=RATE, high=RATE, low=RATE, close=RATE, volume=None, vwap=None, currency=None)
+    return [_readers.PriceBar(date=d, open=RATE, high=RATE, low=RATE, close=RATE, volume=None, currency=None)
             for d in days if d.weekday() < SATURDAY]
 
 

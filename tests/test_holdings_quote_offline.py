@@ -38,7 +38,7 @@ def case(request, monkeypatch):
 
     async def prices(table, symbol, start, end):
         return [_readers.PriceBar(date=FRI, open=Decimal(9), high=Decimal(9), low=Decimal(2), close=Decimal(2), volume=None,
-                                  vwap=None, currency=None)] if start <= FRI <= end else []
+                                  currency=None)] if start <= FRI <= end else []
 
     monkeypatch.setattr(module, "_read", read)
     monkeypatch.setattr(forex, "_stored", pairs)

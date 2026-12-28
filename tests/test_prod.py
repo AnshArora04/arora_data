@@ -196,8 +196,8 @@ def test_forex_inverse_is_one_over_the_stored_pair():
     start, end = _last_days(10)
     usd_cad, cad_usd = sync.forex("USD", "CAD", start, end), sync.forex("CAD", "USD", start, end)
     flip = Context(prec=forex.SIG_DIGITS).divide
-    assert cad_usd and [(r.date, r.route, r.close, r.high, r.volume, r.vwap) for r in cad_usd] == [
-        (r.date, "inverted", flip(1, r.close), flip(1, r.low), r.volume, flip(1, r.vwap)) for r in usd_cad
+    assert cad_usd and [(r.date, r.route, r.close, r.high, r.volume) for r in cad_usd] == [
+        (r.date, "inverted", flip(1, r.close), flip(1, r.low), r.volume) for r in usd_cad
     ]
 
 
@@ -314,8 +314,8 @@ def test_crypto_usd_is_the_table():
     start, end = _last_days(10)
     rows = sync.crypto("bitcoin", start, end)
     bars = sync._sync(_readers._read_prices)("crypto.prices", "BTCUSD", start, end)
-    assert rows and [(r.date, r.route, r.open, r.high, r.low, r.close, r.volume_usd, r.vwap) for r in rows] == [
-        (b.date, "stored", b.open, b.high, b.low, b.close, b.volume, b.vwap) for b in bars]
+    assert rows and [(r.date, r.route, r.open, r.high, r.low, r.close, r.volume_usd) for r in rows] == [
+        (b.date, "stored", b.open, b.high, b.low, b.close, b.volume) for b in bars]
 
 
 def test_crypto_in_eur_is_usd_times_forex_carrying_weekends():
@@ -341,8 +341,8 @@ def test_index_is_the_table():
     start, end = _last_days(10)
     rows = sync.index("s&p 500", start, end)
     bars = sync._sync(_readers._read_prices)("equity_indexes.prices", "^GSPC", start, end)
-    assert rows and [(r.index, r.date, r.open, r.high, r.low, r.close, r.volume, r.vwap) for r in rows] == [
-        ("^GSPC", b.date, b.open, b.high, b.low, b.close, b.volume, b.vwap) for b in bars]
+    assert rows and [(r.index, r.date, r.open, r.high, r.low, r.close, r.volume) for r in rows] == [
+        ("^GSPC", b.date, b.open, b.high, b.low, b.close, b.volume) for b in bars]
     assert sync.index("spx", start, end) == rows
 
 

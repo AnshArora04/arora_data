@@ -12,15 +12,15 @@ from arora_data import _readers, crypto as cr, forex as fx
 D0, FRI, SAT, SUN, MON = date(2026, 10, 1), date(2026, 11, 6), date(2026, 11, 7), date(2026, 11, 8), date(2026, 11, 9)
 
 
-def bar(d, close, open_=None, high=None, low=None, vwap=None):
+def bar(d, close, open_=None, high=None, low=None):
     return _readers.PriceBar(date=d, open=Decimal(open_ or close), high=Decimal(high or close),
                              low=Decimal(low or close), close=Decimal(close), volume=9,
-                             vwap=None if vwap is None else Decimal(vwap), currency=None)
+                             currency=None)
 
 
 DATA = {
     "crypto.prices": {
-        "BTCUSD": [bar(FRI, "70000", open_="60000", high="71000", low="59000", vwap="65000"),
+        "BTCUSD": [bar(FRI, "70000", open_="60000", high="71000", low="59000"),
                    bar(SAT, "70500"), bar(SUN, "71000"), bar(MON, "72000")],
         "ETHUSD": [bar(FRI, "2500")],
         "LTCUSD": [bar(FRI, "100")],  # stored but not in NAMES, as the dropped coins are until migration 138
@@ -62,8 +62,8 @@ def test_usd_comes_back_as_stored_without_reading_forex(db):
     rows = run("btc")
     assert [(r.coin, r.name, r.quote, r.date, r.route, r.quote_date) for r in rows] == [
         ("BTC", "bitcoin", "USD", d, "stored", None) for d in (FRI, SAT, SUN, MON)]
-    assert (rows[0].open, rows[0].high, rows[0].low, rows[0].close, rows[0].volume_usd, rows[0].vwap) == (
-        Decimal("60000"), Decimal("71000"), Decimal("59000"), Decimal("70000"), 9, Decimal("65000"))
+    assert (rows[0].open, rows[0].high, rows[0].low, rows[0].close, rows[0].volume_usd) == (
+        Decimal("60000"), Decimal("71000"), Decimal("59000"), Decimal("70000"), 9)
     assert db == ["BTCUSD"]
 
 
@@ -90,8 +90,8 @@ def test_currency_price_is_usd_price_times_forex_carrying_the_weekend(db):
         (SUN, "crossed", FRI, Decimal("56800"), Decimal("56800")),
         (MON, "crossed", MON, Decimal("45000"), Decimal("45000")),
     ]
-    assert {(r.high, r.low, r.vwap, r.volume_usd, r.quote, r.name) for r in rows} == {
-        (None, None, None, 9, "EUR", "bitcoin")}
+    assert {(r.high, r.low, r.volume_usd, r.quote, r.name) for r in rows} == {
+        (None, None, 9, "EUR", "bitcoin")}
 
 
 def test_a_usd_first_pair_multiplies_as_stored(db):

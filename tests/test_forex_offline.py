@@ -13,7 +13,7 @@ D1, D2, D3 = date(2026, 11, 2), date(2026, 11, 3), date(2026, 11, 4)
 def bar(d, close, open_=None, high=None, low=None):
     c = Decimal(close)
     return _readers.PriceBar(date=d, open=Decimal(open_ or close), high=Decimal(high or close), low=Decimal(low or close),
-                             close=c, volume=7, vwap=c, currency=None)
+                             close=c, volume=7, currency=None)
 
 
 DATA = {
@@ -47,8 +47,8 @@ def run(*args):
 
 def test_stored_pair_comes_back_whole(db):
     rows = run("usd", "cad")
-    assert [(r.pair, r.route, r.open, r.high, r.low, r.close, r.volume, r.vwap) for r in rows] == [
-        ("USDCAD", "stored", Decimal("1.2"), Decimal("1.6"), Decimal("1.0"), Decimal("1.25"), 7, Decimal("1.25"))
+    assert [(r.pair, r.route, r.open, r.high, r.low, r.close, r.volume) for r in rows] == [
+        ("USDCAD", "stored", Decimal("1.2"), Decimal("1.6"), Decimal("1.0"), Decimal("1.25"), 7)
     ]
     assert db == ["USDCAD"]
 
@@ -57,17 +57,7 @@ def test_inverse_is_flipped_with_high_and_low_swapped(db):
     (row,) = run("CAD", "USD")
     assert (row.pair, row.route, row.open, row.high, row.low, row.close) == (
         "CADUSD", "inverted", Decimal("0.833333333333"), Decimal("1"), Decimal("0.625"), Decimal("0.8"))
-    assert (row.volume, row.vwap) == (7, Decimal("0.8"))
-
-
-def test_inverse_keeps_a_blank_vwap_blank(db):
-    # Prod has a few forex rows with no vwap; flipping one must not divide by None.
-    DATA["USDNOK"] = [bar(D1, "10").model_copy(update={"vwap": None})]
-    try:
-        (row,) = run("NOK", "USD")
-    finally:
-        del DATA["USDNOK"]
-    assert (row.close, row.vwap) == (Decimal("0.1"), None)
+    assert row.volume == 7
 
 
 def test_cross_flips_each_leg_to_usd_per_unit_and_skips_dates_a_leg_lacks(db):
@@ -76,7 +66,7 @@ def test_cross_flips_each_leg_to_usd_per_unit_and_skips_dates_a_leg_lacks(db):
     assert [(r.pair, r.date, r.route, r.close) for r in rows] == [("JPYCAD", D1, "crossed", Decimal("0.01"))]
     # Open crosses the same way: (1/125) / (1/1.2).
     assert rows[0].open == Decimal("0.0096")
-    assert rows[0].high is rows[0].low is rows[0].volume is rows[0].vwap is None
+    assert rows[0].high is rows[0].low is rows[0].volume is None
     rows = run("EUR", "CAD")
     assert [r.close for r in rows] == [Decimal("1.2") * Decimal("1.25")]
     assert sorted(db) == ["EURUSD", "USDCAD", "USDCAD", "USDJPY"]

@@ -83,7 +83,7 @@ def _rates() -> tuple[_readers.PriceBar, ...]:
         x = x * 0.999 + rng.gauss(0, 0.005)
         close = 1.10 * math.exp(x)
         rows.append(_readers.PriceBar(date=day, open=_dec(open_), high=_dec(max(open_, close)),
-                                      low=_dec(min(open_, close)), close=_dec(close), volume=None, vwap=None,
+                                      low=_dec(min(open_, close)), close=_dec(close), volume=None,
                                       currency=None))
     return tuple(rows)
 

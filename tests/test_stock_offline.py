@@ -156,7 +156,7 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
 
 def _rate(day, open_, close):
     return forex.FxBar(pair="USDEUR", date=day, route="inverted", open=None if open_ is None else Decimal(open_),
-                       high=None, low=None, close=Decimal(close), volume=None, vwap=None)
+                       high=None, low=None, close=Decimal(close), volume=None)
 
 
 @pytest.fixture

@@ -11,7 +11,7 @@ from arora_data import _fxconv, forex
 
 def bar(day: date, open_: str | None, close: str) -> forex.FxBar:
     return forex.FxBar(pair="USDEUR", date=day, route="stored", open=None if open_ is None else Decimal(open_),
-                       high=None, low=None, close=Decimal(close), volume=None, vwap=None)
+                       high=None, low=None, close=Decimal(close), volume=None)
 
 
 FRI, MON = date(2026, 1, 2), date(2026, 1, 5)

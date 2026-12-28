@@ -59,7 +59,7 @@ Route = Literal["stored", "crossed"]
 
 class CryptoBar(_Row):
     """One day of one coin. A crossed bar has open and close only: the coin and the rate peak at different moments,
-    so high, low and VWAP can't be converted. volume_usd stays in US dollars."""
+    so high and low can't be converted. volume_usd stays in US dollars."""
 
     coin: str
     name: str | None
@@ -72,7 +72,6 @@ class CryptoBar(_Row):
     low: Decimal | None
     close: Decimal | None
     volume_usd: int | None
-    vwap: Decimal | None
 
 
 async def _symbols() -> set[str]:
@@ -85,7 +84,7 @@ def _convert(coin: str, quote: str, bars: list[_readers.PriceBar], fx: list[_fx.
     same = {"coin": coin, "name": NAMES.get(coin), "quote": quote}
     if quote == USD:
         return [CryptoBar(**same, date=b.date, route="stored", quote_date=None, open=b.open, high=b.high, low=b.low,
-                          close=b.close, volume_usd=b.volume, vwap=b.vwap) for b in bars]
+                          close=b.close, volume_usd=b.volume) for b in bars]
     rate = _fxconv.rates(fx)
     rows = []
     for b in bars:
@@ -96,7 +95,7 @@ def _convert(coin: str, quote: str, bars: list[_readers.PriceBar], fx: list[_fx.
         rows.append(CryptoBar(**same, date=b.date, route="crossed", quote_date=quote_date,
                               open=None if rate_open is None else _fxconv.times(b.open, rate_open), high=None, low=None,
                               close=None if rate_close is None else _fxconv.times(b.close, rate_close),
-                              volume_usd=b.volume, vwap=None))
+                              volume_usd=b.volume))
     return rows
 
 
@@ -104,7 +103,7 @@ async def crypto(base: str, start: dt.date, end: dt.date | None = None, quote: s
     """Daily prices of one coin from start to end (default: today in US/Eastern), oldest first. Source: FMP.
 
     base is a stored coin's code or one of NAMES, such as "BTC" or "bitcoin" (any case), or "ALL" for every stored
-    coin, ordered by code then date. quote is "USD" (the stored price, with high, low and VWAP) or any currency
+    coin, ordered by code then date. quote is "USD" (the stored price, with high and low) or any currency
     forex() can price: the USD price is then multiplied by forex("USD", quote), carrying the latest earlier rate over
     days the pair has no bar, weekends included, for at most 7 days (a later day keeps its row with open and close
     None, and a warning). Days before the pair's first rate are skipped. A bad code raises ValueError.
