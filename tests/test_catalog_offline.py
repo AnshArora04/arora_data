@@ -54,16 +54,17 @@ def no_connect(monkeypatch):
     monkeypatch.setattr(catalog, "connection", fail)
 
 
-@pytest.mark.parametrize("user", ["postgres", "postgres.abc", "readonly_user_x", "other.readonly_user"])
+@pytest.mark.parametrize("user", ["postgres", "postgres.abc", "readonly_user_x", "other.readonly_user", "site_reader_x",
+                                  "other.site_reader", ""])
 def test_dsn_refuses_other_users_without_leaking_it(tmp_path, monkeypatch, user):
     write_env(tmp_path, monkeypatch, f"postgresql://{user}:s3cret@host:6543/postgres")
     with pytest.raises(RuntimeError) as err:
         _db._dsn()
-    assert "s3cret" not in str(err.value) and user not in str(err.value)
+    assert str(err.value) == "ARORA_READONLY_DSN must log in as readonly_user or site_reader"
 
 
-@pytest.mark.parametrize("user", ["readonly_user", "readonly_user.abc"])
-def test_dsn_accepts_readonly_user(tmp_path, monkeypatch, user):
+@pytest.mark.parametrize("user", ["readonly_user", "readonly_user.abc", "site_reader", "site_reader.abc"])
+def test_dsn_accepts_the_2_logins(tmp_path, monkeypatch, user):
     dsn = f"postgresql://{user}:pw@host:6543/postgres"
     write_env(tmp_path, monkeypatch, dsn)
     assert _db._dsn() == dsn
@@ -108,7 +109,7 @@ def test_a_bad_port_raises_without_its_text_and_is_not_cached(tmp_path, monkeypa
     assert "s3cret" not in "".join(traceback.format_exception(asyncio.run(main()))) and not _db._pools
 
 
-def test_dsn_of_the_environment_must_be_readonly_user_too(tmp_path, monkeypatch):
+def test_dsn_of_the_environment_must_be_a_read_only_login_too(tmp_path, monkeypatch):
     write_env(tmp_path, monkeypatch, "postgresql://readonly_user:pw@host:6543/postgres")
     monkeypatch.setenv("ARORA_READONLY_DSN", "postgresql://postgres:s3cret@host:6543/postgres")
     with pytest.raises(RuntimeError, match="must log in as readonly_user") as err:

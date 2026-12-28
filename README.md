@@ -227,8 +227,9 @@ the stored tenors, and `cubic_par` can overshoot between them.
 
 ## Design
 
-- **Read-only by construction.** The only way into the database is `readonly_user`, through the transaction pooler,
-  inside read-only transactions. The library refuses to connect under any other user.
+- **Read-only by construction.** The only way into the database is `readonly_user` or `site_reader` (a login that can read
+  only some tables), through the transaction pooler, inside read-only transactions. The library refuses to connect
+  under any other user.
 - **Edition in force.** The Damodaran functions return the edition in force on a given date (`on=`), at its newest
   revision unless an earlier one is pinned with `revision=`. The newest revision can be one first seen after `on`,
   so this is not an as-known-then view.

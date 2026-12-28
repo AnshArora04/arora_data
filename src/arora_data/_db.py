@@ -1,4 +1,4 @@
-"""The one way into the database: readonly_user, read-only transactions, index-backed queries."""
+"""The one way into the database: a read-only login, read-only transactions, index-backed queries."""
 from __future__ import annotations
 
 import asyncio
@@ -15,6 +15,7 @@ from dotenv import dotenv_values
 ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 # shortcut: 5 is a guess that keeps us small next to the ingest jobs, raise it once readonly_user's limit is measured.
 POOL_SIZE = 5
+_LOGINS = ("readonly_user", "site_reader")  # site_reader is a login that can read only some tables
 CLOSE_TIMEOUT = 10  # seconds a graceful pool close may take before its connections are dropped
 
 # One pool per event loop, because a pool only works on the loop that made it. Each value is a task, so callers that
@@ -35,13 +36,13 @@ def _dsn() -> str:
     dsn = _found_dsn()
     if not dsn:
         raise RuntimeError(f"ARORA_READONLY_DSN is not set in the environment or in {ENV_PATH}")
-    # The pooler's username form is readonly_user.<project-ref>.
+    # The pooler's username form is <login>.<project-ref>.
     try:
         username = urlsplit(dsn).username or ""
     except ValueError:
         raise RuntimeError(_BAD_ADDRESS) from None
-    if username.split(".")[0] != "readonly_user":
-        raise RuntimeError("ARORA_READONLY_DSN must log in as readonly_user")
+    if username.split(".")[0] not in _LOGINS:
+        raise RuntimeError(f"ARORA_READONLY_DSN must log in as {' or '.join(_LOGINS)}")
     return dsn
 
 

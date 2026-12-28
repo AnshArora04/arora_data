@@ -11,7 +11,11 @@ SRC = ROOT / "src" / "arora_data"
 
 # (file, line as written, its broken replacement)
 MUTATIONS = [
-    ("_db.py", 'if username.split(".")[0] != "readonly_user":', "if False:"),
+    ("_db.py", 'if username.split(".")[0] not in _LOGINS:', "if False:"),
+    ("_db.py", 'username.split(".")[0] not in', "username not in"),
+    ("_db.py", 'if username.split(".")[0] not in _LOGINS:', "if not username.startswith(_LOGINS):"),
+    ("_db.py", '("readonly_user", "site_reader")', '("readonly_user",)'),
+    ("_db.py", '("readonly_user", "site_reader")', '("site_reader",)'),
     ("_db.py", 'os.environ.get("ARORA_READONLY_DSN") or dotenv_values', "dotenv_values"),
     ("_db.py", 'os.environ.get("ARORA_READONLY_DSN") or dotenv_values(ENV_PATH).get("ARORA_READONLY_DSN")',
      'os.environ.get("ARORA_READONLY_DSN", dotenv_values(ENV_PATH).get("ARORA_READONLY_DSN"))'),
