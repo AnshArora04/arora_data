@@ -1,7 +1,7 @@
-"""Synthetic stand-ins for the FMP tables of the market schema, so their notebooks can be published without FMP data.
+"""Synthetic stand-in for the FMP table market.daily_prices, so its notebook can be published without FMP data.
 
 use() points stock() at made-up daily bars. Each ticker of TICKERS gets a seeded random walk near 100 on weekdays from
-1990-01-02, thus a value is the same on every call. Each ticker has a made-up 4:1 split on 2020-06-15 (the raw prices
+1990-01-02 (not on 25 December and 1 January), thus a value is the same on every call. Each ticker has a made-up 4:1 split on 2020-06-15 (the raw prices
 before it are 4 times higher) and a made-up dividend of 0.5 % of the price on each quarter end. The factors follow the
 rules of market.daily_prices: split_factor and total_return_factor are 1 on the newest bar. Nothing here is FMP data,
 and only the read of the function is replaced: its code runs unchanged.
@@ -32,6 +32,7 @@ FIRST, SPLIT = dt.date(1990, 1, 2), dt.date(2020, 6, 15)
 FX_FIRST, PAIRS = dt.date(2000, 1, 3), {"EURUSD"}
 _QUARTER_ENDS = {(3, 31), (6, 30), (9, 30), (12, 31)}
 SATURDAY = 5
+CLOSED = {(1, 1), (12, 25)}  # month and day: no made-up bar on these holidays
 
 
 def _dec(x: float) -> Decimal:
@@ -40,7 +41,8 @@ def _dec(x: float) -> Decimal:
 
 @cache
 def _bars(ticker: str) -> tuple[dict, ...]:
-    days = [d for d in (FIRST + dt.timedelta(i) for i in range((today_et() - FIRST).days)) if d.weekday() < SATURDAY]
+    days = [d for d in (FIRST + dt.timedelta(i) for i in range((today_et() - FIRST).days))
+            if d.weekday() < SATURDAY and (d.month, d.day) not in CLOSED]
     rng = random.Random(f"market.daily_prices/{ticker}")  # noqa: S311 - made-up prices, not security
     x, rows = 0.0, []  # x is log(split-adjusted price / 100), pulled back toward 0
     for day in days:

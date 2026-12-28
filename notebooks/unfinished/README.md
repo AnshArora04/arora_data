@@ -4,7 +4,7 @@ This folder holds the notebooks of functions that are not finished. The function
 but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each notebook is
 in the folder of the prod schema of its table: `indicators/` (usa_census, dbnomics and usa_ici), `panels/` (cftc_cot and
 cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_etf_holdings)
-and `ownership/` (usa_institutional_holdings), `market/` (stock, dividends,
+and `ownership/` (usa_institutional_holdings), `market/` (dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
 owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 10
@@ -554,32 +554,6 @@ code and the offline tests are in P5 (no SEC call). Test fixture: the real main 
 show the company (the same limit as `usa_current_reports()`, which gives a warning).
 
 **5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. Text only, no amounts.
-
-**6. Human check:**
-
-## stock(): market/function_stock.ipynb
-
-The bars as the table stores them (raw), with the 2 adjustment factors of FMP. quote (integration wave 1): open and
-close in another currency with forex(); a bar before the first rate, or with no rate in the 7 days up to it, stays
-with no prices and a warning (operator decisions of 2026-12-20). The synthetic data has one made-up pair, EURUSD from 2000-01-03.
-
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_proof.md` (PASS on values, row
-counts, order and a 10:1 split, 2026-12-20). 2 data gaps for Control: D1a, the history from 1990 is only for the
-tickers of the P3 backfill plan (47 active tickers start in 2026-10 to 12, 165 delisted tickers have no bar); D1b, 21
-active tickers start years after `price_history`, because the raw FMP series starts there. Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 15 (a proposal of Coverage). Open (Backend): D1a, the active
-tickers with a short history and the delisted tickers with no bar.
-
-**2. Backend clean:** [ ] open: a ticker that enters the price universe later gets no history (only the nightly 7
-days); one renamed ticker has its history under the old symbol (re-proof of 2026-12-21, U2: Control decides).
-
-**3. Coverage proof:** [ ] a new proof after the load.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the open items of 1 to 3.
-
-**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote`). Does not use `splits()` or
-`dividends()`: the factors come from the FMP price series and must not be mixed.
 
 **6. Human check:**
 
@@ -1605,6 +1579,35 @@ internal) and on real data (2026-12-23, also with a list of tickers); the docstr
 **5. Reuse check:** [x] uses `_readers`. The values are share ratios: no amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-25
+
+### stock(): function_stock.ipynb
+
+The bars as the table stores them (raw), with the 2 adjustment factors of FMP and the corrections of the main repo. quote:
+open and close in another currency with forex(); a bar before the first rate, or with no rate in the 7 days up to it, stays
+with no prices and a warning (operator decisions of 2026-12-20). The known limits, each count with its date, are in the
+docstring of the module and in the notebook.
+
+**1. Desired coverage:** [ ] open: 2 limits for the operator to accept. Most delisted tickers have no bar, and the raw series of
+22 active tickers starts late, because FMP has no older raw bars. The histories from 1990 of the other active tickers are
+loaded (2026-12-24). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 15 (a proposal of Coverage).
+
+**2. Backend clean:** [ ] open: the known limits are for the operator to accept. 2 points of the main repo are open:
+- The guard on the nightly reload is not live (error log 884 and 886). Until then, a wrong change of FMP can go into the
+  table.
+- More corrections of splits and dividends come later. The error counts in the docstring are of 2026-12-28.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/stock_proof/RESULT_today.md` (2026-12-28): PASS for the function, 199
+tickers with their full history and all 11 fields, 0 differences to the table. Its corrections of the text are in.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal) and on real data; the docstring states the facts of 2026-12-28.
+
+**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote`). Does not use `splits()` or
+`dividends()`: the factors come from the FMP price series and must not be mixed.
+
+**6. Human check:** [ ] open
+
+**7. Its functions are finished:** [x] `forex()` is finished.
 
 ### usa_filings() and usa_filings_series(): function_usa_filings.ipynb
 

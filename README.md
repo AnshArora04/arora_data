@@ -83,7 +83,7 @@ ones `arora_data` reads (all 13 tables of `indicators`); a dashed border means i
 flowchart LR
   subgraph PR["Prices"]
     direction TB
-    market["<b>market</b><br/>13 tables · 38.1M rows, without international_prices<br/>stocks, dividends, splits, sector data<br/><i>splits(); stock(), industry_pe_history() and more (unfinished)</i>"]
+    market["<b>market</b><br/>13 tables · 38.1M rows, without international_prices<br/>stocks, dividends, splits, sector data<br/><i>stock(), splits(); industry_pe_history() and more (unfinished)</i>"]
     equity_indexes["<b>equity_indexes</b><br/>1 table · 0.5M rows<br/><i>index()</i>"]
     forex["<b>forex</b><br/>1 table · 1.0M rows<br/><i>forex()</i>"]
     commodities["<b>commodities</b><br/>1 table · 0.4M rows<br/><i>commodities()</i>"]
@@ -158,7 +158,7 @@ pydantic models, and `arora_data.frames.to_df` turns a list of them into a Polar
 | `usa_filing_numbers(ticker, tag=None, taxonomy=None, quote=None)` | The numbers that one company tagged in its SEC filings (XBRL facts), from the SEC companyfacts JSON at call time (set `ARORA_SEC_USER_AGENT`, below): one row for each reported value of the standard taxonomies (`us-gaap`, `ifrs-full`, `dei` and others), with the unit, the period, the exact value, the accession, the form and the filed date. A value that a later filing repeats is a row again with that accession, so the first-reported value stays (point-in-time use). With `quote` (such as "EUR"), `quote_value` has each amount at the closing rate of the last day of its period, and `value` stays as filed. No segments and no custom tags. One SEC call for each company. A company with no XBRL filing at SEC raises `ValueError` |
 | `usa_current_reports(ticker, start, end=None, items=None, exhibits=True)` | The text of the SEC Forms 8-K and 8-K/A of one company, from SEC EDGAR at call time (set `ARORA_SEC_USER_AGENT`, below): one row for each item of the report (code `2.02`, the heading, the text) and one row for each EX-99 exhibit (the press release). The filing list and the item codes come from `filings.filings`, so the `items` filter sends no SEC call. About 3 SEC calls for each filing (1 with `exhibits=False`); the disk cache makes the next call fast. When the headings of a report do not give its item codes, the report is one row with code None and a warning. An old 8-K with no header page at SEC (or a header page that stays busy after the retries) gives its items only (50 of 100 filings in a test, all from April 2014 or before); a stored link that SEC does not serve now reads the full submission text; a paper filing, or a filing with no file at SEC, gives no row (a warning with the accession each). When the filings have more than one CIK (a new CIK, or another company with the same ticker), a warning names the CIKs. A filing that a cleaning rule refuses raises `ValueError` with the rule id and the accession |
 | `usa_report_sections(ticker, start, end=None, form="10-K", sections=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). The narrative sections of the SEC Forms 10-K and 10-Q of one company, from SEC EDGAR at call time (set `ARORA_SEC_USER_AGENT`, below): for a 10-K (and a 10-K405, until 2003) the Items 1 (business), 1A (risk factors), 1C (cybersecurity), 7 (MD&A) and 7A (market risk); for a 10-Q Part I Item 2 (MD&A) and Part II Item 1A (risk factors). One row for each section, with the heading and the text. One SEC call for each report (2 more when an item refers to the annual report, Exhibit 13); the disk cache makes the next call fast. A section that a report does not have gives no row and a warning; a paper filing gives no row and a warning. A report that a rule refuses raises `ValueError` with the rule id and the accession |
-| `stock(ticker, start, end=None, quote=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP daily stock bars as traded (raw open, high, low, close and volume), with `split_factor` and `total_return_factor` for split-adjusted and total-return prices (relative to the newest bar). From 1990. One ticker or a list of tickers per call (one query), in any case and spacing ("BRK.B" is "BRK-B"). With `quote="EUR"` (any currency that `forex()` can price), open and close are converted with the rate of the day or the latest earlier rate, and high and low are None; the rate of a day is at most 7 days old, and a bar with no such rate has no prices and a warning. An unknown ticker raises `ValueError`; in a list with known tickers it gives a warning. FMP data is for internal use only: the public outputs are synthetic |
+| `stock(ticker, start, end=None, quote=None)` | FMP daily stock bars as traded (raw open, high, low, close and volume), with `split_factor` and `total_return_factor` for split-adjusted and total-return prices (relative to the newest bar). From 1990. Some returns and raw prices of FMP are wrong: read the known limits in the notebook. One ticker or a list of tickers per call (one query), in any case and spacing ("BRK.B" is "BRK-B"). With `quote="EUR"` (any currency that `forex()` can price), open and close are converted with the rate of the day or the latest earlier rate, and high and low are None; the rate of a day is at most 7 days old, and a bar with no such rate has no prices and a warning. An unknown ticker raises `ValueError`; in a list with known tickers it gives a warning. FMP data is for internal use only: the public outputs are synthetic |
 | `dividends(ticker, start=None, end=None, quote=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP dividends of one stock by ex-date: the amount per share, the amount adjusted for later splits, the record, payment and declaration dates, the yield and FMP's frequency label. Declared dividends have future ex-dates. `quote="EUR"` gives the amounts in another currency; a dividend that the price does not show has no amount then. FMP data is for internal use only: the public outputs are synthetic |
 | `splits(ticker, start=None, end=None)` | FMP stock splits of one stock or a list of stocks: numerator new shares for denominator old shares (a reverse split has numerator < denominator), from 1930. FMP also lists some spin-offs as a split near 1. FMP data is for internal use only: the public outputs are synthetic |
 | `sector_pe(sector, start, end=None, exchange=None)`, `sector_performance(sector, start, end=None, exchange=None)` | **UNFINISHED** (see `notebooks/unfinished/README.md`). FMP daily P/E and daily average price change (in percent) of each of 11 stock sectors (`SECTORS`) on NASDAQ, NYSE and AMEX, from 1999-12. One sector per call, in any case and spacing; filter by exchange. FMP data is for internal use only: the public outputs are synthetic |
@@ -261,21 +261,20 @@ The tests have three layers:
 returns. `notebooks/unfinished/` holds the notebooks of functions that are not finished, with the reason in its
 README. They are in one folder for each prod schema of their table, for example `notebooks/unfinished/indicators/`.
 
-The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA, DBnomics (unfinished), Census
-(unfinished), CFTC COT (unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced
-notebooks (forex, commodities, crypto, index, splits, analyst_grades, grades_historical, stock_list, actively_trading,
-usa_beneficial_ownership, usa_mergers_acquisitions, usa_treasury and usa_treasury_curve) and the ICI notebook (unfinished) show synthetic data: the
-terms of FMP and ICI don't allow displaying their data publicly, so their outputs
-come from made-up data in `notebooks/_synthetic.py` (for splits, the grades functions, stock_list,
-actively_trading, usa_mergers_acquisitions and usa_beneficial_ownership, `_synthetic_splits.py`, `_synthetic_grades.py`,
-`_synthetic_stock_list.py`, `_synthetic_actively_trading.py`, `_synthetic_mergers.py` and
-`_synthetic_usa_beneficial_ownership.py` in the same folder), run through the
-functions' own, unchanged code. The usa_industry notebook also shows made-up data (`_synthetic_usa_industry.py`),
-but its real data is public SEC data. The owners of 27 FRED
-series (for example the ICE BofA bond indexes and S&P CoreLogic Case-Shiller) hold their copyright, thus the FRED
-notebook shows made-up values for them (`FRED_COPYRIGHTED` in `notebooks/_synthetic.py`). The other FRED series are
-in the public domain and stay real. The Damodaran sovereign_rating and sovereign_spread notebooks show made-up
-values in 2 columns: `moodys_rating` and `prs_score`. Damodaran's file repeats these third-party values, but the
+The FRED, BLS, BEA, New York Fed, Treasury fiscal, OFR, EIA, USDA, DBnomics (unfinished), Census (unfinished), CFTC COT
+(unfinished) and Damodaran notebooks show real data, run against production. The FMP-sourced notebooks (forex,
+commodities, crypto, index, stock, splits, analyst_grades, grades_historical, stock_list, actively_trading,
+usa_beneficial_ownership, usa_mergers_acquisitions, usa_treasury and usa_treasury_curve) and the ICI notebook
+(unfinished) show synthetic data: the terms of FMP and ICI don't allow displaying their data publicly, so their outputs
+come from made-up data in `notebooks/_synthetic.py` (for stock, splits, the grades functions, stock_list,
+actively_trading, usa_mergers_acquisitions and usa_beneficial_ownership, `_synthetic_stock.py`, `_synthetic_splits.py`,
+`_synthetic_grades.py`, `_synthetic_stock_list.py`, `_synthetic_actively_trading.py`, `_synthetic_mergers.py` and
+`_synthetic_usa_beneficial_ownership.py` in the same folder), run through the functions' own, unchanged code. The
+usa_industry notebook also shows made-up data (`_synthetic_usa_industry.py`), but its real data is public SEC data. The
+owners of 27 FRED series (for example the ICE BofA bond indexes and S&P CoreLogic Case-Shiller) hold their copyright,
+thus the FRED notebook shows made-up values for them (`FRED_COPYRIGHTED` in `notebooks/_synthetic.py`). The other FRED
+series are in the public domain and stay real. The Damodaran sovereign_rating and sovereign_spread notebooks show
+made-up values in 2 columns: `moodys_rating` and `prs_score`. Damodaran's file repeats these third-party values, but the
 Moody's terms forbid the republication of its ratings, and the PRS Group sells its scores. His own values stay real.
 An internal run with `ARORA_REAL_DATA=1` reads the real data, and `tests/test_notebooks_offline.py` fails if such a
 run is saved.

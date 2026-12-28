@@ -13,13 +13,16 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import sys
 import warnings
 from decimal import Decimal
-
-import _synthetic_stock
+from pathlib import Path
 
 from arora_data import _db, _readers, dividends, forex
 from arora_data.dates import today_et
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))  # _synthetic_stock.py is in notebooks/
+import _synthetic_stock  # noqa: E402  # pyright: ignore[reportMissingImports] (on sys.path at run time)
 
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."

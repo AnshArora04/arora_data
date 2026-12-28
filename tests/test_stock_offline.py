@@ -133,12 +133,14 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
                       (warnings, "formatwarning")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "market"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks"))
     import _synthetic_stock  # pyright: ignore[reportMissingImports] (on sys.path at run time)
 
     _synthetic_stock.use()
     bars = asyncio.run(stock.stock("aapl", date(2020, 6, 11), date(2020, 6, 16)))
     assert [b.date for b in bars] == [date(2020, 6, 11), date(2020, 6, 12), date(2020, 6, 15), date(2020, 6, 16)]
+    assert not [b for b in asyncio.run(stock.stock("AAPL", date(2019, 12, 25), date(2020, 1, 1)))
+                if (b.date.month, b.date.day) in {(12, 25), (1, 1)}]  # the market is closed
     before, after = bars[1], bars[2]
     assert (before.split_factor, after.split_factor) == (Decimal("0.25"), 1)
     assert before.close is not None and after.close is not None  # no quote: the stored prices
@@ -228,7 +230,7 @@ def test_synthetic_stock_has_a_eur_quote_from_2000(monkeypatch):
                       (warnings, "formatwarning")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks" / "unfinished" / "market"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "notebooks"))
     import _synthetic_stock  # pyright: ignore[reportMissingImports] (on sys.path at run time)
 
     _synthetic_stock.use()

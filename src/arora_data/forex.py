@@ -123,6 +123,10 @@ async def forex(base: str, quote: str, start: dt.date, end: dt.date | None = Non
     through its two USD pairs, which gives open and close only; a currency with no stored USD pair (gold, silver, retired currencies) raises
     ValueError. base and quote both "ALL" returns every pair of stored currencies once: stored pairs the way
     they are stored, the rest crossed with the codes in alphabetical order. Each stored symbol is read once.
+
+    On 25 December and 1 January the market is almost closed, but FMP sends a bar. Do not use its open, high, low and
+    volume: some repeat the day before, and some highs and lows are several percent away from the days on both sides.
+    The close is a thin quote and can be wrong too. A function that converts to another currency uses this close.
     """
     base, quote = base.upper(), quote.upper()
     end = end or today_et()

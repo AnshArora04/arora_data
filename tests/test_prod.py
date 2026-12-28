@@ -1703,9 +1703,16 @@ def test_stock_in_eur_is_the_usd_price_times_the_forex_rate_of_the_day_or_the_ca
         assert (b.volume, b.split_factor, b.currency) == (usd[b.date].volume, usd[b.date].split_factor, "USD")
 
 
-def test_stock_newest_bar_has_both_factors_1_and_an_unknown_ticker_raises():
+def test_stock_newest_bar_has_a_split_factor_of_1_and_a_return_factor_of_1_or_the_next_dividend_and_an_unknown_ticker_raises():
     bars = sync._sync(stock.stock)("AAPL", today_et() - timedelta(days=10))
-    assert bars and (bars[-1].split_factor, bars[-1].total_return_factor) == (1, 1)
+    assert bars and bars[-1].split_factor == 1
+    newest = bars[-1]
+    assert newest.close is not None  # no quote: the stored price
+    # 1, or lower by the next dividend: FMP can put it into the factor before the bar of its ex-date is there.
+    coming = query("SELECT dividend FROM market.dividends WHERE ticker = 'AAPL' AND ex_date > $1 ORDER BY ex_date LIMIT 1",
+                   newest.date)
+    right = [Decimal(1), *(1 - r["dividend"] / newest.close for r in coming)]
+    assert min(abs(newest.total_return_factor - x) for x in right) < Decimal("0.0001"), "the newest factor is not right"
     with pytest.raises(ValueError, match="market.daily_prices has no ticker 'ZZZZQ'"):
         sync._sync(stock.stock)("ZZZZQ", date(2026, 1, 1))
 

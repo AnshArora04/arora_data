@@ -959,7 +959,7 @@ MUTATIONS = [
     ("_sec.py", " or not value.isascii():", ":"),
     ("_sec.py", 'if not _URL.fullmatch(url) or {".", ".."} & set(url.split("/")):', "if False:"),
     ("_sec.py", ' or {".", ".."} & set(url.split("/")):', ":"),
-    ("_sec.py", "        return None  # T3", "        return super().redirect_request(*args, **kwargs)"),
+    ("_sec.py", "        return None  # T3", "        return super().redirect_request(*args, **kwargs)  # T3"),
     ("_sec.py", "    if status in _REDIRECTS:", "    if False:"),
     ("_sec.py", "_gate.next = start + 1 / _RATE", "_gate.next = start"),
     ("_sec.py", "        _slot_sleep(_slot())", "        _slot()"),
@@ -1276,7 +1276,7 @@ MUTATIONS = [
     ("current.py", 'if paper := [r["accession_number"] for r in rows if r["url"].endswith(".paper")]:', "if False:"),
     ("current.py", 'return [r for r in rows if not r["url"].endswith(".paper")]', "return rows"),
     ("current.py", 'if len(ciks := sorted({r["cik"] for r in rows})) > 1:', "if len(ciks := []) > 1:"),
-    ("current.py", '        warnings.warn(f"E3 {acc}: SEC has no filing header', '        (f"E3 {acc}: SEC has no filing header'),
+    ("current.py", '        warnings.warn(f"E3 {acc}: SEC has no filing header', '        dict(text=f"E3 {acc}: SEC has no filing header'),
     ("current.py", 'this filing", stacklevel=2)\n        return parts\n', 'this filing", stacklevel=2)\n'),
     ("current.py", "    rows = _documents([r for r in", "    rows = ([r for r in"),
     ("sections.py", '_READ = {"10-K": ["10-K", "10-K405"]}', '_READ = {"10-K": ["10-K"]}'),
@@ -1286,12 +1286,12 @@ MUTATIONS = [
     ("current.py", 'dict.fromkeys([_document(row), f"{acc}.txt"])', "[_document(row)]"),
     ("current.py", 'dict.fromkeys([_document(row), f"{acc}.txt"])', 'list([_document(row), f"{acc}.txt"])'),
     ("current.py", "        except _sec.SecNotFound:\n            continue\n", "        except _sec.SecBlocked:\n            continue\n"),
-    ("current.py", '    warnings.warn(f"E5 {acc}: SEC has no file', '    (f"E5 {acc}: SEC has no file'),
+    ("current.py", '    warnings.warn(f"E5 {acc}: SEC has no file', '    dict(text=f"E5 {acc}: SEC has no file'),
     ("current.py", "    if (main := await _main(row)) is None:\n        return []\n", '    main = await _main(row) or ""\n'),
     ("current.py", "    except _sec.SecUnavailable:  # T5 or T9", "    except _sec.SecBlocked:  # T5 or T9"),
     ("current.py", "        except _sec.SecNotFound:\n            continue\n", "        except _sec.SecError:\n            continue\n"),
     ("current.py", "    except _sec.SecUnavailable:  # T5 or T9", "    except _sec.SecError:  # T5 or T9"),
-    ("current.py", '        warnings.warn(f"E3 {acc}: SEC was busy', '        (f"E3 {acc}: SEC was busy'),
+    ("current.py", '        warnings.warn(f"E3 {acc}: SEC was busy', '        dict(text=f"E3 {acc}: SEC was busy'),
     ("sections.py", "    if (text := await current._main(row)) is None:  # E5", "    if (text := await current._main(row) or '') is None:  # E5"),
     ("sections.py", "    if missing := sorted(", "    if False and sorted("),
     ("sections.py", "        good = all(isinstance(s, str) and s.strip().upper() in scope for s in sections)",
@@ -1340,10 +1340,11 @@ MUTATIONS = [
     ("stock.py", "quote=quote, quote_date=day))", "quote=quote, quote_date=None))"),
     ("stock.py", "    if early:\n", "    if False:\n"),
     ("stock.py", "_fxconv.read_rates({r[\"currency\"] for r in rows}, quote, start, end)", "_fxconv.read_rates({r[\"currency\"] for r in rows}, quote, end, end)"),
-    ("../../notebooks/unfinished/market/_synthetic_stock.py", "    forex._stored = _fx_stored\n", ""),
-    ("../../notebooks/unfinished/market/_synthetic_stock.py", "    _readers._read_prices = _fx_read\n", ""),
-    ("../../notebooks/unfinished/market/_synthetic_stock.py", "FX_FIRST, PAIRS = dt.date(2000, 1, 3)", "FX_FIRST, PAIRS = dt.date(1999, 1, 4)"),
-    ("../../notebooks/unfinished/market/_synthetic_stock.py", 'if table != "forex.prices" or symbol not in PAIRS:', "if False:"),
+    ("../../notebooks/_synthetic_stock.py", "    forex._stored = _fx_stored\n", ""),
+    ("../../notebooks/_synthetic_stock.py", "    _readers._read_prices = _fx_read\n", ""),
+    ("../../notebooks/_synthetic_stock.py", "FX_FIRST, PAIRS = dt.date(2000, 1, 3)", "FX_FIRST, PAIRS = dt.date(1999, 1, 4)"),
+    ("../../notebooks/_synthetic_stock.py", 'if table != "forex.prices" or symbol not in PAIRS:', "if False:"),
+    ("../../notebooks/_synthetic_stock.py", " and (d.month, d.day) not in CLOSED]", "]"),
     # market (Functions market): dividends().
     ("dividends.py", 'key = _ticker(ticker) or ""', 'key = ticker or ""'),
     ("dividends.py", 'quote = await _fxconv.check_quote(quote, "amounts")', "quote = quote"),
@@ -1525,7 +1526,7 @@ MUTATIONS = [
     ("statements.py", '_SHARES = {"weighted_average_shs_out", "shares_diluted"}', '_SHARES = {"weighted_average_shs_out"}'),
     ("statements.py", "info.annotation == Decimal | None and", "info.annotation is not None and"),
     ("statements.py", 'columns = ", ".join(f for f in model.model_fields if f not in _fxconv.ADDED)', 'columns = ", ".join(model.model_fields)'),
-    ("statements.py", '        return [{**r, "quote": None, "quote_date": None} for r in rows]\n', ""),
+    ("statements.py", '        return [{**r, "quote": None, "quote_date": None} for r in rows]\n', "        pass\n"),
     ("statements.py", '" ORDER BY period_end_date, fiscal_year, fiscal_quarter")', '" ORDER BY fiscal_year, fiscal_quarter")'),
     ("statements.py", '_BALANCE_SQL = _sql("fundamentals.balance_sheets"', '_BALANCE_SQL = _sql("fundamentals.cash_flow_statements"'),
     ("statements.py", 'income_statements(ticker: str, period: Period = "annual",', 'income_statements(ticker: str, period: Period = "quarterly",'),
@@ -2020,7 +2021,7 @@ MUTATIONS = [
     ('usa_beneficial_ownership.py', 'for number, r in keyed if number}', 'for number, r in keyed}'),
     ('usa_beneficial_ownership.py', 'if copy in seen or (number is None and report(r) in numbered):', 'if copy in seen:'),
     ('usa_beneficial_ownership.py', 'if copy in seen or (number is None and report(r) in numbered):', 'if number is None and report(r) in numbered:'),
-    ('usa_beneficial_ownership.py', 'copy = (number or r["url"], *(v', 'copy = (*(v'),
+    ('usa_beneficial_ownership.py', 'copy = (number or r["url"], *(v', 'copy = (0, *(v'),
     ("congress.py", "WHERE symbol = ANY($1) AND transaction_date >= $2 AND transaction_date <= $3\n ORDER BY transaction_date, last_name, first_name, symbol, asset_description, transaction_hash", "WHERE symbol = ANY($1) AND transaction_date >= $2 AND transaction_date <= $3\n ORDER BY transaction_date, last_name, first_name, symbol, asset_description"),
     ("congress.py", "WHERE transaction_date >= $1 AND transaction_date <= $2\n ORDER BY transaction_date, last_name, first_name, symbol, asset_description, transaction_hash", "WHERE transaction_date >= $1 AND transaction_date <= $2\n ORDER BY transaction_date, last_name, first_name, symbol, asset_description"),
     ("fmp_insider.py", "url, security_name, transaction_hash\n", "url, security_name\n"),
@@ -2185,7 +2186,8 @@ def main() -> int:
                 source = path.read_text()
                 if source.count(old) != 1:
                     raise SystemExit(f"mutation target not unique or missing: {old!r}")
-                path.write_text(source.replace(old, new))
+                compile(mutant := source.replace(old, new), name, "exec")  # a mutant with a syntax error proves nothing
+                path.write_text(mutant)
                 caught = not tests_pass()
             finally:
                 shutil.copy2(snapshot, path)
