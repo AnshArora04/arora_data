@@ -225,6 +225,16 @@ async def usa_current_reports(ticker: str, start: dt.date, end: dt.date | None =
     raises ValueError with the rule id and the accession. A filing whose headings are not its item codes gives one
     row with code None and a warning (rule E2). An old 8-K with no header page at SEC gives its items only, and a paper
     filing gives no row: each gives a warning with the accession.
+
+    Known limits, from a test of 100 filings over the full history of 10 companies (2026-12-20):
+    - 50 filings, all from April 2014 or before, have no header page at SEC: they give no exhibit rows.
+    - The headings give the item codes in 95 of 98 filings. The other 3 give one row with code None.
+    - 2 filings stopped the call then: SEC did not serve the stored link of one, and stayed busy for the header page of the
+      other. Now the first case reads the full submission text, and the second gives the items only, with a warning.
+
+    When a ticker goes to another company, the filings of both companies can come under it, and a row does not show the
+    company. When the filings of the call have more than one CIK, one warning names the CIKs: this can be one company
+    with a new CIK or 2 companies. usa_filings() gives the CIK of each accession number.
     """
     end = end or today_et()
     _readers._check_range(start, end)
@@ -237,6 +247,10 @@ async def usa_current_reports(ticker: str, start: dt.date, end: dt.date | None =
     company = await usa_industry.usa_industry(ticker)
     rows = _documents([r for r in await usa_filings._filings(company.ticker, start, end, _FORMS)
                        if asked is None or asked & set(r["items"] or [])])
+    if len(ciks := sorted({r["cik"] for r in rows})) > 1:
+        warnings.warn(f"the filings of {company.ticker} have {len(ciks)} CIKs ({', '.join(ciks)}): one company with a "
+                      "new CIK, or different companies; usa_filings() gives the CIK of each accession number",
+                      stacklevel=2)
 
     # 4 = the open calls of _sec: no filing waits in a thread, thus after a refusal no more call starts (Q5).
     gate = asyncio.Semaphore(4)

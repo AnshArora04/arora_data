@@ -224,6 +224,35 @@ def test_a_paper_filing_gives_no_row_and_a_warning_with_the_accession(db, sec):
     assert [c[0] for c in sec.calls] == [MAIN, HDR, EX99]
 
 
+def _add_other_cik(db, sec):
+    """A made-up 8-K of another CIK under the same ticker, with other item codes."""
+    acc, folder = "0000000042-26-000001", "https://www.sec.gov/Archives/edgar/data/42/000000004226000001"
+    db[1].append(_row(cik="0000000042", accession_number=acc, filed_date=dt.date(2026, 11, 5), items=["5.02"],
+                      url=f"{folder}/other.htm"))
+    sec.answers[f"{folder}/other.htm"] = [(200, {}, b"<p>Item 5.02 New director</p><p>Text.</p>")]
+    return acc
+
+
+def test_filings_of_2_ciks_give_all_rows_and_one_warning_with_the_ciks(db, sec):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # 1 CIK: no warning
+        one = reports(exhibits=False)
+    acc = _add_other_cik(db, sec)
+    with pytest.warns(UserWarning) as got:
+        rows = reports(exhibits=False)
+    assert [str(w.message) for w in got] == [
+        "the filings of AAPL have 2 CIKs (0000000042, 0000320193): one company with a new CIK, or different companies; "
+        "usa_filings() gives the CIK of each accession number"]
+    assert rows[:2] == one and [(r.accession_number, r.code, r.text) for r in rows[2:]] == [(acc, "5.02", "Text.")]
+
+
+def test_an_items_filter_that_leaves_one_cik_gives_no_warning(db, sec):
+    _add_other_cik(db, sec)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert {r.accession_number for r in reports(items=["2.02"], exhibits=False)} == {ACC}
+
+
 def test_e3_a_header_with_no_document_raises_and_is_not_cached(db, sec):
     sec.answers[HDR] = [(200, {}, b"<HTML><BODY>Access denied</BODY></HTML>")]
     with pytest.raises(ValueError, match=f"E3 {ACC}: the filing header lists no document"):

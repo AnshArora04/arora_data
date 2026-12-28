@@ -1597,19 +1597,22 @@ def test_industry_finds_a_ticker_of_sec_companies_with_no_filing():
         ("0002100848", "Versa Bancorp", "6029"), ("0002140859", "Talawar Tx Inc.", "2836")]
 
 
-# The fallback SQL and the empty table: no ticker reaches them on 2026-12-11, so the SQL runs on XOM and on an empty
+# The fallback SQL and the empty table: the SQL runs on XOM (a ticker that does not change soon) and on an empty
 # filings.sec_companies (its state before 2026-12-09).
-_NO_SEC_COMPANIES = "(SELECT NULL::text AS cik, NULL::text AS name, NULL::text AS sic WHERE false)"
+_NO_SEC_COMPANIES = ("(SELECT NULL::text AS cik, NULL::text AS name, NULL::text AS sic, NULL::text[] AS tickers"
+                     " WHERE false)")
 
 
 def test_industry_fallback_sql_takes_the_cik_of_the_latest_filing():
     xom = {"ticker": "XOM", "cik": "0002115436", "name": "ExxonMobil Holdings Corp", "sic_code": "2911",
-           "industry_title": "PETROLEUM REFINING", "office": "Office of Energy & Transportation", "loaded": True}
+           "industry_title": "PETROLEUM REFINING", "office": "Office of Energy & Transportation", "loaded": True,
+           "sec_tickers": ["XOM"]}
     assert [dict(r) for r in query(usa_industry._INDUSTRY_SQL, "XOM")] == [xom]
     sql = usa_industry._INDUSTRY_SQL.replace("filings.sec_companies", _NO_SEC_COMPANIES)
     assert sql != usa_industry._INDUSTRY_SQL
     assert [dict(r) for r in query(sql, "XOM")] == [
-        {**xom, "name": None, "sic_code": None, "industry_title": None, "office": None, "loaded": False}]
+        {**xom, "name": None, "sic_code": None, "industry_title": None, "office": None, "loaded": False,
+         "sec_tickers": None}]
 
 
 def test_industries_gives_no_company_counts_while_sec_companies_is_empty():

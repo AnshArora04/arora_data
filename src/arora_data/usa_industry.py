@@ -25,9 +25,9 @@ The functions give the rows as the tables store them, with these rules:
   2026-12-11). The poll does not read such a ticker (it is inactive, or SEC renamed it), thus the row does not come
   later.
 - The SEC gives no SIC code for some companies (its "" or "0000"): BDCs, closed-end funds and banks that file with
-  their bank regulator, for example PFBC. Then sic_code, industry_title and office are None, with no note. This SIC
-  is not available from the SEC. A code that is not in the SEC list gives a sic_code with no industry_title and no
-  office.
+  their bank regulator, for example PFBC. Then sic_code, industry_title and office are None, and no note says
+  this. This SIC is not available from the SEC. A code that is not in the SEC list gives a sic_code with no
+  industry_title and no office.
 - A few offices are two offices ("Office of Finance or Office of Crypto Assets") or "Multiple Offices", as the SEC
   writes them.
 """
@@ -51,7 +51,8 @@ SELECT i.sic_code, i.industry_title, i.office,
 # shortcut: no index on tickers, so each call reads all of filings.sec_companies (3,592 rows on 2026-12-11; 1 ms);
 # add a GIN index on tickers in the main repo if it loads all SEC filers. The highest CIK wins a shared ticker.
 _SEC_TICKER_SQL = """
-SELECT $1::text AS ticker, c.cik, c.name, c.sic AS sic_code, i.industry_title, i.office, true AS loaded
+SELECT $1::text AS ticker, c.cik, c.name, c.sic AS sic_code, i.industry_title, i.office, true AS loaded,
+       c.tickers AS sec_tickers
   FROM filings.sec_companies c
   LEFT JOIN filings.industry_classification i ON i.sic_code = c.sic AND i.source = 'edgar'
  WHERE $1 = ANY(c.tickers)
@@ -63,7 +64,8 @@ SELECT $1::text AS ticker, c.cik, c.name, c.sic AS sic_code, i.industry_title, i
 # The GROUP BY makes the planner use the ticker index. An ORDER BY filed_date LIMIT 1 walks the filed_date index of
 # the 1.9M rows until it finds the ticker. The ticker's rows (786 for AAPL) took 0.4 s with a cold cache on 2026-12-06.
 _INDUSTRY_SQL = """
-SELECT f.ticker, f.cik, c.name, c.sic AS sic_code, i.industry_title, i.office, c.cik IS NOT NULL AS loaded
+SELECT f.ticker, f.cik, c.name, c.sic AS sic_code, i.industry_title, i.office, c.cik IS NOT NULL AS loaded,
+       c.tickers AS sec_tickers
   FROM (SELECT ticker, cik FROM filings.filings WHERE ticker = $1
          GROUP BY ticker, cik ORDER BY max(filed_date) DESC, cik DESC LIMIT 1) f
   LEFT JOIN filings.sec_companies c ON c.cik = f.cik
@@ -98,7 +100,8 @@ async def usa_industries() -> list[Industry]:
 
     companies counts CIKs, not tickers: a company with 2 share classes counts once. The CIKs are those of the main
     repo's filings poll (3,526 with a SIC code on 2026-12-11), not all SEC filers. A CIK stays in the count after
-    its ticker leaves the poll. companies is None while filings.sec_companies has no rows.
+    its ticker leaves the poll: its SIC code is then the last code that the main repo read. On 2026-12-27, 21 CIKs
+    have only inactive tickers and 135 have no stored ticker. companies is None while filings.sec_companies has no rows.
     """
     return [Industry(**r) for r in await _read(_INDUSTRIES_SQL)]
 
@@ -110,12 +113,25 @@ async def usa_industry(ticker: str) -> CompanyIndustry:
     The CIK comes from the tickers of filings.sec_companies, else from the latest filing of the ticker in
     filings.filings. A ticker in neither table raises ValueError. When filings.sec_companies has no row for the CIK
     of the filing, the result has the CIK, no SIC code, and a note that says so. This is not an error.
+
+    When the row comes from a filing and the company has a stored row, the note says that the ticker can be old. It
+    names the tickers that the SEC lists for that company, or it says that none is stored. A usual reason is a new
+    ticker of the company, or a share class or a warrant that stopped. The SIC code is the stored code of the company,
+    not its code at the time of the filing.
+
+    An active ETF has no answer and raises ValueError. When an ETF now uses the old ticker of a company, the result
+    can be that company, with the note. Some listed stocks also have no answer: some banks (possibly because
+    they report to a bank supervisor and not to the SEC; this is not proved), some foreign listings with no stored
+    filing, and some preferred shares with their own ticker.
     """
     key = _ticker(ticker)
     rows = await _read(_SEC_TICKER_SQL, key) or await _read(_INDUSTRY_SQL, key)
     if not rows:
         raise ValueError(f"no company in filings.sec_companies or filings.filings has the ticker {ticker!r}")
     r = rows[0]
-    loaded = r.pop("loaded")
+    loaded, sec_tickers = r.pop("loaded"), r.pop("sec_tickers") or []
     note = None if loaded else f"filings.sec_companies has no row for CIK {r['cik']}: no SIC code"
+    if loaded and key not in sec_tickers:
+        listed = f"the SEC lists {', '.join(sec_tickers)}, not {key}," if sec_tickers else "no SEC ticker is stored"
+        note = f"{key} comes from a filing and can be an old ticker: {listed} for CIK {r['cik']}"
     return CompanyIndustry(**r, note=note)

@@ -4,17 +4,15 @@ This folder holds the notebooks of functions that are not finished. The function
 but the data or the notebook is not complete. Do not use these notebooks as a reference for the data. Each notebook is
 in the folder of the prod schema of its table: `indicators/` (usa_census, dbnomics and usa_ici), `panels/` (cftc_cot and
 cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_etf_holdings)
-and `ownership/` (usa_institutional_holdings), `industry/` (usa_industry), `market/` (stock, dividends,
+and `ownership/` (usa_institutional_holdings), `market/` (stock, dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
 owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 10
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, grades_consensus, the 2 price target
 functions and financial_ratings), `gov/` (usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
-transcripts_series), `news/` (news) and `sec_content/` (usa_filing_numbers, usa_current_reports and
-usa_report_sections, the functions that read the content of SEC filings at call time). The notebook of
-usa_insider_trades() stays in `notebooks/`: only condition 7 below is open, and a notebook that moved there before this
-condition (2026-12-26) does not move back.
+transcripts_series), `news/` (news) and `sec_content/` (usa_report_sections, which reads the
+text of SEC filings at call time).
 
 ## The graduation rule
 
@@ -530,159 +528,6 @@ shows real SEC data, and a converted value would publish an FMP rate.
 
 **6. Human check:**
 
-## usa_industry() and usa_industries(): industry/function_usa_industry.ipynb
-
-Coverage report: `reports/coverage_2026-12-09/industry.md`. Plan row: IND-F.
-
-`filings.industry_classification` holds the SEC list of SIC codes: 444 codes (`source = 'edgar'`), each with its
-industry title and its SEC office. The main repo loaded it from the SEC on 2026-12-06 (SIC-SEC; before, the rows came
-from FMP) and reads it again each Saturday. The SIC code of each company is in `filings.sec_companies`, which the
-nightly filings poll fills. On 2026-12-11 it holds 3,592 CIKs: 3,526 with a SIC code and 3,458 with tickers.
-`usa_industry()` finds the CIK of a ticker in the tickers of `filings.sec_companies` first (the highest CIK if 2 rows
-hold it), else it takes the CIK of the latest filing of the ticker in `filings.filings`. The functions read only the
-SEC rows. SEC data is public, thus the notebook shows real values.
-
-**1. Desired coverage** (section 6 of the Coverage report):
-
-- [x] 1. The SIC list: 444 of 444 codes.
-- [x] 2. The current SIC code of each polled ticker that is in SEC's map and whose company has a SEC SIC code:
-      `filings.sec_companies` filled by the poll (first on 2026-12-09).
-- [x] 3. The SIC code of a polled ticker with no in-scope filing (PFBC, TLWR, VRSA; gap 1, finding A). Main repo
-      #356 and #357 store the SEC tickers in `filings.sec_companies`, and arora_data reads them first (2026-12-11).
-- [ ] 4. Renamed tickers (BKH, KPTI, RLYB; gap 2, finding B). 2026-12-22: the 3 are inactive in the registry
-      (`usa_industry()` still finds BKH through its filings). Still open: 15 active tickers in no
-      `filings.sec_companies` row (`reports/coverage_2026-12-20/main_industry_proof.md`, N1).
-- Not available from SEC: a SIC code for BDCs, closed-end funds and banks that file with their bank regulator (63
-  CIKs, 74 tickers on 2026-12-09), for example PFBC (Preferred Bank). SEC gives `sic` "" or "0000", and
-  `usa_industry()` gives `sic_code` None. Also not available: SIC history (SEC gives only the current SIC) and NAICS codes.
-- Not desired unless the operator asks: company counts over all SEC filers.
-
-**2. Backend clean** (findings of the report):
-
-- [x] A (medium). No ticker to CIK link except `filings.filings`. Fixed: main repo #356 (migration 150) and #357 store
-      the SEC tickers; arora_data `usa_industry()` reads them first, with `filings.filings` as the fallback.
-- [ ] B (medium). Renamed registry tickers stay active, and the poll skips them. 2026-12-22: the 3 tickers of the
-      report are inactive now; the general rule for renames is not built.
-- [x] C (low). A missing `sic` key wipes the stored code. Main repo #357 says that it fixes this; not yet checked.
-      Checked in the code by Coverage (`reports/coverage_2026-12-20/main_industry_proof.md`): fixed.
-- [ ] D (low). `sec_companies` rows never leave, so `usa_industries()` counts keep CIKs of tickers that left.
-- [ ] E, F, G (info).
-- [x] H (low, Functions). The `usa_industry.py` text: the docstrings, the note and the `ValueError` text now give the
-      real state (2026-12-11).
-
-**3. Coverage proof:** [ ] a Coverage proof after the findings are closed. Interim proof:
-`reports/coverage_2026-12-20/main_industry_proof.md` (PASS, 2026-12-20). Waits for Backend (B, D and N1); target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 10.
-
-**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06). [ ] A rerun after
-`filings.sec_companies` has rows. The rerun of 2026-12-11 shows PFBC, VRSA and TLWR.
-
-**5. Reuse check:** [x] `filings.filings` is already its second source of the CIK, in SQL. No amounts.
-
-**6. Human check:**
-
-## usa_insider_trades(): function_usa_insider_trades.ipynb (in `notebooks/`)
-
-It waits for `usa_industry()` (condition 7). All the other conditions are done.
-
-Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P2). No table: the function reads the
-content of each Form 3, 4 and 5 from SEC at call time (operator decision of 2026-12-18), with the main repo's parser
-(`form345.py`, 07f1754). The filing list comes from `filings.filings` (Forms 4 and 4/A) and from the SEC submissions
-JSON (Forms 3 and 5). SEC data is public, thus the notebook shows real values.
-
-**1. Desired coverage:** [x] the P2 pilot (2026-12-19, 5b99c11): the full Form 3/4/5 history of AAPL, ERIE, CLH,
-COMP and GE. `reports/functions_onDemand_2026-12-18/pilot/RESULT.md`: 11,465 filings, 32,819 rows, 0 refusals; 417
-real Form 3, 3/A and 5 filings parse. 11,498 SEC calls in the day, 0 HTTP 403. 171 filings of 2001-2003 with no XML
-are before the start dates (rule I2).
-
-**2. Backend clean:** [x] nothing to load. Mig 153 (main repo PR #362) dropped the 4 `filings.insider_*` tables and
-`form345.py`.
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-19/insider_trades_proof.md` (2026-12-19): PASS. 60 filings
-(244 rows) against the SEC XML: 0 value and 0 row-count differences. The `filings.filings` index of Forms 4 and 4/A
-(2004 on) against the SEC submissions JSON: 10,798 against 10,798. The rerun from the cache gives the pilot counts. The
-one deviation (the owners in CIK order, not in the filing order) is closed in 21b5169. This proof is from before the
-change of 2026-12-26 (Forms 3 and 5 also from another CIK of the ticker), and its index check has only Forms 4 and 4/A.
-[x] `reports/sec_text_2026-12-26/XOM_FORMS_3_5.md` (2026-12-26): PASS for the Forms 3, 3/A and 5 of XOM, a ticker
-with 2 CIKs: 12 filings at SEC, 12 from the function, none two times, and the 21 rows are equal to the XML files.
-
-**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 13:10 ET) and the rerun after the
-owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
-the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169). The key of the
-columns (2026-12-26) is in the notebook and in the docstring of `InsiderTrade`. [x] The run of the first table for the
-key (2026-12-26 00:31 ET): from the cache, 0 SEC calls, 0 errors, the same 172 lines in 61 filings. The other tables are
-from the run of 2026-12-19. The change of the filing list has offline tests and 1 production test (2026-12-26).
-
-Known limit: when a ticker goes to another company, the filings of the old company can come under it for some months.
-SATS was EchoStar before, and `filings.filings` has EchoStar filings under SATS to 2026-11-09. `issuer_cik` and
-`issuer_name` show the company. When the stored filings of an old CIK that is not active overlap in time with the next
-CIK, a later Form 3 or 5 of the old one can be missing.
-
-**5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. No quote: the form has no currency field; an SEC
-text that sets the currency would make it known. Does not use `stock()` or `splits()`: the rows are as filed.
-
-**6. Human check:** [x] OK, operator, 2026-12-26
-
-## usa_filing_numbers(): sec_content/function_usa_filing_numbers.ipynb
-
-It waits for `usa_industry()` (condition 7). All the other conditions are done. The name was `usa_company_facts()` until
-2026-12-26 (the operator approved the new name).
-
-Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P3, rules X1-X6). No table: the function
-reads the SEC companyfacts JSON of one company at call time (operator decision of 2026-12-18), one call for each
-company, and keeps it in the disk cache until `filings.filings` has a newer filing with XBRL for that CIK. SEC data is
-public, thus the notebook shows real values.
-
-**1. Desired coverage:** [x] the P3 pilot (2026-12-19 16:39 ET, 1edca9d): the 6 CIKs of the Coverage sample (JPM,
-AAPL, CLH, ERIE, ASML, COMP). `reports/functions_onDemand_2026-12-18/pilot_p3/RESULT.md`: 6 SEC calls, all HTTP 200,
-0 refusals. 5 fact counts equal `reports/coverage_2026-12-18/_src/samples.txt` (for example COMP 7,547). JPM has
-55,879 against 55,850: 29 new 424B2 facts of 2026-12-18, filed after the Coverage fetch, and 1 frame that moved to a
-newer fact. 0 facts lost.
-
-**2. Backend clean:** [x] nothing to load. The main repo stores no XBRL facts.
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-19/company_facts_proof.md` (2026-12-19): PASS. 143,990 rows of
-the 6 companies against an own parse of the cached SEC files: 0 differences in 14 fields. The values, row counts,
-cache key and rerun pass. The one deviation (the docstring text on frame: SEC gives each frame to one fact only) is
-closed in this change.
-
-**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 16:39 ET, outputs in 21226d1) from the
-cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
-are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18. The rerun with
-the new name (2026-12-26), from the cache: 0 SEC calls, 0 errors, the same values.
-
-**5. Reuse check:** [x] uses `usa_industry()`, `_read`, `_sec`, `forex()` and `_fxconv` (quote, operator decision D1 of
-2026-12-22: value stays as filed, and quote_value has the amount at the close of end). The notebook has no quote cell:
-it shows real SEC data, and a converted value would publish an FMP rate.
-
-**6. Human check:** [x] OK, operator, 2026-12-26
-
-## usa_current_reports(): sec_content/function_usa_current_reports.ipynb
-
-Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P4, rules E1-E5). No table: the function
-reads the main document, the filing header and each EX-99 exhibit of each 8-K at call time (operator decision of
-2026-12-18). The filing list and the item codes come from `filings.filings`. SEC data is public, thus the notebook
-shows real values.
-
-**1. Desired coverage:** [x] the P4 pilot (2026-12-20, a go of the operator): 100 8-Ks of 10 tickers, 255 SEC calls.
-`reports/functions_onDemand_2026-12-18/pilot_p4/RESULT.md`: the gate passes (the item headings give the item codes on
-95 of 98 judged filings, 96.9 %), and the 2 refusals are listed with their rules.
-
-**2. Backend clean:** [x] nothing to load. The main repo stores only the item codes (`filings.filings.items`).
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-20/main_current_proof.md` (P4-PROOF, 2026-12-20): PASS. 191 of
-191 item rows and 31 of 31 exhibit rows against the SEC files of the pilot. The 2 low notes are fixed (2026-12-22):
-P4-N1 (a full-submission `.txt` gives no SEC header block) and P4-N2 (its last item ends at the next document).
-
-**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-26): the 3 filings of Apple from 2026-09-01 to
-2026-12-18, 5 SEC calls (a go of the operator), then a run from the cache with 0 SEC calls and 0 errors. The code and
-the offline tests are in P4 (no SEC call). Test fixtures: the real main document, EX-99.1 and filing header of the AAPL 8-K
-0000320193-26-000024, and the real filing header of the BRC 8-K 0001213900-26-125525.
-
-**5. Reuse check:** [x] uses `usa_filings()` and `_sec`. Text only, no amounts.
-
-**6. Human check:**
-
 ## usa_report_sections(): sec_content/function_usa_report_sections.ipynb
 
 Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P5, rules S1-S5; scope: answer Q8). No
@@ -705,8 +550,10 @@ after the pilot. Interim proof on 1 saved 10-K: `reports/coverage_2026-12-20/mai
 **4. Notebook, docstring and tests:** [x] the notebook run (2026-12-26) from the cache: 0 SEC calls, 0 errors. The
 code and the offline tests are in P5 (no SEC call). Test fixture: the real main document of the AAPL 10-K
 0000320193-26-000026. The 10-Q, the EX-13 and the plain-text cases are HAND-MADE (no real file is on disk).
+[ ] Open: when a ticker goes to another company, the reports of both companies can come under it, and a row does not
+show the company (the same limit as `usa_current_reports()`, which gives a warning).
 
-**5. Reuse check:** [x] uses `usa_filings()` and `_sec`. Text only, no amounts.
+**5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. Text only, no amounts.
 
 **6. Human check:**
 
@@ -1985,3 +1832,162 @@ internal).
 `company_profiles()` and `actively_trading()` would each read a full table. No amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-26
+
+### usa_industry() and usa_industries(): function_usa_industry.ipynb
+
+Coverage report: `reports/coverage_2026-12-09/industry.md`. Plan row: IND-F.
+
+`filings.industry_classification` holds the SEC list of SIC codes: 444 codes (`source = 'edgar'`), each with its
+industry title and its SEC office. The main repo loaded it from the SEC on 2026-12-06 (SIC-SEC; before, the rows came
+from FMP) and reads it again each Saturday. The SIC code of each company is in `filings.sec_companies`, which the
+nightly filings poll fills. On 2026-12-11 it holds 3,592 CIKs: 3,526 with a SIC code and 3,458 with tickers.
+`usa_industry()` finds the CIK of a ticker in the tickers of `filings.sec_companies` first (the highest CIK if 2 rows
+hold it), else it takes the CIK of the latest filing of the ticker in `filings.filings`. The functions read only the
+SEC rows. The notebook shows made-up companies (`_synthetic_usa_industry.py`) with 6 real lines of the SEC list.
+
+**1. Desired coverage** (section 6 of the Coverage report):
+
+- [x] 1. The SIC list: 444 of 444 codes.
+- [x] 2. The current SIC code of each polled ticker that is in SEC's map and whose company has a SEC SIC code:
+      `filings.sec_companies` filled by the poll (first on 2026-12-09).
+- [x] 3. The SIC code of a polled ticker with no in-scope filing (PFBC, TLWR, VRSA; gap 1, finding A). Main repo
+      #356 and #357 store the SEC tickers in `filings.sec_companies`, and arora_data reads them first (2026-12-11).
+- [x] 4. Renamed tickers (BKH, KPTI, RLYB; gap 2, finding B). 2026-12-22: the 3 are inactive in the registry.
+      `usa_industry()` finds them through their filings, with a note since 2026-12-27. N1 (active stocks in no
+      `filings.sec_companies` row): 11 on 2026-12-27, and 2 of them have filings. The docstring states the limit by kind.
+- Not available from SEC: a SIC code for BDCs, closed-end funds and banks that file with their bank regulator (63
+  CIKs, 74 tickers on 2026-12-09), for example PFBC (Preferred Bank). SEC gives `sic` "" or "0000", and
+  `usa_industry()` gives `sic_code` None. Also not available: SIC history (SEC gives only the current SIC) and NAICS codes.
+- Not desired unless the operator asks: company counts over all SEC filers.
+
+**2. Backend clean** (findings of the report):
+
+- [x] A (medium). No ticker to CIK link except `filings.filings`. Fixed: main repo #356 (migration 150) and #357 store
+      the SEC tickers; arora_data `usa_industry()` reads them first, with `filings.filings` as the fallback.
+- [x] B (medium). Renamed registry tickers stay active, and the poll skips them. 2026-12-22: the 3 tickers of the
+      report are inactive now. 2026-12-27: the note of `usa_industry()` says that the ticker can be old and names the
+      stored SEC tickers. For companies with no stored SEC ticker (such as BKH) it says that none is stored.
+      Closed by the operator in writing, 2026-12-27: the note is enough for `usa_industry()`. The general rule for
+      renames in the main repo is not built.
+- [x] C (low). A missing `sic` key wipes the stored code. Main repo #357 says that it fixes this; not yet checked.
+      Checked in the code by Coverage (`reports/coverage_2026-12-20/main_industry_proof.md`): fixed.
+- [x] D (low). `sec_companies` rows never leave, so `usa_industries()` counts keep CIKs of tickers that left. That is
+      right, and the docstring says it. On 2026-12-27, 21 CIKs have only inactive tickers and 135 have no stored ticker.
+- [x] E, F, G (info). Dropped by the operator in writing, 2026-12-27.
+- [x] H (low, Functions). The `usa_industry.py` text: the docstrings, the note and the `ValueError` text now give the
+      real state (2026-12-11).
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-27/usa_industry_proof.md` (2026-12-27): PASS. 6,643 of 6,643 tickers and the 444
+codes are equal to the stored SEC rows. Its text point (ETFs have no answer) is in the docstring. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 10.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run and the docstring (2026-12-06). [x] The
+rerun of 2026-12-27, with a key for each column and an old ticker.
+
+**5. Reuse check:** [x] `filings.filings` is already its second source of the CIK, in SQL. No amounts. It uses no public
+function (condition 7).
+
+**6. Human check:** [x] OK, operator, 2026-12-27
+
+### usa_insider_trades(): function_usa_insider_trades.ipynb
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P2). No table: the function reads the
+content of each Form 3, 4 and 5 from SEC at call time (operator decision of 2026-12-18), with the main repo's parser
+(`form345.py`, 07f1754). The filing list comes from `filings.filings` (Forms 4 and 4/A) and from the SEC submissions
+JSON (Forms 3 and 5). SEC data is public, thus the notebook shows real values.
+
+**1. Desired coverage:** [x] the P2 pilot (2026-12-19, 5b99c11): the full Form 3/4/5 history of AAPL, ERIE, CLH,
+COMP and GE. `reports/functions_onDemand_2026-12-18/pilot/RESULT.md`: 11,465 filings, 32,819 rows, 0 refusals; 417
+real Form 3, 3/A and 5 filings parse. 11,498 SEC calls in the day, 0 HTTP 403. 171 filings of 2001-2003 with no XML
+are before the start dates (rule I2).
+
+**2. Backend clean:** [x] nothing to load. Mig 153 (main repo PR #362) dropped the 4 `filings.insider_*` tables and
+`form345.py`.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-19/insider_trades_proof.md` (2026-12-19): PASS. 60 filings
+(244 rows) against the SEC XML: 0 value and 0 row-count differences. The `filings.filings` index of Forms 4 and 4/A
+(2004 on) against the SEC submissions JSON: 10,798 against 10,798. The rerun from the cache gives the pilot counts. The
+one deviation (the owners in CIK order, not in the filing order) is closed in 21b5169. This proof is from before the
+change of 2026-12-26 (Forms 3 and 5 also from another CIK of the ticker), and its index check has only Forms 4 and 4/A.
+[x] `reports/sec_text_2026-12-26/XOM_FORMS_3_5.md` (2026-12-26): PASS for the Forms 3, 3/A and 5 of XOM, a ticker
+with 2 CIKs: 12 filings at SEC, 12 from the function, none two times, and the 21 rows are equal to the XML files.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 13:10 ET) and the rerun after the
+owner-order fix (2026-12-19 13:44 ET, 21b5169), both from the cache: 0 SEC calls, 0 errors, no User-Agent or email in
+the outputs. The docstring and the offline tests are in P2 (b6f5db0) and its fixes (5b99c11, 21b5169). The key of the
+columns (2026-12-26) is in the notebook and in the docstring of `InsiderTrade`. [x] The run of the first table for the
+key (2026-12-26 00:31 ET): from the cache, 0 SEC calls, 0 errors, the same 172 lines in 61 filings. The other tables are
+from the run of 2026-12-19. The change of the filing list has offline tests and 1 production test (2026-12-26).
+
+Known limit: when a ticker goes to another company, the filings of the old company can come under it for some months.
+SATS was EchoStar before, and `filings.filings` has EchoStar filings under SATS to 2026-11-09. `issuer_cik` and
+`issuer_name` show the company. When the stored filings of an old CIK that is not active overlap in time with the next
+CIK, a later Form 3 or 5 of the old one can be missing.
+
+**5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. No quote: the form has no currency field; an SEC
+text that sets the currency would make it known. Does not use `stock()` or `splits()`: the rows are as filed.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### usa_filing_numbers(): function_usa_filing_numbers.ipynb
+
+The name was `usa_company_facts()` until
+2026-12-26 (the operator approved the new name).
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P3, rules X1-X6). No table: the function
+reads the SEC companyfacts JSON of one company at call time (operator decision of 2026-12-18), one call for each
+company, and keeps it in the disk cache until `filings.filings` has a newer filing with XBRL for that CIK. SEC data is
+public, thus the notebook shows real values.
+
+**1. Desired coverage:** [x] the P3 pilot (2026-12-19 16:39 ET, 1edca9d): the 6 CIKs of the Coverage sample (JPM,
+AAPL, CLH, ERIE, ASML, COMP). `reports/functions_onDemand_2026-12-18/pilot_p3/RESULT.md`: 6 SEC calls, all HTTP 200,
+0 refusals. 5 fact counts equal `reports/coverage_2026-12-18/_src/samples.txt` (for example COMP 7,547). JPM has
+55,879 against 55,850: 29 new 424B2 facts of 2026-12-18, filed after the Coverage fetch, and 1 frame that moved to a
+newer fact. 0 facts lost.
+
+**2. Backend clean:** [x] nothing to load. The main repo stores no XBRL facts.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-19/company_facts_proof.md` (2026-12-19): PASS. 143,990 rows of
+the 6 companies against an own parse of the cached SEC files: 0 differences in 14 fields. The values, row counts,
+cache key and rerun pass. The one deviation (the docstring text on frame: SEC gives each frame to one fact only) is
+closed in this change.
+
+**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-19 16:39 ET, outputs in 21226d1) from the
+cache of the pilot: 0 SEC calls, 0 errors, no User-Agent or email in the outputs. The docstring and the offline tests
+are in P3 (3ef0fdb) and its fix (1edca9d). Test fixture: the real COMP companyfacts file of 2026-12-18. The rerun with
+the new name (2026-12-26), from the cache: 0 SEC calls, 0 errors, the same values.
+
+**5. Reuse check:** [x] uses `usa_industry()`, `_read`, `_sec`, `forex()` and `_fxconv` (quote, operator decision D1 of
+2026-12-22: value stays as filed, and quote_value has the amount at the close of end). The notebook has no quote cell:
+it shows real SEC data, and a converted value would publish an FMP rate.
+
+**6. Human check:** [x] OK, operator, 2026-12-26
+
+### usa_current_reports(): function_usa_current_reports.ipynb
+
+Plan: `reports/functions_onDemand_2026-12-18/PLAN.md` (FN-ONDEMAND, phase P4, rules E1-E5). No table: the function
+reads the main document, the filing header and each EX-99 exhibit of each 8-K at call time (operator decision of
+2026-12-18). The filing list and the item codes come from `filings.filings`. SEC data is public, thus the notebook
+shows real values.
+
+**1. Desired coverage:** [x] the P4 pilot (2026-12-20, a go of the operator): 100 8-Ks of 10 tickers, 255 SEC calls.
+`reports/functions_onDemand_2026-12-18/pilot_p4/RESULT.md`: the gate passes (the item headings give the item codes on
+95 of 98 judged filings, 96.9 %), and the 2 refusals are listed with their rules. The code handles both cases since
+2026-12-20 (a0db6ac). 50 of the 100 filings have no header page at SEC, thus no exhibit rows: the docstring says it.
+
+**2. Backend clean:** [x] nothing to load. The main repo stores only the item codes (`filings.filings.items`).
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-20/main_current_proof.md` (P4-PROOF, 2026-12-20): PASS. 191 of
+191 item rows and 31 of 31 exhibit rows against the SEC files of the pilot. The 2 low notes are fixed (2026-12-22):
+P4-N1 (a full-submission `.txt` gives no SEC header block) and P4-N2 (its last item ends at the next document). The
+proof is from before these 2 repairs and the 2 fallbacks of condition 1. QA 2 ran the 100 pilot filings again on
+2026-12-27, from the saved pages with SEC closed: 99 give the same rows, and 1 is better (it gives its items now).
+
+**4. Notebook, docstring and tests:** [x] the first notebook run (2026-12-26): the 3 filings of Apple from 2026-09-01 to
+2026-12-18, 5 SEC calls (a go of the operator), then a run from the cache with 0 SEC calls and 0 errors. The code and
+the offline tests are in P4 (no SEC call). Test fixtures: the real main document, EX-99.1 and filing header of the AAPL 8-K
+0000320193-26-000024, and the real filing header of the BRC 8-K 0001213900-26-125525.
+
+**5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. Text only, no amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-27
