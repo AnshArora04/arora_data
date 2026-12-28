@@ -11,11 +11,15 @@ the date of a statement. The table keeps no history from before 2026-04-11.
 financial_scores() gives the rows as the table stores them:
 - altman_z_score is FMP's Altman Z-score (None for 270 rows); piotroski_score is 0 to 9.
 - working_capital, total_assets, retained_earnings, ebit, total_liabilities and revenue are the statement values that
-  FMP used, in the currency of the statements, and market_cap is in that currency too: for a foreign filer they are in
-  its own currency (for example TWD), not in USD.
-- reported_currency is that currency, as FMP gives it. The main repo stores it since 2026-12-22: it is None on each
-  older row, and it can be None on a new row. Do not take None as USD.
-- No quote argument: too few rows have a currency now.
+  FMP used, in the currency of the statements: for a foreign filer they are in its own currency (for example TWD), not
+  in USD. market_cap is in that currency too, with the exception below.
+- WARNING: for about 25 companies (read of 2026-12-26) FMP gives market_cap in another currency than the statements.
+  FMP uses it in the score, thus their altman_z_score is wrong too, for example too high by 1 or more. No column shows
+  these rows. Compare market_cap with another source before you use the score of a company that is
+  or was foreign.
+- reported_currency is the currency of the statements, as FMP gives it. The main repo stores it since 2026-12-22: it is
+  None on each older row, and it can be None on a new row. Do not take None as USD.
+- No quote argument, because of these rows: a conversion would give wrong amounts with no warning.
 """
 from __future__ import annotations
 
@@ -61,7 +65,8 @@ async def financial_scores(ticker: str, start: dt.date | None = None, end: dt.da
 
     ticker is a ticker of the platform's universe, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is
     "BRK-B"). A ticker that the table does not have raises ValueError. A ticker with no row from start to end gives an
-    empty list.
+    empty list. For about 25 companies market_cap is in another currency than the statements, and altman_z_score is
+    wrong (a fault of FMP; see the module text).
     """
     end = end or today_et()
     start = start or dt.date.min

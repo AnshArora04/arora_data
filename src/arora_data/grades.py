@@ -7,9 +7,11 @@ FMP data is not public: do not publish the rows.
 The tables on 2026-12-19 (all rows have source 'fmp'):
 - analyst_grades: 592,846 rows of 3,113 tickers, dates from 2011-12-07 to 2026-12-18. A ticker has 2,750 rows at most.
   action is "maintain" (79 %), "downgrade", "upgrade", or "" (1 row).
-- grades_consensus: 484,740 rows of 3,124 tickers on 171 dates from 2026-06-14 to 2026-12-19. The main repo reads the
-  counts of each ticker each day, thus a row is the state on date. consensus is "Strong Buy", "Buy", "Hold" or "Sell"
-  (no row had None on 2026-12-20).
+- grades_consensus (on 2026-12-28): 511,628 rows of 3,140 tickers on 180 dates from 2026-06-14 to 2026-12-28. The main
+  repo reads the counts of each ticker each day, also at the weekend, thus a row is the state on date. 18 days have no
+  row, because the read did not run (17 in July and 2026-11-02), and 2026-08-07 has only a part of the tickers. FMP
+  gives no history, thus these days cannot be read again. consensus is "Strong Buy", "Buy", "Hold" or "Sell" (no row
+  had None on 2026-12-28).
 - grades_historical: 237,840 rows of 3,339 tickers, one row for each month (the first day) from 2018-03-01 to
   2026-12-01. Most tickers start in 2019-01 or later, and some months inside the range have no row (FMP's data).
 

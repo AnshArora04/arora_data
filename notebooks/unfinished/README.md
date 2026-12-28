@@ -610,7 +610,7 @@ ex-date). A dividend with no bar or with a price step below half of it has no kn
 
 ## sector_pe() and sector_performance(): market/function_sector_pe.ipynb and market/function_sector_performance.ipynb
 
-219,423 rows in each table on 2026-12-20 (after the re-sync of 2026-12-20), 11 sectors on 3 exchanges, from 1999-12-02.
+219,555 rows in each table on 2026-12-28, 11 sectors on 3 exchanges, from 1999-12-02.
 
 **1. Desired coverage:** [x] Coverage reports: `reports/coverage_2026-12-20/sector_pe_proof.md` and
 `reports/coverage_2026-12-20/sector_performance_proof.md` (PASS on values, row counts, order and the docstring counts,
@@ -619,14 +619,16 @@ re-sync of 2026-12-20); S2, the AMEX pairs miss trading days; S3, the stored his
 series (the re-sync wrote it again). A new proof of the re-synced tables is necessary. Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` rows 19 and 20 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] T1 (medium, 2026-12-22): the nightly job writes a row for the current day before the
-market opens, with the values of the day before. The docstring says so. The fix of the job is open.
+**2. Backend clean:** [x] T1 (medium, 2026-12-22): the nightly job wrote a row for the current day before the market
+opened. Fixed: it writes the last closed session (`_last_closed_session()` in the main repo). Coverage found no such row
+on 2026-12-28.
 
 **3. Coverage proof:** [x] `reports/coverage_2026-12-22/reproof_sector.md` (2026-12-22): PASS for all 11 sectors in the 2 tables.
-[ ] A new check after the fix of T1.
+[x] After the fix of T1: `reports/coverage_2026-12-28/short_proofs.md`
+(PASS, 2026-12-28, 219,555 of 219,555 rows in each table).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the open items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-28.
 
 **5. Reuse check:** [x] uses `_readers`. Ratios and percent: never converted.
 
@@ -634,7 +636,7 @@ internal); the docstring states the facts of 2026-12-20. [ ] A rerun after the o
 
 ## valuation(): market/function_valuation.ipynb
 
-401,017 rows of 3,699 tickers on 2026-12-19, from 2026-04-10. 2026-08-06 has no rows, and April to July have few days
+414,678 rows of 3,722 tickers on 2026-12-28, from 2026-04-10. 2026-08-06 has no rows, and April to July have few days
 (findings file of 2026-12-19).
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/valuation_proof.md` (PASS on values, row
@@ -643,14 +645,16 @@ partial days (2,747 and 5 rows, against about 3,100 on the other days). Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 21 (a proposal of Coverage). No gap that a load can close: the
 lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table. [ ] open: reported_currency is wrong after FMP
-changes the currency of a company, until the next read of its statements. The rows written in those days keep the wrong
-currency.
+**2. Backend clean:** [x] a freshness alarm for the snapshot table (`freshness.py` of the main repo). [ ] open, for
+the operator: reported_currency is wrong after FMP changes the currency of a company, until the next read of its
+statements. The rows written in those days keep the wrong currency. The docstring gives this limit (Control: OK as a
+written limit, 2026-12-28).
 
-**3. Coverage proof:** [ ] a new proof after 2.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_notes_pay_valuation.md` (PASS, 2026-12-28, 414,678 of
+414,678 rows).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-19. [ ] A rerun after the open items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-28.
 
 **5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote for the 2 amounts, with reported_currency of the
 row, which the main repo stores since 2026-12-22). A row with no currency gives no amounts and a warning. Ratios are
@@ -660,22 +664,25 @@ never converted.
 
 ## enterprise_values(): market/function_enterprise_values.ipynb
 
-33,515 rows of 3,666 tickers on 2026-12-19, fiscal year ends from 2006-12-31 to 2026-11-30.
+74,878 annual rows of 3,688 tickers on 2026-12-28, fiscal year ends from 1983-07-31 to 2026-11-30.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/enterprise_values_proof.md` (PASS on
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/enterprise_values_proof.md` (PASS on
 values, row counts, order and the EV identity, 2026-12-20). Gap G1: the main repo asked FMP for 10 annual values only.
-The full FMP history is loaded since 2026-12-25, with quarterly rows; its check by Coverage is open. Docstring note
+The full FMP history is loaded since 2026-12-25, with quarterly rows. Docstring note
 N1: for some companies the stock_price is never the close of its fiscal year end. Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 18 (a proposal of Coverage). The function gives only the annual
 rows; a period argument is a later step.
 
-**2. Backend clean:** [x] no open code finding in the Coverage report.
+**2. Backend clean:** [ ] open: about 245 rows of 29 companies have a wrong market cap from FMP (the docstring warns).
+Backend proposes a rule for the load; `key_metrics` has the same fault. 290 rows of 119 tickers have a date that no
+annual income statement has; the docstring says so.
 
-**3. Coverage proof:** [ ] a new proof after 1 and 2.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_owner_earnings_enterprise_values.md`
+(PASS for the function, 2026-12-28, 74,878 of 74,878 rows). [ ] A new check after the rule of item 2.
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-26 (the currency test is of 2026-12-22). [ ] A rerun after the
-open items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-28, with a new currency test. [ ] A rerun after the
+rule of item 2.
 
 **5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote, with the currency of the `key_metrics()` row of
 the same date). A row with no such row, or with a USD price under another label, has no amounts and a warning.
@@ -886,21 +893,21 @@ after the open items of 1 to 3.
 
 ## owner_earnings(): fundamentals/function_owner_earnings.ipynb
 
-31,701 quarterly rows of 3,362 tickers on 2026-12-19, dates from 1995-03-31.
+129,670 quarterly rows of 3,387 tickers on 2026-12-28, dates from 1995-03-31.
 
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/owner_earnings_proof.md` (PASS,
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/owner_earnings_proof.md` (PASS,
 2026-12-20). F1 is fixed (growth step 3, 2026-12-21; older rows with no twin stay, and the docstring gives their
 number); F6 (average_ppe is not an amount) confirmed. N1 for Backend: remove the annual owner-earnings call after the
 F1 fix. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 31 (a proposal of Coverage). The full FMP
-history is loaded since 2026-12-25; its check by Coverage is open.
+history is loaded since 2026-12-25: at most the newest 50 quarters of a ticker, which is the limit of FMP.
 
-**2. Backend clean:** [ ] open: N1, the useless annual call (not checked again).
+**2. Backend clean:** [x] N1: the load asks only for quarters now (checked in the code of the main repo, 2026-12-28).
 
-**3. Coverage proof:** [ ] a new proof also for the quarters of 2026-12-21 (F1).
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_owner_earnings_enterprise_values.md`
+(PASS, 2026-12-28, 129,670 of 129,670 rows).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of 2026-12-26, after the load of the full history. [ ] A rerun
-after the open items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of 2026-12-28.
 
 **5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote for the 4 amounts, with reported_currency of
 the row). average_ppe is not converted: it is not an amount for most rows.
@@ -1059,20 +1066,21 @@ of past members: that gives the values of today, or of another company. No amoun
 
 ## usa_company_notes(): reference/function_usa_company_notes.ipynb
 
-2,862 rows of 895 tickers on 2026-12-19.
+2,875 rows of 906 tickers on 2026-12-28; the function gives 2,486 rows: for each ticker, the last read
+that gave rows.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/company_notes_proof.md` (PASS, 2026-12-20).
-D1 (most rows are not notes: 926 of 2,862 are debt) is in the docstring and the README. The old rows stay (389 rows).
+D1 (most rows are not notes: 805 of the 2,486 rows are debt) is in the docstring. The old rows stay (389 rows).
 Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 50 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [x] the rows that FMP no longer gives stay in the table (Control, 2026-12-28): as_of shows the
-last read of each row.
+**2. Backend clean:** [x] the rows that FMP no longer gives stay in the table, and the function leaves them out (Control,
+2026-12-28): it gives only the newest read of the ticker.
 
-**3. Coverage proof:** [ ] a new proof after 2.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_notes_pay_valuation.md` (PASS, 2026-12-28, with the new
+SQL: 2,486 of 2,486 rows).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
-items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Reuse check:** [x] uses `_readers`. Text only, no amounts.
 
@@ -1105,24 +1113,26 @@ items of 1 to 3.
 
 ## usa_executive_compensation(): reference/function_usa_executive_compensation.ipynb
 
-About 415,000 rows of 2,949 tickers on 2026-12-20.
+370,997 rows of 2,959 tickers on 2026-12-28.
 
-**On hold (Control, 2026-12-22): not ready for the human check.** Coverage finding E1
+Coverage finding E1
 (`reports/coverage_2026-12-22/nightly_check.md`): 44,544 groups with 47,133 extra rows are the same person, year and position,
 with a text that differs only in punctuation, spaces or letter case. Decided by the operator (2026-12-22): a
-clean-up in the table (Backend), and no rule in the reader.
+clean-up in the table (Backend), and no rule in the reader. It ran: 45,471 rows are deleted, with a backup. 1,658 rows stay
+on purpose (`reports/exec_pay_twins_2026-12-22/PLAN.md`), because no rule shows which row is right.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
 2026-12-20) and `reports/coverage_2026-12-20/reproof_executive_compensation.md` (PASS: D1, the duplicate rows, is
 fixed). The old text is removed from the docstring, the README and the notebook. Target:
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 49 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] E1, the near-equal rows (on hold, see above).
+**2. Backend clean:** [x] E1, the near-equal rows (see above): on 2026-12-28 exactly the 1,658 held rows are left. New
+loads write into the stored row (PR 386).
 
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs. [ ] A new proof after
-the clean-up of E1.
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs. [x] After the
+clean-up of E1: `reports/coverage_2026-12-28/proofs_notes_pay_valuation.md` (PASS, 2026-12-28, 370,997 of 370,997 rows).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Reuse check:** [x] uses `_read` and `_ticker`. No quote (Control, D2): the table has no currency; a stored
@@ -1132,21 +1142,21 @@ currency would make it known. Does not use `usa_filings()`: it has no proxy stat
 
 ## share_float(): reference/function_share_float.ipynb
 
-One row for each weekly FMP read since 2026-06.
+One row for each weekly FMP read since 2026-06, with holes before 2026-12-20.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
 and `reports/coverage_2026-12-20/reproof_share_float.md` (PASS: G1 is fixed for the universe, 15 stale active tickers
 are explained). One wrong float of FMP is still open. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 42
 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] open: the last delisted tickers that are still active in the registry (13 were set inactive
-on 2026-12-21; not counted again).
+**2. Backend clean:** [x] the 13 delisted tickers are inactive (2026-12-21). On 2026-12-28 only 1 active US stock has an
+old last row and 1 has none. Limit that stays: until 2026-12-19 the read was cut, thus about 1,470 of 3,636 active stocks
+have fewer than 15 rows. FMP gives no history. The docstring says so.
 
-**3. Coverage proof:** [ ] a new proof after 2.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_share_float_company_notes.md` (PASS, 2026-12-28).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
-items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Reuse check:** [x] uses `_readers`. Share counts: never converted.
 
@@ -1184,8 +1194,9 @@ From 2026-04-11, one row for each weekly read.
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 43 (a proposal of Coverage). Open (Backend): the
 active tickers with no row.
 
-**2. Backend clean:** [ ] the parser stores the currency (2 rows on 2026-12-22). Open: a check after the first full
-weekend read.
+**2. Backend clean:** [ ] the parser stores the currency: all 3,294 rows of the read of 2026-12-26 have it. Open: for
+about 25 companies FMP gives market_cap in another currency, thus altman_z_score is wrong too
+(`reports/financial_scores_currency_2026-12-28/REPORT.md`). The load must store no market_cap and no score for them.
 
 **3. Coverage proof:** [ ] a new proof after 1 and 2.
 
@@ -1195,8 +1206,8 @@ items of 1 to 3.
 
 **5. Reuse check:** [ ] uses `_readers`, and gives reported_currency (2026-12-22). A quote fits here: `forex()` and
 `_fxconv` can convert the 7 amounts at the close of date, as in `key_metrics()`. The 2 scores are ratios: never
-converted. Not built yet: each row before 2026-12-22 has no currency, and a quote raises ValueError for such a row. Before it is built:
-check that market_cap is in reported_currency (in `key_metrics()` 6 rows of 1 company are not). Limit: the statement
+converted. Not built yet: it waits for the rule of item 2 (checked on 2026-12-28). A row with no currency (each row
+before 2026-12-22) then has no amounts and a warning, as in `valuation()`. Limit: the statement
 values belong to an older day than date, thus the rate is not exact.
 
 **6. Human check:**
@@ -1255,13 +1266,13 @@ The daily grade counts of each ticker since 2026-06-14.
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 36 (a proposal of Coverage). No gap that a load can close: the
 lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table.
+**2. Backend clean:** [x] a freshness alarm for the snapshot table (an age limit in `data_catalog.py` of the main
+repo; the daily report names a table that passes it).
 
-**3. Coverage proof:** [ ] a new proof after 2.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/short_proofs.md` (PASS, 2026-12-28, 511,628 of 511,628 rows).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
-items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`. Counts: never converted.
 
@@ -1276,13 +1287,12 @@ The daily price target consensus of each ticker since 2026-04-11.
 `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 38 (a proposal of Coverage). No gap that a load can close: the
 lost days cannot be read again (FMP gives no history).
 
-**2. Backend clean:** [ ] open: a freshness alarm for the snapshot table.
+**2. Backend clean:** [x] a freshness alarm for the snapshot table (`freshness.py` of the main repo).
 
-**3. Coverage proof:** [ ] a new proof after 2.
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/short_proofs.md` (PASS, 2026-12-28, 564,401 of 564,401 rows).
 
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
-items of 1 to 3.
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
+internal); the docstring states the facts of the Coverage report, with its corrections.
 
 **5. Reuse check:** [x] uses `_read` and `_ticker`. No quote: the currency of the targets is not proved; a currency
 column of FMP would make it known.

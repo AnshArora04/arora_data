@@ -83,7 +83,7 @@ def test_synthetic_valuation_replaces_the_valuation_read_and_blocks_the_database
     assert any(r.trailing_pe is not None and r.trailing_pe < 0 for r in asyncio.run(valuation.valuation("MSFT")))
     assert asyncio.run(valuation.valuation("ZZZZ")) == []
     with pytest.warns(UserWarning, match="have no reported_currency"):
-        eur = asyncio.run(valuation.valuation("AAPL", date(2026, 12, 7), date(2026, 12, 18), quote="EUR"))
+        eur = asyncio.run(valuation.valuation("AAPL", date(2026, 12, 18), date(2026, 12, 24), quote="EUR"))
     assert {r.market_cap is None for r in eur} == {True, False}
     assert all((r.market_cap is None) == (r.reported_currency is None) == (r.quote_date is None) for r in eur)
     with pytest.raises(RuntimeError, match="synthetic data has no database"):

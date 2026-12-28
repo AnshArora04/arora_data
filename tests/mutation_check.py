@@ -1678,6 +1678,8 @@ MUTATIONS = [
     # ref-actively-trading
     # ref-company-notes
     ('usa_company_notes.py', ' WHERE ticker = $1\n', ' WHERE ticker <> $1\n'),
+    ('usa_company_notes.py', '   AND ingested_at::date = (SELECT max(ingested_at)::date FROM reference.company_notes WHERE ticker = $1)\n', ''),
+    ('usa_company_notes.py', 'SELECT max(ingested_at)', 'SELECT min(ingested_at)'),
     ('usa_company_notes.py', ' ORDER BY title, note_symbol\n', ' ORDER BY title DESC, note_symbol\n'),
     ('usa_company_notes.py', 'ingested_at::date AS as_of', 'now()::date AS as_of'),
     ('usa_company_notes.py', 'SELECT ticker, cik, title, note_symbol, exchange', 'SELECT ticker, cik, title, exchange AS note_symbol, note_symbol AS exchange'),

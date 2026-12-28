@@ -1,16 +1,18 @@
 """The daily P/E and the daily average price change of each stock sector, on each US exchange. Source: FMP, via
 market.sector_pe_history and market.sector_performance_history.
 
-The 2 tables have the same keys: one row for each sector, exchange and trading day, from 1999-12-02 to 2026-12-18
-(219,423 rows each on 2026-12-20). The main repo wrote both tables again on 2026-12-20: FMP had revised old values,
-and the rows of days with no trading are gone. FMP calculates the values from the stocks of the sector on the exchange.
+The 2 tables have the same keys: one row for each sector, exchange and trading day, from 1999-12-02 to 2026-12-24
+(219,555 rows each on 2026-12-28). The main repo wrote both tables again on 2026-12-20, because FMP had revised old
+values. Each night it adds the last trading day. FMP calculates the values from the stocks of the sector on the
+exchange.
 The functions give the rows as the tables store them, with these rules:
 - There are 11 sectors (SECTORS) and 3 exchanges (EXCHANGES). A pair starts on its first trading day in December 1999
-  (NASDAQ 1999-12-02, NYSE 1999-12-07, AMEX 1999-12-13 to 1999-12-15). Some AMEX pairs have fewer days than the NYSE
-  pair of the same sector.
-- The row of the current day is not a result of that day: it repeats the values of the day before until the next
-  nightly load (32 of 33 values in each table on 2026-12-22, Coverage T1; a fix of the main repo's job is open). Give an
-  end before today to leave it out.
+  (NASDAQ 1999-12-02, NYSE 1999-12-07, AMEX 1999-12-13 to 1999-12-15).
+- FMP has no AMEX row on about the 10th of each month from January 2000 to February 2024 (287 days: 12 a year to 2022,
+  10 in 2023, 1 in 2024). 2 of the 11 AMEX pairs have more such holes. Thus a sum or a product of the AMEX changes
+  leaves days out.
+- There is no row for the current day: the newest row is the last trading day before today. The nightly load writes it.
+  There is no row on a day with no trading.
 - pe is None when FMP gives 0 ("not applicable"): 4,196 rows. FMP gives 500 as its highest P/E: 312 rows are 500.
 - average_change is in percent (1.45 is +1.45 %). The main repo stores a value above 50 or below -50 as None: 16 rows.
 """

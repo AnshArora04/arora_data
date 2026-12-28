@@ -20,17 +20,15 @@ REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't
 _rng = random.Random("reference.company_notes")  # noqa: S311 - made-up data, not a secret
 
 _TODAY = dt.date(2026, 12, 16)
-_MATURED = 2026  # a note due before this year is not read again
 
 
 def _notes(ticker: str, count: int) -> list[dict]:
     rows = []
     for _ in range(count):
-        year = _rng.randint(2024, 2055)
         rows.append({"ticker": ticker, "cik": f"{9_000_000 + len(ticker):010d}",
-                     "title": f"{_rng.randint(0, 6000) / 1000:.3f}% Notes due {year}", "note_symbol": ticker,
+                     "title": f"{_rng.randint(0, 6000) / 1000:.3f}% Notes due {_rng.randint(2027, 2055)}", "note_symbol": ticker,
                      "exchange": _rng.choice(["NASDAQ", "NYSE", None]),
-                     "as_of": _TODAY - dt.timedelta(days=49 if year < _MATURED else 0)})
+                     "as_of": _TODAY})
     return sorted(rows, key=lambda r: (r["title"], r["note_symbol"]))
 
 

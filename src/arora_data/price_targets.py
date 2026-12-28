@@ -6,7 +6,10 @@ FMP data is not public: do not publish the rows.
 
 The tables on 2026-12-19 (all rows have source 'fmp'). The main repo reads each ticker each day, thus a row is the
 state on date:
-- price_target_consensus: 538,576 rows of 2,987 tickers on 205 dates from 2026-04-11 to 2026-12-19.
+- price_target_consensus (on 2026-12-28): 564,401 rows of 3,014 tickers on 214 dates from 2026-04-11 to 2026-12-28. The
+  read is also at the weekend. 48 days have no row, because the read did not run (30 in April and May, 17 in July, and
+  2026-11-02), and 3 days have only a part of the tickers (2026-04-13, 2026-05-14 and 2026-08-07). FMP gives no history,
+  thus these days cannot be read again.
 - price_target_summary: 467,898 rows of 2,981 tickers on 171 dates from 2026-06-14 to 2026-12-19.
 
 The functions give the rows as the tables store them, oldest date first, with these rules:

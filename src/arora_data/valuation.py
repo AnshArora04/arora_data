@@ -1,16 +1,18 @@
 """The daily valuation ratios of each stock: P/E, PEG, P/B, P/S, EV/EBITDA and EV/revenue, with the enterprise value
 and the market cap. Source: FMP, via market.valuation_snapshots.
 
-The table holds one row for each ticker and trading day: 401,017 rows of 3,699 tickers on 2026-12-19, with dates from
-2026-04-10 to 2026-12-18. valuation() gives the rows as the table stores them, with these rules:
+The table holds one row for each ticker and trading day: 414,678 rows of 3,722 tickers on 2026-12-28, with dates from
+2026-04-10 to 2026-12-24. valuation() gives the rows as the table stores them, with these rules:
 - The main repo reads FMP's current ratios each night. It started on 2026-04-10, and it has all the trading days only
   from 2026-07-30, except 2026-08-06 (no row), and 2026-08-04 and 2026-08-05 are partial (2,747 and 5 rows, against
   about 3,100 on the other days). April has 2 days, May 12, June 18 and July 8. There is no older history.
 - date is the trading day of the close that the ratios use (MARKET-CLEAN c1, 2026-12). Before c1 the rows had the day
   of the read; the main repo moved them to the trading day.
 - A ratio is None when FMP gives 0 or a value above 10,000 or below -10,000. A negative ratio is kept: it is real, for
-  example the P/E of a company with a loss (95,200 rows). trailing_pe is None in 111,793 rows and peg_ratio in 134,154.
+  example the P/E of a company with a loss (99,988 rows). trailing_pe is None in 111,821 rows and peg_ratio in 141,553.
 - enterprise_value and market_cap are FMP's values of that day. They are None in 197 and 229 rows.
+- Notes, preferred shares, units and warrants have rows too, and FMP's market_cap of such a ticker can be far from the
+  one of its company profile (57 tickers on 2026-12-24 are below 0.8 or above 1.25 times that value, most of this kind).
 - A ticker with no row gives []: the table has no list of the tickers that FMP does not cover.
 - market_cap and enterprise_value are in the currency of the company's financial statements, not in USD, when the two
   differ. market_cap: 75 of 94 such companies agree within 2 %, and 0 agree with USD (Coverage proof of 2026-12-22).

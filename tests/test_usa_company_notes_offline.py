@@ -48,9 +48,11 @@ def test_blank_ticker_raises_with_no_read(db, ticker):
     assert db == []
 
 
-def test_sql_reads_one_ticker_and_selects_each_field_of_the_row():
+def test_sql_reads_the_newest_read_of_one_ticker_and_selects_each_field_of_the_row():
     assert usa_company_notes._NOTES_SQL.endswith(
-        "  FROM reference.company_notes\n WHERE ticker = $1\n ORDER BY title, note_symbol\n")
+        "  FROM reference.company_notes\n WHERE ticker = $1\n"
+        "   AND ingested_at::date = (SELECT max(ingested_at)::date FROM reference.company_notes WHERE ticker = $1)\n"
+        " ORDER BY title, note_symbol\n")
     assert "\nSELECT ticker, cik, title, note_symbol, exchange, ingested_at::date AS as_of\n" in usa_company_notes._NOTES_SQL
     assert selected(usa_company_notes._NOTES_SQL) == list(usa_company_notes.CompanyNote.model_fields)
 

@@ -6,8 +6,9 @@ FMP data is not public: do not publish the rows.
 The tables on 2026-12-26 (all rows have source 'fmp'), after the load of the full FMP history on 2026-12-25:
 - financial_growth: 74,988 annual rows of 3,694 tickers (fiscal years 1983 to 2027) and 283,493 quarterly rows
   (281,120 with a fiscal quarter, of 3,429 tickers).
-- owner_earnings: 129,659 rows, all quarterly (127,847 with a fiscal quarter, of 3,206 tickers), dates from
-  1995-03-31 to 2026-12-03.
+- owner_earnings (on 2026-12-28): 129,670 rows of 3,387 tickers, all quarterly (127,858 with a fiscal quarter, of 3,206
+  tickers), dates from 1995-03-31 to 2026-12-03. FMP gives at most the newest 50 quarters of a ticker, thus the history
+  is shorter than the one of the statements.
 
 fiscal_quarter is 1 to 4 for a quarterly row and 0 for an annual row: a quarterly row is one fiscal quarter (the main
 repo fetched the quarters again on 2026-12-21). A quarterly row with fiscal_quarter 0 is from an older load, when the
@@ -21,7 +22,7 @@ The functions give the rows as the tables store them, oldest fiscal year first, 
   ten_y_, five_y_ and three_y_ fields are the growth for each share over 10, 5 and 3 years.
 - owners_earnings, growth_capex, maintenance_capex and average_ppe are amounts in reported_currency as FMP gives them
   (average_ppe has a median of 0.2, thus it is not an amount for most rows). owners_earnings_per_share is for each
-  share.
+  share. FMP gives growth_capex and maintenance_capex with both signs: they are above 0 in 30 % and 32 % of the rows.
 - date is the end of the period. A ticker can have two fiscal years on the same date (on 2026-12-26:
   9 annual and 17 quarterly pairs in financial_growth, none in owner_earnings); the functions give both rows.
 - financial_growth has no quote: it gives rates only.

@@ -28,7 +28,7 @@ SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
 TICKERS = ("AAPL", "BRK-B", "MSFT")
 FIRST, LOSS = dt.date(2026, 4, 10), dt.date(2026, 9, 1)
-CURRENCY = dt.date(2026, 12, 14)  # made up
+CURRENCY = dt.date(2026, 12, 22)  # the first day on which the main repo stores it
 SATURDAY = 5
 
 
