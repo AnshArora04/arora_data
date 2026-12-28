@@ -9,6 +9,7 @@ outputs of a real-data run.
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 
 from arora_data import _db, stock_list
@@ -24,6 +25,9 @@ _STOCKS = [("BRK-B", "XA", "XTS", True), ("SAP.DE", "XB", "XTS", False), ("ZZAA"
 _ROWS = sorted(({"ticker": t, "name": f"Synthetic {t}", "country": country, "currency": currency, "trades_now": trades,
                  "exchange": f"Synthetic {t.rpartition('.')[2]}" if "." in t else "Synthetic US"}
                 for t, country, currency, trades in _STOCKS), key=lambda r: r["ticker"])
+_ENDS = {"ZZAC": (dt.date(2030, 3, 4), "ZZAK", dt.date(2030, 3, 4)), "ZZAH.HK": (dt.date(2030, 5, 6), None, None)}  # SAP.DE stopped with no day
+for _row in _ROWS:
+    _row["listing_ended"], _row["new_ticker"], _row["changed"] = _ENDS.get(_row["ticker"], (None, None, None))
 
 
 async def _stock_list_read(sql: str, *args: object) -> list[dict]:

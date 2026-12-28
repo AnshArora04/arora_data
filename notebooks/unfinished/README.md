@@ -1065,8 +1065,8 @@ of past members: that gives the values of today, or of another company. No amoun
 D1 (most rows are not notes: 926 of 2,862 are debt) is in the docstring and the README. The old rows stay (389 rows).
 Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 50 (a proposal of Coverage). No load gap.
 
-**2. Backend clean:** [ ] open: the rows that FMP no longer gives stay in the table (keep with as_of, or prune:
-Control decides).
+**2. Backend clean:** [x] the rows that FMP no longer gives stay in the table (Control, 2026-12-28): as_of shows the
+last read of each row.
 
 **3. Coverage proof:** [ ] a new proof after 2.
 
@@ -1816,6 +1816,14 @@ internal).
 The stocks that have daily prices in the database (the operator, 2026-12-26), in place of the full FMP list: 16,366 on
 2026-12-27, 3,571 US and 12,795 foreign.
 
+Added on 2026-12-27 (the operator asked for it): `listing_ended`, `new_ticker`, and the stocks that moved to the Texas
+Stock Exchange. The Coverage proof and the human check of this addition are open:
+
+- [ ] Coverage: the days of `listing_ended` against the stored 8-K filings (items 2.01 and 3.01) and public releases.
+  `reports/stock_list_stopped_2026-12-27/COVERAGE.md` (2026-12-28): 31 of 33 days right, 1 not proved to the day, 1 wrong
+  (10 days late). The wrong day is corrected: the end is now the earlier of the end day and the day of the new ticker.
+- [ ] Human check of the addition.
+
 **1. Desired coverage:** [x] `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md`, last section
 (2026-12-27): PASS, each stock with daily prices is in the list. Target of the operator (2026-12-26): all the stocks in the
 database.
@@ -1829,7 +1837,8 @@ load by hand (2026-12-26).
 internal).
 
 **5. Reuse check:** [x] uses `_read` and `_ticker`, and no public function. It joins the tables in SQL: `etf_list()`,
-`company_profiles()` and `actively_trading()` would each read a full table. No amounts.
+`company_profiles()` and `actively_trading()` would each read a full table. `delisted_companies()` and
+`symbol_changes()` are not finished, thus it reads their tables directly. No amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-26
 
