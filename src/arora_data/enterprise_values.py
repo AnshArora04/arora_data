@@ -11,19 +11,20 @@ table stores them, with these rules:
   change of the fiscal year end.
 - 290 rows of 119 tickers have a date that no annual income statement of the ticker has. 63 of them also have no
   key_metrics() row, thus no known currency.
-- stock_price and number_of_shares are adjusted for the splits up to the last write of the table: after a later 4:1
-  split, an old price is the raw close divided by 4. stock_price is usually the split-adjusted close of the last
-  trading day on or before date (162 of a sample of 181 rows, 2026-12-19), but not always, and for some companies
-  never (for example a company with its fiscal year end in January).
+- stock_price and number_of_shares are adjusted for the splits up to the last write of the table (but see the WARNING
+  below): after a later 4:1 split, an old price is the raw close divided by 4. stock_price is usually the split-adjusted
+  close of the last trading day on or before date (162 of a sample of 181 rows, 2026-12-19), but not always, and for
+  some companies never (for example a company with its fiscal year end in January).
 - enterprise_value = market_capitalization - minus_cash + add_total_debt, to 1 dollar (FMP rounds). minus_cash is the
   cash that FMP subtracts. 49 rows have a negative minus_cash or add_total_debt.
 - market_capitalization is FMP's value. It does not always equal stock_price x number_of_shares: 1,049 rows differ by
   more than 1 %, for example companies with more than one share class.
 - A row of a note, preferred share, warrant or unit has the price, the shares and the market cap of its parent company,
   not of the security.
-- WARNING: for some companies FMP changed the old prices (for example for a spin-off) and not the shares. Then
-  stock_price, market_capitalization and enterprise_value are wrong before that event: 245 rows of 29 companies are more
-  than 25 % from our split-adjusted close (2026-12-28).
+- WARNING: for a company with a spin-off, a special dividend or a split, FMP often changed the older prices and not the
+  shares. Then market_capitalization and enterprise_value are wrong before that event, for spin-offs too low: about
+  3,800 annual rows of 249 tickers (2026-12-28), some of them of 2025. stock_price has these changes too: it is not
+  always the close adjusted for splits only.
 - enterprise_value is negative when the cash is more than the market capitalization plus the debt (1,003 rows).
 - A ticker with no row gives []: the table has no list of the tickers that FMP does not cover.
 - All the amounts, stock_price too, are in the currency of the company's financial statements on that date.

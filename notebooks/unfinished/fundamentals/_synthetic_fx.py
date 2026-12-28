@@ -1,6 +1,8 @@
-"""One made-up forex pair for the quote of the fundamentals functions: 1 EUR is 1.25 USD on each weekday from 2018-01-01.
+"""One made-up forex pair for the quote of the fundamentals functions: 1 EUR is 1.25 USD on each weekday from
+2018-01-01.
 
-_synthetic_ratios.py and _synthetic_growth.py call use(). A row before 2018 has no rate (no amounts and a warning).
+_synthetic_ratios.py, _synthetic_growth.py and _synthetic_statements.py call use(). A row before 2018 has no rate (no
+amounts and a warning).
 """
 from __future__ import annotations
 

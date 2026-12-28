@@ -1,27 +1,32 @@
 """The profile of each company in the platform's universe: name, sector, industry, exchange, identifiers (CIK, ISIN,
-CUSIP), address, CEO, employees and a snapshot of its price, market cap and volume. Source: FMP (Financial Modeling
+CUSIP), place, CEO, employees and a snapshot of its price, market cap and volume. Source: FMP (Financial Modeling
 Prep), via reference.company_profiles.
 
 FMP data is for internal use only: do not publish the rows.
 
-The table on 2026-12-20: 3,892 rows, all from FMP: one row for each active ticker of reference.tickers, and the last
-profile of 260 inactive tickers. 1,491 old delisted tickers of reference.tickers have no profile. The main repo reads
-the profile of each active ticker again each day. It does not read an inactive ticker again, thus that row stays as
-it was on its last read (the last reads of the inactive rows are from 2026-05-31 to 2026-12-16). as_of gives the
-date of the last read (US/Eastern) of each row.
+The table on 2026-12-28: 4,415 rows, all from FMP: one row for each of the 4,138 active tickers of reference.tickers
+(502 are ETFs), and the last profile of 277 inactive tickers. 1,491 old delisted tickers of reference.tickers have no
+profile. The main repo reads the profile of each active ticker again each day. It does not read an inactive ticker
+again, thus that row stays as it was on its last read (the last reads of the inactive rows are from 2026-05-31 to
+2026-12-19). as_of gives the date of the last read (US/Eastern) of each row.
 
 company_profiles() gives the rows as the table stores them, with these rules:
 - price, market_cap, volume, average_volume and beta are FMP's values on the as_of date, not a history. Use the price
   functions for a price on a date.
 - instrument_classification is the main repo's class of the ticker: operating_company, structured_wrapper,
   pooled_vehicle, spac_shell or when_issued. is_etf, is_fund and is_adr are FMP's flags.
-- cik is None for 34 rows, and ceo for 7. The table has the FMP columns vendor_security_type and vendor_company_type,
-  but no row has a value in them, thus company_profiles() leaves them out.
+- Some notes and preferred shares have the class operating_company. Look at company_name too.
+- cik is None for 90 rows, and ceo for 55. ceo is an empty text ("") in 410 more rows, and state in 11: a test for None
+  only does not find them.
+- The table has the FMP columns vendor_security_type and vendor_company_type, but no row has a value in them, thus
+  company_profiles() leaves them out. The table does not store 9 FMP fields: the street, the postal code and the
+  telephone number, the long name of the exchange, the day's change (2 fields), the range of the year, and 2 marks
+  (standard logo, trades now).
 
 With quote (a currency that forex() can price), price, market_cap and last_dividend are in quote: the stored value
 times forex(currency, quote) at the close of as_of, or of the latest earlier day, for at most 7 days. quote_date names
 that day. A row with no such rate keeps its row with these 3 values None, and the call gives 1 warning. beta, volume
-and average_volume are not amounts and stay. A row with no currency makes a quote raise ValueError. On 2026-12-21
+and average_volume are not amounts and stay. A row with no currency makes a quote raise ValueError. On 2026-12-28
 every row has currency USD.
 """
 from __future__ import annotations
@@ -33,8 +38,8 @@ from arora_data import _fxconv
 from arora_data._readers import _read, _ticker
 from arora_data.catalog import _Row
 
-# fetch() sets the time zone to US/Eastern, thus ingested_at::date is the Eastern date. The table is small (3,892
-# rows on 2026-12-19); the unique index on ticker serves _PROFILE_SQL.
+# fetch() sets the time zone to US/Eastern, thus ingested_at::date is the Eastern date. The table is small (4,415
+# rows on 2026-12-28); the unique index on ticker serves _PROFILE_SQL.
 _PROFILE_SQL = """
 SELECT ticker, company_name, sector, industry, description, website, full_time_employees, city, state, country, ceo,
        beta, market_cap, price, ipo_date, exchange, currency, cik, isin, cusip, image_url, last_dividend, volume,

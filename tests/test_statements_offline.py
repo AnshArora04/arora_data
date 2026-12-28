@@ -86,7 +86,8 @@ def test_each_read_selects_the_model_fields_by_ticker_and_period_oldest_first(sq
 
 def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatch):
     # use() patches these globally: setting each to itself first makes monkeypatch restore them afterwards.
-    for obj, attr in [(_db, "_pool"), (statements, "_read")]:
+    for obj, attr in [(_db, "_pool"), (statements, "_read"), (forex, "_stored"), (_readers, "_read_prices"),
+                      (warnings, "formatwarning")]:
         monkeypatch.setattr(obj, attr, getattr(obj, attr))
     monkeypatch.delenv("ARORA_REAL_DATA", raising=False)
     monkeypatch.syspath_prepend(str(SYNTHETIC))
@@ -99,8 +100,14 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
     assert {r.fiscal_quarter for r in annual} == {0}
     assert [r.fiscal_quarter for r in quarters[:5]] == [1, 2, 3, 4, 1] and len(quarters) == 40
     assert all(r.total_assets and r.total_assets > 0 for r in quarters)
+    cash = asyncio.run(statements.cash_flow_statements("AAPL"))
+    assert all(getattr(r, f) < 0 for r in cash for f in synthetic._PAYMENTS)  # a payment is negative, as in prod
+    assert all(r.operating_cash_flow and r.operating_cash_flow > 0 for r in cash)
     assert asyncio.run(statements.income_statements("AAPL")) == annual  # the same on every call
     assert asyncio.run(statements.income_statements("MSFT")) != annual
+    with pytest.warns(UserWarning, match="have no EUR rate"):  # the made-up pair starts in 2018
+        eur = asyncio.run(statements.income_statements("AAPL", quote="EUR"))
+    assert [r.revenue is None for r in eur] == [r.period_end_date.year < 2018 for r in annual]
     with pytest.raises(ValueError, match="^'ZZZZ' has no stored annual cash flow statements$"):
         asyncio.run(statements.cash_flow_statements("ZZZZ"))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):

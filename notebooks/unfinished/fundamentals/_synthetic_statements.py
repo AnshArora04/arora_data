@@ -4,8 +4,8 @@ be published without the licensed data of FMP.
 use() points the reads of statements.py at made-up rows. Five tickers have rows (SYMBOLS); another ticker has none.
 Each ticker has the fiscal years 2016 to 2025 (fiscal year end on December 31) and their 40 quarters. Each amount is a
 seeded random number that grows about 6 % each year, thus a value is the same on every call. The amounts do not add
-up: a total is not the sum of its parts. Nothing here is FMP data, and only the functions' inputs are replaced: their
-code runs unchanged.
+up: a total is not the sum of its parts. A payment (_PAYMENTS) is negative, as in prod. Nothing here is FMP data, and
+only the functions' inputs are replaced: their code runs unchanged.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used.
 """
@@ -14,7 +14,10 @@ from __future__ import annotations
 import datetime as dt
 import os
 import random
+import warnings
 from decimal import Decimal
+
+import _synthetic_fx
 
 from arora_data import _db, statements
 
@@ -25,6 +28,9 @@ REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't
 _MODELS = {statements._INCOME_SQL: statements.IncomeStatement, statements._BALANCE_SQL: statements.BalanceSheet,
            statements._CASH_FLOW_SQL: statements.CashFlowStatement}
 _KEYS = set(statements._Statement.model_fields)
+# Payments: below 0 in prod in almost every row.
+_PAYMENTS = {"capex", "investments_in_property_plant_and_equipment", "purchases_of_investments",
+             "common_stock_repurchased", "net_dividends_paid", "common_dividends_paid", "preferred_dividends_paid"}
 _QUARTER_ENDS = ((3, 31), (6, 30), (9, 30), (12, 31))
 
 
@@ -33,7 +39,7 @@ def _amount(rng: random.Random, field: str, scale: float) -> Decimal:
         return Decimal(f"{scale / 1e10:.4f}")
     if "shs" in field or field.startswith("shares"):
         return Decimal(f"{rng.uniform(0.9e9, 1.1e9):.2f}")
-    return Decimal(f"{scale * rng.uniform(0.01, 1):.2f}")
+    return Decimal(f"{(-scale if field in _PAYMENTS else scale) * rng.uniform(0.01, 1):.2f}")
 
 
 def _rows(sql: str, ticker: str, period: str) -> list[dict]:
@@ -61,7 +67,8 @@ async def _read(sql: str, ticker: str, period: str) -> list[dict]:
 
 def use() -> None:
     """Point the fundamentals functions at the synthetic data, unless ARORA_REAL_DATA=1, and print which data is in
-    use."""
+    use. Warnings print without the file path they come from."""
+    warnings.formatwarning = lambda message, category, *_, **__: f"{category.__name__}: {message}\n"
     if os.environ.get("ARORA_REAL_DATA") == "1":
         print(REAL)
         return
@@ -73,4 +80,5 @@ def use() -> None:
     # Every connection goes through _db._pool, so a read not replaced below fails here instead of showing real data.
     _db._pool = no_database
     statements._read = _read
+    _synthetic_fx.use()
     print(SYNTHETIC)

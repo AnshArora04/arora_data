@@ -92,7 +92,7 @@ flowchart LR
   subgraph CO["Companies"]
     direction TB
     reference["<b>reference</b><br/>24 tables · 1.8M rows<br/>tickers, profiles, peers<br/><i>usa_mergers_acquisitions(), stock_list(), actively_trading(); company_profiles() and 12 more (unfinished)</i>"]
-    fundamentals["<b>fundamentals</b><br/>19 tables · 1.6M rows<br/>statements, ratios, segments<br/><i>income_statements() and 10 more (unfinished)</i>"]
+    fundamentals["<b>fundamentals</b><br/>19 tables · 3.3M rows<br/>statements, ratios, segments<br/><i>income_statements() and 10 more (unfinished)</i>"]
     estimates["<b>estimates</b><br/>9 tables · 2.9M rows<br/>consensus, grades, targets<br/><i>analyst_grades(), grades_historical(); consensus_estimates() and 5 more (unfinished)</i>"]
     filings["<b>filings</b><br/>3 tables · 1.9M rows<br/>SEC filing metadata, SIC codes<br/><i>usa_filings(), usa_industry()</i>"]
     transcripts["<b>transcripts</b><br/>1 table · 0.1M rows<br/>earnings calls<br/><i>transcripts() (unfinished)</i>"]

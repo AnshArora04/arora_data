@@ -5,20 +5,31 @@ key_metrics and key_metrics_ttm.
 FMP data is not public: do not publish the rows.
 
 The tables (all rows have source 'fmp'):
-- financial_ratios and key_metrics on 2026-12-26: about 75,000 annual rows each, of 3,694 tickers, fiscal years 1983 to
+- financial_ratios and key_metrics on 2026-12-28: about 75,000 annual rows each, of 3,694 tickers, fiscal years 1983 to
   2027, dates (the end of the fiscal year) from 1983-07-31 to 2026-11-30. The tables also hold about 280,700 quarterly
   rows each (period "quarterly"): the functions give only the annual rows.
-- financial_ratios_ttm and key_metrics_ttm on 2026-12-19: about 85,400 rows each, of 3,692 tickers, on 56 dates from
-  2026-04-11 to 2026-12-19. The main repo adds a row for each ticker each week (most dates are a Sunday), thus a ticker has 30 rows
-  at most. date is the day of the read, not the end of a fiscal period. reported_currency is None in all rows.
-  In key_metrics_ttm, market_cap is None in every row before 2026-10-04 (the old rows cannot be read again).
+- financial_ratios_ttm and key_metrics_ttm on 2026-12-28: about 94,170 rows each, of 3,715 tickers, on 60 dates from
+  2026-04-11 to 2026-12-26. The main repo adds a row for each ticker each week, and a ticker can have 2 rows in one
+  week. From April to August, 6 weeks have no row, and more weeks have only a few tickers. Half of the tickers have 30
+  rows, and the most is 33. date is the day of the read, not the end of a fiscal period. reported_currency is None in
+  all rows. In key_metrics_ttm, market_cap is None in every row before 2026-10-04 (the old rows cannot be read again).
 
 The functions give the rows as the tables store them, with these rules:
 - A ratio is a fraction, not a percent: net_profit_margin 0.25 is 25 %. The amounts (for example market_cap,
   working_capital) are in reported_currency.
 - The annual rows come oldest fiscal year first. A ticker can have two fiscal years on the same date (8 pairs in
-  financial_ratios on 2026-12-26); the functions give both rows.
+  financial_ratios and 10 in key_metrics on 2026-12-28); the functions give both rows.
 - The TTM rows come oldest date first.
+- WARNING: for a company with a spin-off, a special dividend or a split, FMP often changed the older prices and not the
+  shares. Then the market cap, the enterprise value and each ratio with a price are wrong before that event: about 3,800
+  annual rows of 249 tickers (2026-12-28), some of them of 2025. For a spin-off, the market cap, the enterprise value
+  and the ratios are too low, and the yields are too high. In key_metrics() the wrong values are market_cap,
+  enterprise_value, the 4 ev_to_ ratios, earnings_yield and free_cash_flow_yield; in financial_ratios() the 6 price_to_
+  ratios (price_to_earnings_growth too) and dividend_yield.
+- A row of a note, preferred share, warrant or unit has the price and the market cap of its parent company.
+- enterprise_value differs by more than 1 % from enterprise_values() in 1,522 of the 74,822 rows with the same date.
+- The tables do not store all the FMP fields: 8 are missing in key_metrics, 31 in financial_ratios (for example the
+  values for each share and the effective tax rate), 24 in key_metrics_ttm and 45 in financial_ratios_ttm.
 - No quote for the TTM rows: they store no currency. The ratios have no amounts to convert.
 
 With quote (a currency that forex() can price), key_metrics() gives its 10 amounts in quote: market_cap,
@@ -27,11 +38,11 @@ tangible_asset_value, net_current_asset_value, free_cash_flow_to_equity and free
 amount times forex(reported_currency, quote) at the close of date, or of the latest earlier day, for at most 7 days;
 quote_date names that day. A row already in quote stays as stored. A row with no such rate keeps its row with no
 amounts, and the call gives 1 warning. The ratios and days stay as stored. The 2 free cash flows are flows: they use the
-closing rate too, not the average rate of the year. Each row has a reported_currency (2026-12-26); a row
-with none makes a quote raise ValueError.
-market_cap and enterprise_value can be in USD under another reported_currency (6 rows of 1 company on 2026-12-22). With a
-quote, the function finds these rows with the price of enterprise_values() on the same date, by the same test: the 2
-fields are then None, and the call gives a warning. A date with no enterprise_values() row cannot be tested.
+closing rate too, not the average rate of the year. Each row has a reported_currency (2026-12-28); a row with none makes
+a quote raise ValueError. market_cap and enterprise_value can be in USD under another reported_currency (6 rows of 1
+company on 2026-12-22). With a quote, the function finds these rows with the price of enterprise_values() on the same
+date, by the same test: the 2 fields are then None, and the call gives a warning. A date with no enterprise_values() row
+cannot be tested.
 """
 from __future__ import annotations
 

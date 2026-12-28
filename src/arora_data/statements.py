@@ -4,14 +4,13 @@ fundamentals.balance_sheets and fundamentals.cash_flow_statements.
 
 FMP data is not public: do not publish the rows.
 
-The tables on 2026-12-26 (all rows have source 'fmp'), after the load of the full FMP history on 2026-12-25:
-- income_statements: 74,835 annual rows of 3,692 tickers and 288,565 quarterly rows of 3,709 tickers, period ends from
+The tables on 2026-12-28 (all rows have source 'fmp'), after the load of the full FMP history on 2026-12-25:
+- income_statements: 74,836 annual rows of 3,692 tickers and 288,569 quarterly rows of 3,709 tickers, period ends from
   1983-07-31 to 2026-12-03.
-- balance_sheets: 73,511 annual rows of 3,692 tickers and 274,039 quarterly rows of 3,711 tickers, period ends from
+- balance_sheets: 73,512 annual rows of 3,692 tickers and 274,042 quarterly rows of 3,711 tickers, period ends from
   1983-06-30 to 2026-12-03.
-- cash_flow_statements: 71,733 annual rows of 3,686 tickers and 272,817 quarterly rows of 3,695 tickers, period ends
-  from 1983-12-31 to 2026-12-31. One row is after 2026-12-26 (an annual row with period end 2026-12-31, but a filing
-  date earlier in 2026).
+- cash_flow_statements: 71,735 annual rows of 3,686 tickers and 272,827 quarterly rows of 3,695 tickers, period ends
+  from 1983-12-31 to 2026-12-31.
 The first year is different for each ticker: half of the tickers have 17 annual rows or more, and about 60 quarterly
 rows or more. The most rows of one ticker are 44 annual and 166 quarterly. Each function gives the full history of the
 ticker.
@@ -24,14 +23,28 @@ The functions give the rows as the tables store them, oldest period end first, w
   (period, period_end_date), not on fiscal_year.
 - A ticker can have two rows with the same key: income_statements has 20 (ticker, period, period_end_date) groups with
   two fiscal years, and balance_sheets has 144 (ticker, period, fiscal_year, fiscal_quarter) groups with two period
-  ends. cash_flow_statements has 115 such groups (2026-12-26). The functions give both rows.
-- filing_date is None for 6,840 income statements (2026-12-26).
+  ends. cash_flow_statements has 115 such groups (2026-12-28). The functions give both rows.
+- A period can have an income statement and no balance sheet (17,228 rows) or no cash flow statement (19,787 rows),
+  mostly before 1995. A join on (period, period_end_date) loses these rows.
+- net_income of a cash flow statement can differ from the income statement: 65,195 of 343,600 periods differ by more
+  than 1 % of the larger value (2026-12-28). In 45,009 of them it is the net income with the part of the minority
+  owners: it equals the income before tax minus the tax (with or without the discontinued operations), the income from
+  continuing and discontinued operations together, or the item ProfitLoss of the statement as reported. 17,151 have no
+  known reason, and the others have another reason.
+- filing_date is None for 6,840 income statements (2026-12-28). It is before period_end_date in 317 income statements, 307
+  balance sheets and 320 cash flow statements: in these rows one of the 2 dates is wrong at FMP. Thus a period end can be
+  later than the day of the read.
+- The tables do not store 2 FMP fields of the income statement and of the cash flow statement (the SEC company number
+  and the time when SEC accepted the filing), and 4 of the balance sheet (the same 2, the long-term leases, and the
+  equity with the minority interest, which is total_equity + minority_interest).
+- capex, dividends and share purchases are cash out: they are negative in nearly all cash flow statements.
 
 With quote (a currency that forex() can price), every amount is in quote: the stored amount times forex(
 reported_currency, quote) at the close of period_end_date, or of the latest earlier day, for at most 7 days. quote_date
-names that day. A row before the first rate (for example before 1999 for EUR), or after a longer gap, keeps its
-row with the amounts None, and the call gives 1 warning. The share counts (weighted_average_shs_out, shares_diluted) are
-not amounts and stay. A flow (revenue, cash flow) is converted at the closing rate of the period end, not at the average rate of the period.
+names that day. A row before the first rate (for example before 1999 for EUR), or after a longer gap, keeps its row with
+the amounts None, and the call gives 1 warning. The share counts (weighted_average_shs_out, shares_diluted) are not
+amounts and stay. A flow (revenue, cash flow) is converted at the closing rate of the period end, not at the average
+rate of the period.
 """
 from __future__ import annotations
 
