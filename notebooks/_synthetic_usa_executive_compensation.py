@@ -2,7 +2,8 @@
 
 use() points usa_executive_compensation() at made-up rows and blocks every other read of the database. The tickers are real tickers, so the notebook calls are the same with real
 data. The names, positions and amounts are made up from a seeded random generator, thus they are the same on each
-run. Like the table, each executive is in the rows 2 times, in the 2 forms of name_and_position. Nothing here is FMP data.
+run. Like the table, a year can hold a person two times: in 2024, a made-up later filing gives C. Person another position and
+other amounts. Nothing here is FMP data.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used. Do not commit the
 outputs of a real-data run.
@@ -25,6 +26,9 @@ _EXECUTIVES = [("A. Person", "Chief Executive Officer"), ("B. Person", "Chief Fi
                ("C. Person", "General Counsel")]
 
 
+_TWICE = 2024  # the year with a later filing
+
+
 def _rows(ticker: str) -> list[dict]:
     rows = []
     for year in range(2019, 2026):
@@ -39,6 +43,10 @@ def _rows(ticker: str) -> list[dict]:
                              "all_other_compensation": other, "total": salary + stock + other,
                              "filing_date": dt.date(year + 1, 3, 1), "acceptance_time": dt.datetime.combine(dt.date(year + 1, 3, 1), dt.time(16, 5)),
                              "filing_url": "https://example.com/def14a", "as_of": as_of})
+    old = next(r for r in rows if r["year"] == _TWICE and r["name_and_position"].startswith("C."))
+    rows.append(old | {"name_and_position": "C. Person Former General Counsel", "bonus": Decimal(50_000),
+                       "total": old["total"] + 50_000, "filing_date": dt.date(2026, 3, 1),
+                       "acceptance_time": dt.datetime(2026, 3, 1, 16, 5)})  # noqa: DTZ001
     return sorted(rows, key=lambda r: (-r["year"], r["name_and_position"]))
 
 

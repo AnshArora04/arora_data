@@ -23,17 +23,21 @@ def plan(sql, *literals):
     return "\n".join(r[0] for r in query("EXPLAIN " + sql))
 
 
-def test_one_year_is_the_rows_of_the_table():
-    got = sync._sync(usa_executive_compensation.usa_executive_compensation)("aapl", 2025)
-    rows = query("SELECT name_and_position FROM reference.executive_compensation WHERE ticker = 'AAPL' AND year = 2025"
-                 " ORDER BY name_and_position")
-    assert [r.name_and_position for r in got] == [r["name_and_position"] for r in rows] and got
+def test_all_years_are_stored_rows_newest_first_and_each_row_of_the_newest_filing_has_its_person():
+    got = sync._sync(usa_executive_compensation.usa_executive_compensation)("aapl")
+    rows = query(usa_executive_compensation._TICKER_SQL, "AAPL")
+    key = [(r["year"], r["name_and_position"]) for r in rows]
+    place = [key.index((r.year, r.name_and_position)) for r in got]
+    assert got and place == sorted(set(place))  # rows of the table, in its order, each one time
+    assert all(r.model_dump() == dict(rows[i]) for i, r in zip(place, got, strict=True))
+    person = usa_executive_compensation._person
+    assert {(r["year"], n[0][0], n[0][-1]) for r in rows if (n := person(r["name_and_position"]))} == {
+        (r.year, n[0][0], n[0][-1]) for r in got if (n := person(r.name_and_position))}  # no person and year is lost
 
 
-def test_all_years_newest_first():
-    got = sync._sync(usa_executive_compensation.usa_executive_compensation)("AAPL")
-    assert len(got) == query("SELECT count(*) AS n FROM reference.executive_compensation WHERE ticker = 'AAPL'")[0]["n"]
-    assert [r.year for r in got] == sorted((r.year for r in got), reverse=True)
+def test_one_year_is_the_year_of_all_years():
+    get = sync._sync(usa_executive_compensation.usa_executive_compensation)
+    assert get("AAPL", 2025) == [r for r in get("AAPL") if r.year == 2025] != []
 
 
 @pytest.mark.parametrize(("sql", "literals"), [(usa_executive_compensation._TICKER_SQL, ("'AAPL'",)),

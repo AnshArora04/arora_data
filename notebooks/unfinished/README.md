@@ -7,7 +7,7 @@ cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_e
 and `ownership/` (usa_institutional_holdings), `market/` (dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
-owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 10
+owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 8
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, grades_consensus, the 2 price target
 functions and financial_ratings), `gov/` (usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
@@ -1106,62 +1106,6 @@ items of 1 to 3.
 
 **6. Human check:**
 
-## usa_executive_compensation(): reference/function_usa_executive_compensation.ipynb
-
-370,997 rows of 2,959 tickers on 2026-12-28.
-
-Coverage finding E1
-(`reports/coverage_2026-12-22/nightly_check.md`): 44,544 groups with 47,133 extra rows are the same person, year and position,
-with a text that differs only in punctuation, spaces or letter case. Decided by the operator (2026-12-22): a
-clean-up in the table (Backend), and no rule in the reader. It ran: 45,471 rows are deleted, with a backup. 1,658 rows stay
-on purpose (`reports/exec_pay_twins_2026-12-22/PLAN.md`), because no rule shows which row is right.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
-2026-12-20) and `reports/coverage_2026-12-20/reproof_executive_compensation.md` (PASS: D1, the duplicate rows, is
-fixed). The old text is removed from the docstring, the README and the notebook. Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 49 (a proposal of Coverage). No load gap.
-
-**2. Backend clean:** [ ] open: a limit for the operator to accept: E1, the near-equal rows (see above): on 2026-12-28
-exactly the 1,658 held rows are left. They repeat a person and a year with another amount or spelling. No rule shows
-which row is right, so both stay, and a sum can count a person two times. New loads write into the stored row (PR 386).
-
-**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs. [x] After the
-clean-up of E1: `reports/coverage_2026-12-28/proofs_notes_pay_valuation.md` (PASS, 2026-12-28, 370,997 of 370,997 rows).
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_read` and `_ticker`. No quote (Control, D2): the table has no currency; a stored
-currency would make it known. Does not use `usa_filings()`: it has no proxy statements.
-
-**6. Human check:**
-
-## share_float(): reference/function_share_float.ipynb
-
-One row for each weekly FMP read since 2026-06, with holes before 2026-12-20.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
-and `reports/coverage_2026-12-20/reproof_share_float.md` (PASS: G1 is fixed for the universe, 15 stale active tickers
-are explained). One wrong float of FMP was open: the rule of 2026-12-28 in item 2 covers it. Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 42 (a proposal of Coverage). No load gap.
-
-**2. Backend clean:** The 13 delisted tickers are inactive (2026-12-21). On 2026-12-28 only 1 active US stock has an old
-last row and 1 has none. [ ] open: a limit for the operator to accept: until 2026-12-19 the weekly read was cut, thus
-about 1,470 of 3,636 active stocks have fewer than 15 rows. FMP gives no history, so they cannot be read again (the
-docstring says so). In place of a float that FMP copied from another ticker of the same company, the function gives the
-last good float of the ticker with a warning on each call, or None when it has none: one general rule in the function
-(operator, 2026-12-28; the float on any date and the last good value: operator, 2026-12-29), with no change in the table.
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_share_float_company_notes.md` (PASS, 2026-12-28), before
-the rule for a copied float. [ ] A new check with the rule.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_readers`. Share counts: never converted.
-
-**6. Human check:**
-
 ## dcf_valuations(): reference/function_dcf_valuations.ipynb
 
 From 2026-04-11, one row for each weekly read.
@@ -2042,3 +1986,69 @@ the offline tests are in P4 (no SEC call). Test fixtures: the real main document
 **5. Reuse check:** [x] uses `usa_filings()`, `usa_industry()` and `_sec`. Text only, no amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-27
+
+### share_float(): function_share_float.ipynb
+
+One row for each weekly FMP read since 2026-06, with holes before 2026-12-20.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
+and `reports/coverage_2026-12-20/reproof_share_float.md` (PASS: G1 is fixed for the universe, 15 stale active tickers
+are explained). One wrong float of FMP was open: the rule of 2026-12-28 in item 2 covers it. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 42 (a proposal of Coverage). No load gap.
+
+**2. Backend clean:** [x] accepted by the operator, 2026-12-29: until 2026-12-19 the weekly read was cut, thus about
+1,470 of 3,636 active stocks have fewer than 15 rows. FMP gives no history, so they cannot be read again (the docstring
+says so). In place of a float that FMP copied from another ticker of the same company, the function gives the last good
+float of the ticker with a warning on each call, or None when it has none: one general rule in the function (operator,
+2026-12-28; the float on any date and the last good value: operator, 2026-12-29), with no change in the table. The rule
+does not find each copy (see the docstring). The 13 delisted tickers are inactive (2026-12-21). On 2026-12-28 only 1
+active US stock has an old last row and 1 has none.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_share_float_company_notes.md` (PASS, 2026-12-28), before
+the rule for a copied float. [x] With the rule: `reports/coverage_2026-12-29/share_float/RESULT.md` (PASS, 2026-12-29:
+285 tickers, 0 differences). [x] The last good value: `reports/coverage_2026-12-29/share_float/RESULT.md`, last part
+(PASS, 2026-12-29).
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors on synthetic data (FMP data is internal) and
+on real data (2026-12-29); the docstring states the facts of the Coverage report, with its corrections.
+
+**5. Reuse check:** [x] uses `_readers`. Share counts: never converted.
+
+**6. Human check:** [x] OK, operator, 2026-12-29
+
+### usa_executive_compensation(): function_usa_executive_compensation.ipynb
+
+370,997 rows of 2,959 tickers on 2026-12-28.
+
+Coverage finding E1
+(`reports/coverage_2026-12-22/nightly_check.md`): 44,544 groups with 47,133 extra rows are the same person, year and position,
+with a text that differs only in punctuation, spaces or letter case. Decided by the operator (2026-12-22): a
+clean-up in the table (Backend), and no rule in the reader. It ran: 45,471 rows are deleted, with a backup. 1,658 rows stay
+on purpose (`reports/exec_pay_twins_2026-12-22/PLAN.md`), because no rule shows which row is right.
+
+The rule of the operator (2026-12-28), in the function only: one row for each person and year, from the newest filing.
+Two rows of this filing with equal amounts become one, and rows with different amounts stay. When it is not clear that
+two names are one person, both stay.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/executive_compensation_proof.md` (PASS,
+2026-12-20) and `reports/coverage_2026-12-20/reproof_executive_compensation.md` (PASS: D1, the duplicate rows, is
+fixed). The old text is removed from the docstring, the README and the notebook. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 49 (a proposal of Coverage). No load gap.
+
+**2. Backend clean:** [x] accepted by the operator, 2026-12-29: the known limits. A sum can still count a person two
+times (5,479 persons and years have 2 or more rows with different amounts from one filing), and an amount can be wrong
+at FMP (141 and 120 persons and years, see the docstring). The function gives 254,507 of the 370,997 rows (2026-12-29).
+The table keeps the 1,658 held rows of E1 (see above). New loads write into the stored row (PR 386).
+
+**3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs. [x] After the clean-up of
+E1: `reports/coverage_2026-12-28/proofs_notes_pay_valuation.md` (PASS, 2026-12-28, 370,997 of 370,997 rows), before the
+rule. [x] With the rule: `reports/coverage_2026-12-29/pay/RESULT.md` (PASS, 2026-12-29: all rows, and 50 pairs read by
+hand).
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors on synthetic data (FMP data is internal) and
+on real data (2026-12-29); the docstring states the facts of the Coverage report, with its corrections.
+
+**5. Reuse check:** [x] uses `_read` and `_ticker`; no other function compares names of persons. No quote
+(Control, D2): the table has no currency; a stored currency would make it known. Does not use `usa_filings()`: it has no proxy statements.
+
+**6. Human check:** [x] OK, operator, 2026-12-29

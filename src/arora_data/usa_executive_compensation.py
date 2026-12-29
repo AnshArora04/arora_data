@@ -7,20 +7,30 @@ The table on 2026-12-28: 370,997 rows for 2,959 tickers, all from FMP. A ticker 
 The table is large: usa_executive_compensation() reads only the rows of one ticker, through the index on
 (ticker, year, name_and_position).
 
-usa_executive_compensation() gives the rows as the table stores them, with these rules:
-- One row is one executive in one year of one filing. name_and_position is the name and the position in one text.
-- The key of the table is (ticker, year, name_and_position), thus a title change in a later filing can give 2 rows
-  for one person and year. as_of is the date (US/Eastern) of the last write of each row: the newest run has the
-  newest as_of.
+usa_executive_compensation() gives the rows of the table, with these rules:
+- One row is one person in one year. name_and_position is the name and the position in one text.
+- A company gives the pay of a year in up to 3 proxy statements, and the table keeps the rows of each one with another
+  text. The function gives a person and year only from the newest filing (filing_date, then acceptance_time). When this
+  filing has the person two times with equal amounts, it gives one row. Rows of one filing with different amounts all
+  stay, because no rule shows which one is right. Thus a sum of the pay of a company can still count a person 2 times.
+  The newest filing is not always right: in some rows FMP gives it a wrong total or the amounts of another year.
+- Same person: the first name, the last name and a suffix (Jr., III) are equal, and no middle name is against it. "Mr."
+  and "Dr.", nicknames in brackets or quotes, accents and letter case do not count. When this is not clear, all the
+  rows stay, for example for a first name and its short form, a first letter and the full first name, a name with
+  and without Jr., or a text with a position and no name.
+- All tickers on 2026-12-29: the function gives 254,507 of the 370,997 rows. 5,479 persons and years still have 2 or
+  more rows with different amounts from one filing. 14,407 of the rows that it leaves out have another total than the
+  newest filing.
+- as_of is the date (US/Eastern) of the last write of each row: the newest run has the newest as_of.
 - year is the fiscal year of the pay, not the year of the filing (the pay of a fiscal year is in a proxy statement
   of the next year).
 - acceptance_time is the time that SEC accepted the filing, as FMP gives it with no time zone (SEC uses US/Eastern).
-- Near-equal rows: 1,658 rows repeat a person, position and year of another row, with a text that differs only in
-  punctuation, spaces or letter case, and mostly with other amounts. They stay, because no rule shows which row is
-  right. Thus a sum of the pay of a company can count a person 2 times (1,626 cases on 2026-12-28).
 - total can differ from the sum of the 6 parts by more than 5 (3,995 of the 201,369 rows of 2015 to 2026).
 - A few amounts are clearly wrong at FMP: 4 rows have a total above 200 billion, 31 rows have a negative total, and 5
   rows have a year after the year of the filing. Look at the parts before you use a total.
+- On 2026-12-29, the newest total of 141 persons and years is below 1/10 of the total in an older filing: the newest or
+  the older one can be wrong. For 120 it is more than 10 times an older total: where the parts show the error, it is
+  mostly in the older total, which the function leaves out.
 - In filings before 2007, option_award can be a number of options or 0: the pay table of that time gave the number of
   options, not their value.
 - No quote: the table stores no currency. The SEC rule for this table asks for dollars (17 CFR 229.402, Instruction 2 to
@@ -29,6 +39,8 @@ usa_executive_compensation() gives the rows as the table stores them, with these
 from __future__ import annotations
 
 import datetime as dt
+import re
+import unicodedata
 from decimal import Decimal
 
 from arora_data._readers import _read, _ticker
@@ -55,8 +67,102 @@ SELECT ticker, cik, company_name, year, name_and_position, salary, bonus, stock_
 """
 
 
+_HONORIFICS = frozenset({"mr", "mrs", "ms", "miss", "dr", "prof", "sir"})
+_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv"})
+_SHORTEST, _LONGEST = 2, 5  # words in a name
+# The first word of a position. After a first name and a last name, one of these words ends the name.
+_POSITION = re.compile(
+    "acting|administrative|and|associate|assistant|board|business|cao|ceo|cfo|chair|chairman|chairperson|"
+    "chairwoman|chief|cio|clo|cmo|co|cofounder|company|controller|coo|corporate|cpo|cro|cso|cto|"
+    "deputy|director|division|divisional|evp|ex|exec|executive|finance|financial|first|former|formerly|"
+    "founder|gc|general|global|gm|group|interim|legal|managing|marketing|member|non|officer|operating|"
+    "our|partner|pres|president|previously|principal|regional|retired|secretary|segment|senior|sevp|svp|"
+    "technical|treasurer|vice|vp|zone")
+_DEGREE = re.compile(r"(?<=\w\w)[,\s]+(?:ph\.?\s?d|m\.d|j\.d|esq|cpa|cfa|mba)\b\.?", re.IGNORECASE)
+# A nickname in quotes, or in brackets after the first name or after a letter: Ann (Annie) Doe, Ann B. "Annie" Doe.
+_NICKNAME = re.compile(r'\s*["\u201c]\w+["\u201d]|(?:(?<=^)\w+|\b\w\.?)(\s*\([^()]*\))(?=\s*\w)')
+_SUFFIX_COMMA = re.compile(r",\s*(?=(?:jr|sr|ii|iii|iv)\b)", re.IGNORECASE)
+_END_OF_NAME = re.compile(r"[,;:(/|\u2013\u2014]|\s-|-\s|--")
+
+
+def _person(text: str) -> tuple[tuple[str, ...], str] | None:
+    """The name in name_and_position as (its words, its suffix), or None when the text does not show it clearly."""
+    plain = unicodedata.normalize("NFKD", text)
+    plain = "".join(c for c in plain if not unicodedata.combining(c)).casefold()
+    plain = _SUFFIX_COMMA.sub(" ", _DEGREE.sub("", re.sub("['\u2018\u2019`]", "", plain)))
+    plain = _NICKNAME.sub(lambda m: m[0].replace(m[1], " ") if m[1] else " ", plain)
+    words = re.findall(r"[^\W\d_]+", _END_OF_NAME.split(plain, maxsplit=1)[0])
+    while words and words[0] in _HONORIFICS:
+        words = words[1:]
+    name: list[str] = []
+    suffix = ""
+    for i, word in enumerate(words):
+        after = words[i + 1] if i + 1 < len(words) else ""
+        if len(name) >= _SHORTEST and (_POSITION.fullmatch(word) or (word == "head" and after == "of")
+                                       or (word == "sr" and after)):
+            break
+        if len(name) >= _SHORTEST and word in _SUFFIXES:
+            suffix = word
+            break
+        name.append(word)
+    if all(_POSITION.fullmatch(word) for word in name[:_SHORTEST]):  # a position with no name
+        return None
+    return (tuple(name), suffix) if _SHORTEST <= len(name) <= _LONGEST and len(name[-1]) > 1 else None
+
+
+def _same_person(a: tuple[tuple[str, ...], str], b: tuple[tuple[str, ...], str]) -> bool:
+    """The first name, the last name and the suffix are equal, and no middle name is against it: a middle name can be
+    missing or be its first letter."""
+    (one, suffix), (two, other) = a, b
+    if (one[0], one[-1], suffix) != (two[0], two[-1], other):
+        return False
+    short, long = sorted((one[1:-1], two[1:-1]), key=len)
+    rest = iter(long)
+    return all(any(s == x or (1 in (len(s), len(x)) and s[0] == x[0]) for x in rest) for s in short)
+
+
+def _persons(texts: list[str]) -> list[list[int]]:
+    """The places of the texts of each person. Texts with the same letters and digits are one person. When a text fits
+    two persons who are not the same ("John Smith" beside "John A. Smith" and "John B. Smith"), only equal names go
+    together. A text with no clear name stays alone."""
+    names = [_person(t) for t in texts]
+    letters = [re.sub(r"[\W_]", "", t).casefold() for t in texts]
+
+    def same(i: int, j: int) -> bool:
+        a, b = names[i], names[j]
+        return letters[i] == letters[j] or (a is not None and b is not None and _same_person(a, b))
+
+    groups: list[list[int]] = []
+    for i in range(len(texts)):
+        near = [g for g in groups if any(same(i, j) for j in g)]
+        groups = [g for g in groups if g not in near] + [sorted([i, *(j for g in near for j in g)])]
+    persons: list[list[int]] = []
+    for group in groups:
+        if all(same(i, j) for i in group for j in group):
+            persons.append(group)
+        else:
+            keys = [names[i] or letters[i] for i in group]
+            persons += [[i for i, k in zip(group, keys, strict=True) if k == key] for key in dict.fromkeys(keys)]
+    return persons
+
+
+_AMOUNTS = ("salary", "bonus", "stock_award", "option_award", "incentive_plan_compensation", "all_other_compensation",
+            "total")
+
+
+def _newest_filing(rows: list[dict]) -> list[dict]:
+    """The rows of one year, in the same order: for each person only the rows of the newest filing, and one row when
+    that filing has the person two times with equal amounts."""
+    keep: set[int] = set()
+    for group in _persons([r["name_and_position"] for r in rows]):
+        filed = {i: (rows[i]["filing_date"] or dt.date.min, str(rows[i]["acceptance_time"] or "")) for i in group}
+        newest = [i for i in group if filed[i] == max(filed.values())]
+        keep |= set({tuple(rows[i][a] for a in _AMOUNTS): i for i in reversed(newest)}.values())
+    return [r for i, r in enumerate(rows) if i in keep]
+
+
 class ExecutiveCompensation(_Row):
-    """The pay of one executive in one year, from one proxy statement."""
+    """The pay of one executive in one year, from the newest proxy statement that has it."""
 
     ticker: str
     cik: str | None
@@ -80,11 +186,14 @@ async def usa_executive_compensation(ticker: str, year: int | None = None) -> li
     """The pay of the named executives of one company, the newest year first. Source: FMP.
 
     ticker, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"). year keeps only that fiscal
-    year. A person can come 2 times in one year (see the module text). A ticker or a year with no rows
-    gives an empty list. A blank ticker raises ValueError.
+    year. Each person and year comes from the newest filing (the module text gives the rule and its limits). A ticker or
+    a year with no rows gives an empty list. A blank ticker raises ValueError.
     """
     key = _ticker(ticker) or ""
     if not key:
         raise ValueError("give a ticker, for example 'AAPL'")
     rows = await _read(_TICKER_SQL, key) if year is None else await _read(_YEAR_SQL, key, year)
-    return [ExecutiveCompensation(**r) for r in rows]
+    years: dict[int, list[dict]] = {}
+    for r in rows:
+        years.setdefault(r["year"], []).append(r)
+    return [ExecutiveCompensation(**r) for of_year in years.values() for r in _newest_filing(of_year)]
