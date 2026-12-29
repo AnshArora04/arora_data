@@ -72,7 +72,7 @@ large errors, with these rules:
     total_return_factor can have a false step there too, also for one day only. Thus it is not a count of the wrong
     returns.
   - On some days, total_return_factor leaves its level and comes back within 3 trading days, with no dividend. The total
-    return of these days is wrong, or the price is. The error is above 0.5 % in at least 295 tickers and above 5 % in at
+    return of these days is wrong, or the price is. The error is above 0.5 % in at least 273 tickers and above 5 % in at
     least 47 tickers (2026-12-29). These days are not left out. On at least one day, the bars of a group of tickers are
     probably of only a part of the day: the volume is much too small, and the close can be wrong.
   - FMP can change old values with no new split or dividend. Since 2026-12-29, the main repo checks a new history of FMP
