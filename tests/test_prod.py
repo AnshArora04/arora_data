@@ -1686,6 +1686,63 @@ def test_stock_is_the_table_raw_with_a_split_in_the_factors():
     assert Decimal("0.9") < split_close[1] / split_close[0] < Decimal("1.1")  # adjusted, the split day is a normal day
 
 
+def test_stock_sql_marks_the_days_of_the_holds_on_made_up_rows():
+    """The SQL of stock() on made-up rows in place of the two tables: the limits of each range."""
+    made_up = """
+WITH prices AS (
+  SELECT t AS ticker, d::date AS date, 'us' AS region, 1 AS open, 1 AS high, 1 AS low, 1 AS close, 1 AS volume,
+         1 AS split_factor, 1 AS total_return_factor, 'USD' AS currency, NULL AS exchange
+    FROM unnest(ARRAY['ZZA', 'ZZB', 'ZZC', 'ZZD']) t, generate_series(DATE '2020-01-01', DATE '2020-01-10', '1 day') d),
+made_up_holds (ticker, bad_from, first_good_day, part, lifted_on) AS (VALUES
+  ('ZZA', NULL::date, DATE '2020-01-04', 'all', NULL::date), ('ZZA', NULL, DATE '2020-01-06', 'return', NULL),
+  ('ZZB', DATE '2020-01-03', DATE '2020-01-05', 'all', NULL), ('ZZB', DATE '2020-01-04', DATE '2020-01-07', 'all', NULL),
+  ('ZZC', NULL, DATE '2020-01-09', 'all', DATE '2020-02-01'), ('ZZC', DATE '2020-01-08', DATE '9999-12-31', 'return', NULL))
+"""
+    sql = made_up + stock._STOCK_SQL.replace("market.daily_prices", "prices").replace("market.price_holds", "made_up_holds")
+    rows = query(sql, ["ZZA", "ZZB", "ZZC", "ZZD"], date(2020, 1, 1), date(2020, 1, 31))
+    assert len(rows) == 40  # an overlap gives no bar two times
+    held = {(t, part): [r["date"].day for r in rows if (r["ticker"], r["held"]) == (t, part)]
+            for t in ("ZZA", "ZZB", "ZZC", "ZZD") for part in ("all", "return")}
+    assert {k: days for k, days in held.items() if days} == {  # a day in both parts counts as 'all'
+        ("ZZA", "all"): [1, 2, 3], ("ZZA", "return"): [4, 5], ("ZZB", "all"): [3, 4, 5, 6], ("ZZC", "return"): [8, 9, 10]}
+
+
+def test_the_login_can_read_the_rows_of_price_holds():
+    """Row security can hide rows with no error: stock() would then give the wrong days with no warning."""
+    row = query("SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('market.price_holds')")
+    assert row and not row[0]["relrowsecurity"], "market.price_holds is missing, or its row security is on"
+    # A lifted row stays in the table, thus a right table is never empty.
+    assert query("SELECT 1 FROM market.price_holds LIMIT 1"), "market.price_holds has no row"
+
+
+@pytest.mark.parametrize("part", ["all", "return"])
+def test_stock_is_the_table_less_the_wrong_part_of_the_active_holds(part):
+    # No ticker is named here: it comes from the table, and a message of a failed check names none.
+    # A fault that ended, if possible of some days only: thus right days are on both sides. No other part hides them.
+    held = query("""
+SELECT ticker FROM market.price_holds h
+ WHERE lifted_on IS NULL AND part = $1 AND first_good_day < DATE '9999-12-31'
+   AND NOT EXISTS (SELECT 1 FROM market.price_holds o
+                    WHERE o.ticker = h.ticker AND o.lifted_on IS NULL AND o.part <> h.part)
+ ORDER BY bad_from IS NULL, ticker LIMIT 1""", part)
+    if not held:
+        pytest.skip(f"market.price_holds has no active row of a fault that ended, for {part} only")
+    ticker = held[0]["ticker"]
+    holds = query("SELECT bad_from, first_good_day, part FROM market.price_holds WHERE ticker = $1 AND lifted_on IS NULL",
+                  ticker)
+    stored = query("SELECT date, total_return_factor AS factor FROM market.daily_prices WHERE ticker = $1 AND region = 'us'"
+                   " ORDER BY date", ticker)
+    bad = {p: {r["date"] for r in stored for h in holds if h["part"] == p
+               and (h["bad_from"] or date.min) <= r["date"] < h["first_good_day"]} for p in ("all", "return")}
+    bars, texts = warned(sync.stock, ticker, date(1990, 1, 1))
+    right = [(b.date, b.total_return_factor) for b in bars] == [
+        (r["date"], None if r["date"] in bad["return"] else r["factor"]) for r in stored if r["date"] not in bad["all"]]
+    assert right, "stock() is not the table less the wrong part of the holds"
+    some = bool(bad[part]) and len(stored) > len(bad[part])
+    named = len(texts) == 1 and {"all": "leaves out days", "return": "gives no total_return_factor"}[part] in texts[0]
+    assert some and named, "a hold with no stored day, no right day, or no warning for it"
+
+
 def test_stock_in_eur_is_the_usd_price_times_the_forex_rate_of_the_day_or_the_carry():
     start, end = _last_days(30)
     usd = {b.date: b for b in sync.stock("AAPL", start, end)}
@@ -1703,9 +1760,17 @@ def test_stock_in_eur_is_the_usd_price_times_the_forex_rate_of_the_day_or_the_ca
         assert (b.volume, b.split_factor, b.currency) == (usd[b.date].volume, usd[b.date].split_factor, "USD")
 
 
-def test_stock_newest_bar_has_both_factors_1_and_an_unknown_ticker_raises():
+def test_stock_newest_bar_has_a_split_factor_of_1_and_a_return_factor_of_1_or_the_next_dividend_and_an_unknown_ticker_raises():
     bars = sync._sync(stock.stock)("AAPL", today_et() - timedelta(days=10))
-    assert bars and (bars[-1].split_factor, bars[-1].total_return_factor) == (1, 1)
+    assert bars and bars[-1].split_factor == 1
+    newest = bars[-1]
+    assert newest.close is not None  # no quote: the stored price
+    # 1, or lower by the next dividend: FMP can put it into the factor before the bar of its ex-date is there.
+    coming = query("SELECT dividend FROM market.dividends WHERE ticker = 'AAPL' AND ex_date > $1 AND ex_date <= $2",
+                   newest.date, newest.date + timedelta(days=5))  # at most a long weekend later
+    right = [Decimal(1), *(1 - r["dividend"] / newest.close for r in coming)]
+    factor = newest.total_return_factor  # None on a day of market.price_holds
+    assert factor is None or min(abs(factor - x) for x in right) < Decimal("0.0001"), "the newest factor is not right"
     with pytest.raises(ValueError, match="market.daily_prices has no ticker 'ZZZZQ'"):
         sync._sync(stock.stock)("ZZZZQ", date(2026, 1, 1))
 
@@ -1726,8 +1791,8 @@ def test_stock_reads_are_index_backed():
     for sql, args in ((stock._STOCK_SQL, (["AAPL"], date(2000, 1, 1), date(2026, 12, 1))), (stock._KNOWN_SQL, (["ZZZZQ"],)),
                       (stock._STOCK_SQL, (many, today_et() - timedelta(days=31), today_et())), (stock._KNOWN_SQL, (many,))):
         plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
-        # The empty partitions of future years (2027 to 2035 on 2026-12-19) get a Seq Scan of 0 rows.
-        seq = re.findall(r"Seq Scan on (\S+)", plan)
+        # The empty partitions of future years (2027 to 2035 on 2026-12-19) get a Seq Scan of 0 rows; price_holds is small.
+        seq = [t for t in re.findall(r"Seq Scan on (\S+)", plan) if t != "price_holds"]
         assert "Index" in plan and all(int(t[-4:]) > today_et().year for t in seq), plan
 
 

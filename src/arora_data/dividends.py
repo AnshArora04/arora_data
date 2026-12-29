@@ -26,9 +26,9 @@ dividends() gives the rows as the table stores them, with these rules:
 
 With quote (a currency that forex() can price), dividend and adj_dividend are in quote: the stored amount times
 forex(currency, quote) at the close of ex_date, or of the latest earlier day, for at most 7 days; quote_date names that
-day. The currency is the currency of the stock() bar of the ex-date, but only when the price shows the dividend: the
-step of total_return_factor on that day must be half of dividend or more. yield_pct stays as stored. These rows keep no
-amounts, and the call gives a warning:
+day. The currency is the currency of the stored bar of the ex-date (also a bar that stock() leaves out), but only when
+the price shows the dividend: the step of total_return_factor on that day must be half of dividend or more. yield_pct
+stays as stored. These rows keep no amounts, and the call gives a warning:
 - a dividend with no bar on its ex-date (a declared dividend, or a history that starts later);
 - a dividend with no such step. Its currency is not known: the bar can be of another company that had the ticker.
   Prices are in cents, thus a very small dividend can have no step too. On 2026-12-22, 38 of 3,638 sampled rows fail

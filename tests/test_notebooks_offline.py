@@ -55,6 +55,13 @@ def test_every_fmp_function_has_its_notebook_checked():
     assert {f"function_{f}.ipynb" for f in FMP_FUNCTIONS if not f.endswith("_series")} <= {Path(n).name for n in FMP}
 
 
+def test_no_text_has_an_open_placeholder():
+    """<N> and <DATE> stand for a count that is not known yet: a text with one must not be public."""
+    root = NOTEBOOKS.parent
+    paths = [root / "README.md", *root.glob("src/**/*.py"), *NOTEBOOKS.glob("**/*.ipynb"), *NOTEBOOKS.glob("**/*.md")]
+    assert [str(p.relative_to(root)) for p in paths if re.search(r"<(N|DATE)>", p.read_text())] == []
+
+
 def test_an_fmp_notebook_in_unfinished_is_checked_and_other_notebooks_are_not(tmp_path):
     def notebook(path, source):
         path.parent.mkdir(parents=True, exist_ok=True)

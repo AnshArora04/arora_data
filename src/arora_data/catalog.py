@@ -113,6 +113,7 @@ TABLES: dict[str, tuple[str, str | None]] = {
     "market.industry_pe_history": ("FMP. Industry P/E over time.", "date"),
     "market.industry_performance_history": ("FMP. Industry average change over time.", "date"),
     "market.international_prices": ("FMP. Daily stock prices outside the US, raw, with split and total-return factors. A history load, not refreshed each night. No function yet.", "date"),
+    "market.price_holds": ("The days of market.daily_prices with a proved error of more than 5 %: stock() leaves out the bar, or only its total_return_factor.", None),
     "market.price_history": ("FMP. Daily stock prices with adjusted close.", "date"),
     "market.price_history_dividend_adjusted": ("FMP. Daily stock prices, dividend adjusted.", "date"),
     "market.price_history_unadjusted": ("FMP. Daily stock prices, unadjusted.", "date"),

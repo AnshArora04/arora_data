@@ -77,7 +77,7 @@ def test_prices_pass_values_as_parameters(conn):
     assert "USDCAD" not in conn.sql and "2026" not in conn.sql
     assert conn.args == ("USDCAD", START, END)
     assert conn.sql.endswith("WHERE symbol = $1 AND date >= $2 AND date <= $3 ORDER BY date")
-    assert "volume, NULL::text AS currency FROM" in conn.sql
+    assert conn.sql.startswith("SELECT date, open, high, low, close, volume, NULL::text AS currency FROM forex.prices ")
 
 
 def test_no_price_row_has_the_average_price_of_fmp():
@@ -87,7 +87,8 @@ def test_no_price_row_has_the_average_price_of_fmp():
 
 def test_commodity_prices_read_currency(conn):
     asyncio.run(_readers._read_prices("commodities.prices", "GCUSD", START, END))
-    assert "volume, currency::text AS currency FROM" in conn.sql
+    assert conn.sql.startswith("SELECT date, open, high, low, close, volume, currency::text AS currency "
+                               "FROM commodities.prices ")
 
 
 def test_indicator_values_filter_on_the_whole_index_prefix(conn):
