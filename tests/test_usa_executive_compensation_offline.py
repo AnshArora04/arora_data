@@ -115,6 +115,12 @@ def test_equal_amounts_in_one_filing_give_one_row_and_different_amounts_stay(mon
     ("Ann van Doe Head of Sales", "Ann van Doe- Treasurer"),
     ("Ann Partner CEO", "Ann Partner Chair"),  # a last name that is also a word of a position
     ("Ann Doe (CEO)", "Ann Doe Sr. Vice President"),
+    ("Ann Doe, Esq. President", "Ann Doe Chair"),  # a degree is no first name
+    ("Ann Doe, Current President", "Ann Doe Chair"),  # and this word is none
+    ("Ann Doe, Advisor to the CEO", "Ann Doe Chair"),  # no position directly after the word
+    ("Ann Doe, CBE Chair", "Ann Doe President"),  # an honor has more than one capital letter
+    ("Ann Doe President, Technology", "Ann Doe Chair"),  # the comma is after the position
+    ("Carl Roe Sr. Director", "Carl Roe Chair"),  # Sr. is "Senior" here
     ("Doe, Ann", "DOE ANN"),  # no clear name, but the same letters
     ("Ann Doe Technolo gy Lead", "Ann Doe Technology Lead"),  # as above: a space in a word
 ])
@@ -129,7 +135,7 @@ def test_same_person(monkeypatch, one, two):
     ("Ann B. Doe CEO", "Ann C. Doe CFO"),
     ("Ann Beth Doe CEO", "Ann Carla Doe CFO"),
     ("Ann Beth Doe CEO", "Ann Bella Doe CFO"),
-    ("Ann B, Doe CEO", "Ann B, Roe CFO"),  # no last name before the comma
+    ("Ann B; Doe CEO", "Ann B; Roe CFO"),  # no last name before the end of the name
     ("Carl Roe Jr. CEO", "Carl Roe Sr., Chair"),
     ("Carl Roe II CEO", "Carl Roe III CFO"),
     ("Carl Roe Jr. CEO", "Carl Roe Chair"),  # not clear: father and son
@@ -139,6 +145,13 @@ def test_same_person(monkeypatch, one, two):
     ("Roe, CEO", "Roe, Chair"),  # no first name
     ("Doe, Ann B. CEO", "Doe, Beth CFO"),
     ("Executive Vice President, Sales", "Executive Vice President, Research"),  # no name, only a position
+    ("Chief People Officer Sales", "Chief People Officer Research"),
+    ("Retired Ann Doe Chair", "Retired Ann Doe CEO"),  # not clear: a position is before the name
+    ("Van Der Doe, Ann", "Van Der Doe, Beth"),  # the last name comes first
+    ("Van Der Doe, Ann B. President", "Van Der Doe, Beth C. CFO"),
+    ("Ann Beth Carla Roe CEO", "Ann Carla Beth Roe Chair"),  # another order of the middle names
+    ("Carl Roe Sr. Chairman", "Carl Roe President"),  # not clear: father and son
+    ("Ann One Two Three Four Doe CEO", "Ann One Two Three Four Doe Chair"),  # too many words for a name
 ])
 def test_two_persons_or_not_clear_keeps_both(monkeypatch, one, two):
     assert len(served(monkeypatch, pay(one, 5), pay(two, 9))) == 2

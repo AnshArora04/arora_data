@@ -64,13 +64,17 @@ large errors, with these rules:
     not in market.price_holds.
   - FMP makes the total return from its own dividend list. When an amount in that list is wrong or missing, or FMP does
     not take it, the return of that day is wrong, and with it the total-return price of each older day. This day does
-    not change a return between two days on the same side of it. On 2026-12-29, the total return of 235 of 2,336 tickers
-    with listed dividends differs from the listed dividends by more than 2 % over the days that stock() gives (119 of
+    not change a return between two days on the same side of it. On 2026-12-29, the total return of 233 of 2,336 tickers
+    with listed dividends differs from the listed dividends by more than 2 % over the days that stock() gives (117 of
     them by more than 5 %), and of 61 tickers in the last 10 years (20 by more than 5 %). The count does not say which
     side is wrong: after a correction of the main repo, the list still has the wrong amount. It does not show an amount
     that is wrong in the list and in the return. It also leaves out the tickers with no listed dividend, and
     total_return_factor can have a false step there too, also for one day only. Thus it is not a count of the wrong
     returns.
+  - On some days, total_return_factor leaves its level and comes back within 3 trading days, with no dividend. The total
+    return of these days is wrong, or the price is. The error is above 0.5 % in at least 295 tickers and above 5 % in at
+    least 47 tickers (2026-12-29). These days are not left out. On at least one day, the bars of a group of tickers are
+    probably of only a part of the day: the volume is much too small, and the close can be wrong.
   - FMP can change old values with no new split or dividend. Since 2026-12-29, the main repo checks a new history of FMP
     before it stores it. When a factor of the bars older than about 65 days changed by more than 2 %, and not by the
     same ratio on all days, or when more than one of their raw closes changed by more than 1 %, the old bars keep their
@@ -80,24 +84,26 @@ large errors, with these rules:
     adjusted price below about 1 USD also a larger one), and a new fault in the last 65 days. A full load of a ticker
     from 1990 has no such check. Thus a price of an old day, and also a return between two old days, can still differ
     between two reads. To get the same result again, keep the rows of the first read.
-  - FMP lists some splits two times, with a wrong ratio, or when no split occurred, and it does not list some splits
-    and exchanges of shares. stock() has the split in the price: a false split makes all the older prices and volumes
-    wrong by its ratio, and a missing one leaves a step. FMP's raw price can also hold the ratio of a split already:
-    then the ratio is in the price of stock() two times. The cases that are proved or very probable are left out
-    (2026-12-29). The search did not cover bars that start after 1996, and wrong days after January 2001: more cases
-    are possible there.
-  - For at least 8 tickers (2026-12-29), the original price of some days is wrong. On days with
-    a trade, their split-adjusted price has no known error of more than 5 %. For at least 2 of them, the value of a
-    spin-off is in the stored price and not in split_factor: the older prices are lower than traded, but right for a
-    return, and the original price cannot be calculated. For at least 3 of the 8, the volume of these days is
-    wrong too. These bars are not left out.
+  - FMP lists some splits two times, with a wrong ratio, or when no split occurred, and it does not list some splits and
+    exchanges of shares. stock() has the split in the price: a false split makes all the older prices and volumes wrong
+    by its ratio, and a missing one leaves a step. FMP's raw price can also hold the ratio of a split already: then the
+    ratio is in the price of stock() two times. The cases that are proved or very probable are left out (2026-12-29).
+    The search went through all listed splits since 1990. Of the falls of more than about 14 %, the rises of more than
+    about 30 %, the steps near a split ratio and the jumps of one to ten days, only the most suspicious ones were read,
+    and most of those with a large volume were not. It did not cover smaller steps, or a wrong price with no step: more
+    cases are possible.
+  - For at least 12 tickers (2026-12-29), the original price of some days is wrong. On days with a trade, their
+    split-adjusted price has no known error of more than 5 %. For at least 5 of them, the value of a spin-off is in the
+    stored price and not in split_factor: the older prices are lower than traded, but right for a return, and the
+    original price cannot be calculated. For at least 3 of the 12, the volume of these days is wrong too. These bars are
+    not left out.
   - For at least 31 tickers (2026-12-29), the bars of days with no trade are wrong, and they are not left out: about
     13,000 bars, mostly 5 to 47 % off. Do not use a bar with volume 0 as a price at which someone traded.
-  - At least 46 split days are not decided (2026-12-29): the total return or the price can have a false step there.
-  - For at least 19 more tickers (2026-12-29), the stored price of some days or years is probably wrong and not left
+  - At least 44 split days are not decided (2026-12-29): the total return or the price can have a false step there.
+  - For at least 18 more tickers (2026-12-29), the stored price of some days or years is probably wrong and not left
     out.
-  - Some old prices have a short jump of one or a few days, and then come back. These days are not left out, and nobody
-    searched the whole table for them yet.
+  - Some old prices have a short jump of one or a few days, and then come back. Many of these prices are real, and some
+    are wrong. Only the bars that are very probably wrong are left out, and stock() does not mark the others.
   - The volume is not proved against a second source. Some old volumes are wrong.
 - With a quote, open and close are the split-adjusted prices times forex(currency, quote) that day, or the close of the
   latest earlier rate when that day has none, for at most 7 days; quote_date names the rate's day. high and low are None

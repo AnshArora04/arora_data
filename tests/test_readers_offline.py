@@ -1,7 +1,9 @@
 """Reader guard rails that need no database."""
 import asyncio
 import contextlib
+import re
 import types
+import warnings
 from datetime import date
 
 import pytest
@@ -78,6 +80,16 @@ def test_prices_pass_values_as_parameters(conn):
     assert conn.args == ("USDCAD", START, END)
     assert conn.sql.endswith("WHERE symbol = $1 AND date >= $2 AND date <= $3 ORDER BY date")
     assert conn.sql.startswith("SELECT date, open, high, low, close, volume, NULL::text AS currency FROM forex.prices ")
+
+
+def test_a_filter_on_the_module_of_the_caller_applies():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.resetwarnings()
+        warnings.filterwarnings("ignore", module=f"{re.escape(__name__)}$")  # as in: python -W ignore::UserWarning:my_module
+        _readers._warn("text", 1)
+        warnings.resetwarnings()
+        _readers._warn("text", 1)
+    assert len(caught) == 1
 
 
 @pytest.mark.parametrize("table", ["commodities.prices", "crypto.prices", "equity_indexes.prices", "forex.prices"])

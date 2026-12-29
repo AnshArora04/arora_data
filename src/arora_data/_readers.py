@@ -72,7 +72,8 @@ def _warn(text: str, stacklevel: int) -> None:
     """warnings.warn(text, stacklevel=stacklevel), but on each call. Python shows the same text one time for each line of
     code, thus only one time for all the calls in a loop or through arora_data.sync. The user's filters still apply."""
     caller = sys._getframe(stacklevel)
-    warnings.warn_explicit(text, UserWarning, caller.f_code.co_filename, caller.f_lineno)
+    warnings.warn_explicit(text, UserWarning, caller.f_code.co_filename, caller.f_lineno,
+                           module=caller.f_globals.get("__name__"))  # for a filter of the user on a module
 
 
 def _check_range(start: date, end: date) -> None:

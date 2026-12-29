@@ -2037,7 +2037,7 @@ fixed). The old text is removed from the docstring, the README and the notebook.
 
 **2. Backend clean:** [x] accepted by the operator, 2026-12-29: the known limits. A sum can still count a person two
 times (5,479 persons and years have 2 or more rows with different amounts from one filing), and an amount can be wrong
-at FMP (141 and 120 persons and years, see the docstring). The function gives 254,507 of the 370,997 rows (2026-12-29).
+at FMP (141 and 120 persons and years, see the docstring). The function gives 254,551 of the 370,997 rows (2026-12-29).
 The table keeps the 1,658 held rows of E1 (see above). New loads write into the stored row (PR 386).
 
 **3. Coverage proof:** [x] the report of item 1: no backfill after it, only the regular runs. [x] After the clean-up of
