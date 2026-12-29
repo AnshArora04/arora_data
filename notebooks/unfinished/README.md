@@ -1803,12 +1803,12 @@ The stocks that have daily prices in the database (the operator, 2026-12-26), in
 2026-12-27, 3,571 US and 12,795 foreign.
 
 Added on 2026-12-27 (the operator asked for it): `listing_ended`, `new_ticker`, and the stocks that moved to the Texas
-Stock Exchange. The Coverage proof and the human check of this addition are open:
+Stock Exchange. The Coverage proof and the human check of this addition:
 
-- [ ] Coverage: the days of `listing_ended` against the stored 8-K filings (items 2.01 and 3.01) and public releases.
+- [x] Coverage: the days of `listing_ended` against the stored 8-K filings (items 2.01 and 3.01) and public releases.
   `reports/stock_list_stopped_2026-12-27/COVERAGE.md` (2026-12-28): 31 of 33 days right, 1 not proved to the day, 1 wrong
   (10 days late). The wrong day is corrected: the end is now the earlier of the end day and the day of the new ticker.
-- [ ] Human check of the addition.
+- [x] Human check of the addition: OK, operator, 2026-12-28.
 
 **1. Desired coverage:** [x] `reports/functions_checklist_2026-12-22/coverage_stock_list_1227.md`, last section
 (2026-12-27): PASS, each stock with daily prices is in the list. Target of the operator (2026-12-26): all the stocks in the

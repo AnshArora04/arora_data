@@ -47,7 +47,11 @@ def _fill(inferred: Any, full: Any) -> Any:
 
 
 def to_df(rows: Sequence[BaseModel], model: type[BaseModel]) -> pl.DataFrame:
-    """Rows as a dataframe. The model sets the columns, so empty results keep them too."""
+    """Rows as a dataframe. The model sets the columns, so empty results keep them too.
+
+    Each Decimal column has the decimals of its own values. Join two of these tables with
+    pl.concat(tables, how="vertical_relaxed"): the plain pl.concat rounds, with no error, to the decimals of the first
+    table (0 when its column is empty)."""
     schema = {name: _dtype(field.annotation) for name, field in model.model_fields.items()}
     dumped = [r.model_dump() for r in rows]
     df = pl.DataFrame(dumped, schema=schema, infer_schema_length=None)

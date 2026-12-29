@@ -5,7 +5,10 @@ The table holds one row for each ticker and split date: 6,602 rows of 1,926 tick
 these rules:
 - numerator new shares for denominator old shares: a 4:1 split is numerator 4, denominator 1. A reverse split has
   numerator < denominator (1,109 rows, for example 1:30).
-- FMP also lists some spin-offs as a split with a ratio near 1, for example 1011:1000.
+- FMP also lists many spin-offs as a split, for example 1250:1000 (made up). The ratio is then the change of the price,
+  not of the number of shares: a holder has the same number of shares after a spin-off. No column marks these rows. A
+  ratio with large numbers is often a spin-off, but it can also be a stock dividend.
+- A few listed splits did not happen, and a few are in the list two times, on two days that are near.
 - The date is FMP's split date. 3 rows have a Sunday: the price change is on the next trading day.
 - A ticker with no row gives []: the table has no list of the tickers that never split.
 """
