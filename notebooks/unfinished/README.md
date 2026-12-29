@@ -1142,15 +1142,18 @@ One row for each weekly FMP read since 2026-06, with holes before 2026-12-20.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
 and `reports/coverage_2026-12-20/reproof_share_float.md` (PASS: G1 is fixed for the universe, 15 stale active tickers
-are explained). One wrong float of FMP is still open. Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 42
-(a proposal of Coverage). No load gap.
+are explained). One wrong float of FMP was open: the rule of 2026-12-28 in item 2 covers it. Target:
+`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 42 (a proposal of Coverage). No load gap.
 
 **2. Backend clean:** The 13 delisted tickers are inactive (2026-12-21). On 2026-12-28 only 1 active US stock has an old
 last row and 1 has none. [ ] open: a limit for the operator to accept: until 2026-12-19 the weekly read was cut, thus
 about 1,470 of 3,636 active stocks have fewer than 15 rows. FMP gives no history, so they cannot be read again (the
-docstring says so). One value of FMP is clearly wrong and stays.
+docstring says so). In place of a float that FMP copied from another ticker of the same company, the function gives the
+last good float of the ticker with a warning on each call, or None when it has none: one general rule in the function
+(operator, 2026-12-28; the float on any date and the last good value: operator, 2026-12-29), with no change in the table.
 
-**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_share_float_company_notes.md` (PASS, 2026-12-28).
+**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_share_float_company_notes.md` (PASS, 2026-12-28), before
+the rule for a copied float. [ ] A new check with the rule.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.

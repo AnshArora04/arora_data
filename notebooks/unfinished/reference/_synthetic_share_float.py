@@ -4,7 +4,10 @@ data.
 use() points share_float() at made-up rows and blocks every other read of the database. The tickers are real tickers,
 so the notebook calls are the same with real data. The values are made up from a seeded random generator, thus they
 are the same on each run: one row each Friday from 2026-06-19 to 2026-12-18, with a jump in the free float of BRK-B
-on a made-up date (2026-11-13), the kind of jump that FMP gives. Nothing here is FMP data.
+on a made-up date (2026-11-13), the kind of jump that FMP gives. GOOG and GOOGL are a made-up case of a copied float:
+from 2026-10-16 the rows of GOOG hold the float of GOOGL, and its made-up total is 10 times larger. GOOGL has no row on
+2026-10-23, thus the copy of that day is found through another date. The function gives these days the
+float of 2026-10-09. Nothing here is FMP data.
 
 Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which data a run used. Do not commit the
 outputs of a real-data run.
@@ -37,15 +40,20 @@ def _rows(ticker: str) -> list[dict]:
     return rows
 
 
-_ROWS = {t: _rows(t) for t in ("AAPL", "MSFT", "BRK-B", "JPM", "XOM")}
+_ROWS = {t: _rows(t) for t in ("AAPL", "MSFT", "BRK-B", "JPM", "XOM", "GOOGL")}
+# Made up: the total of GOOG is 10 times the total of GOOGL, and from 2026-10-16 its float is a copy of GOOGL.
+_ROWS["GOOG"] = [r | {"ticker": "GOOG", "outstanding_shares": 10 * r["outstanding_shares"]}
+                 | ({"free_float_pct": (r["free_float_pct"] / 10).quantize(Decimal("0.0001"))} if r["date"] >= dt.date(2026, 10, 16)
+                    else {"float_shares": 10 * r["float_shares"]}) for r in _ROWS["GOOGL"]]
+_ROWS["GOOGL"] = [r for r in _ROWS["GOOGL"] if r["date"] != dt.date(2026, 10, 23)]
+_COMPANY = {"GOOG": "GOOGL", "GOOGL": "GOOG"}
 
 
 async def _read(sql: str, *args: object) -> list[dict]:
-    if sql == share_float._KNOWN_SQL:
-        return [{"found": args[0] in _ROWS}]
+    if sql == share_float._COMPANY_SQL:
+        return [{"ticker": _COMPANY[str(args[0])]}] if args[0] in _COMPANY else []
     if sql == share_float._FLOAT_SQL:
-        key, start, end = args
-        return [dict(r) for r in _ROWS.get(str(key), []) if start <= r["date"] <= end]  # type: ignore[operator]
+        return [dict(r) for k in args[0] for r in _ROWS.get(k, [])]  # type: ignore[attr-defined]
     raise RuntimeError("synthetic data has no rows for this query")
 
 
