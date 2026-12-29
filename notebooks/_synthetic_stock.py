@@ -2,7 +2,7 @@
 
 use() points stock() at made-up daily bars. Each ticker of TICKERS gets a seeded random walk near 100 on weekdays from
 1990-01-02, thus a value is the same on every call. 25 December and 1 January have no bar. Each ticker has a made-up 4:1
-split on 2020-06-15 (the raw prices before it are 4 times higher) and a made-up dividend of 0.5 % of the price on each
+split on 2020-06-15 (the stored prices before it are 4 times higher) and a made-up dividend of 0.5 % of the price on each
 quarter end. The factors follow the rules of market.daily_prices: split_factor and total_return_factor are 1 on the
 newest bar. The made-up tickers ZZHOLD (the bar) and ZZRETURN (only total_return_factor) have a made-up fault before
 2024-07-01. Nothing here is FMP data, and only the read of the function is replaced: its code runs unchanged.
@@ -56,7 +56,7 @@ def _bars(ticker: str) -> tuple[dict, ...]:
                      "low": _dec(min(open_, close) * 0.99 * times), "close": _dec(close * times),
                      "volume": rng.randrange(1_000_000, 50_000_000) // times,
                      "split_factor": Decimal(1) / times, "total_return_factor": Decimal(1),
-                     "currency": "USD", "exchange": None})
+                     "currency": "USD"})
     # A dividend on a quarter end lowers the total-return factor of every earlier bar by 0.5 %, newest bar first.
     factor = 1.0
     for row in reversed(rows):

@@ -1665,7 +1665,7 @@ def test_filing_numbers_version_is_the_newest_xbrl_filing_of_the_cik_from_the_ti
 
 
 # market (Functions market): stock() reads market.daily_prices through its primary key (ticker, date, region).
-def test_stock_is_the_table_raw_with_a_split_in_the_factors():
+def test_stock_is_the_table_adjusted_for_splits_with_no_step_on_the_day_of_a_split():
     # The newest forward split of AAPL, found with a query: no stored date or ratio is named in this public file.
     (split,) = query("SELECT date, numerator, denominator FROM market.stock_splits WHERE ticker = 'AAPL'"
                      " AND numerator > denominator AND date <= $1 ORDER BY date DESC LIMIT 1", today_et())
@@ -1673,17 +1673,19 @@ def test_stock_is_the_table_raw_with_a_split_in_the_factors():
     bars = sync._sync(stock.stock)("aapl", start, end)
     rows = query("SELECT * FROM market.daily_prices WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2 ORDER BY date",
                  start, end)
-    keep = ("date", "open", "high", "low", "close", "volume", "split_factor", "total_return_factor", "currency", "exchange")
-    dumped = [b.model_dump(exclude={"ticker", "quote", "quote_date"}) for b in bars]
-    assert bars and dumped == [{k: r[k] for k in keep} for r in rows]
+    keep = ("date", "split_factor", "total_return_factor", "currency")
+    prices = ("open", "high", "low", "close")
+    assert bars and [[getattr(b, k) for k in keep] for b in bars] == [[r[k] for k in keep] for r in rows]
+    # The split factor gives each stored price and the stored volume back.
+    assert [[round(getattr(b, k) / b.split_factor, 12) for k in prices] for b in bars] == [[r[k] for k in prices] for r in rows]
+    assert [round((b.volume or 0) * b.split_factor) for b in bars] == [r["volume"] for r in rows]
     assert {(b.quote, b.quote_date) for b in bars} == {(None, None)}
     before = [b for b in bars if b.date < split["date"]][-1]
     after = next(b for b in bars if b.date >= split["date"])
     ratio = Decimal(split["denominator"]) / Decimal(split["numerator"])
     assert abs(before.split_factor / after.split_factor - ratio) < Decimal("0.001")
-    assert before.close is not None and after.close is not None  # no quote: the stored prices
-    split_close = (before.close * before.split_factor, after.close * after.split_factor)
-    assert Decimal("0.9") < split_close[1] / split_close[0] < Decimal("1.1")  # adjusted, the split day is a normal day
+    assert before.close is not None and after.close is not None  # no quote
+    assert Decimal("0.9") < after.close / before.close < Decimal("1.1")  # the day of the split is a normal day
 
 
 def test_stock_sql_marks_the_days_of_the_holds_on_made_up_rows():
@@ -1691,7 +1693,7 @@ def test_stock_sql_marks_the_days_of_the_holds_on_made_up_rows():
     made_up = """
 WITH prices AS (
   SELECT t AS ticker, d::date AS date, 'us' AS region, 1 AS open, 1 AS high, 1 AS low, 1 AS close, 1 AS volume,
-         1 AS split_factor, 1 AS total_return_factor, 'USD' AS currency, NULL AS exchange
+         1 AS split_factor, 1 AS total_return_factor, 'USD' AS currency
     FROM unnest(ARRAY['ZZA', 'ZZB', 'ZZC', 'ZZD']) t, generate_series(DATE '2020-01-01', DATE '2020-01-10', '1 day') d),
 made_up_holds (ticker, bad_from, first_good_day, part, lifted_on) AS (VALUES
   ('ZZA', NULL::date, DATE '2020-01-04', 'all', NULL::date), ('ZZA', NULL, DATE '2020-01-06', 'return', NULL),
@@ -1754,7 +1756,7 @@ def test_stock_in_eur_is_the_usd_price_times_the_forex_rate_of_the_day_or_the_ca
         day, u = max(d for d in rate if d <= b.date), usd[b.date]
         r = rate[day]
         rate_open = r.open if day == b.date and r.open is not None else r.close
-        assert u.open is not None and u.close is not None  # no quote: the stored prices
+        assert u.open is not None and u.close is not None  # no quote
         assert (b.open, b.close, b.high, b.low, b.quote, b.quote_date) == (
             times(u.open, rate_open), times(u.close, r.close), None, None, "EUR", day)
         assert (b.volume, b.split_factor, b.currency) == (usd[b.date].volume, usd[b.date].split_factor, "USD")
@@ -1764,7 +1766,7 @@ def test_stock_newest_bar_has_a_split_factor_of_1_and_a_return_factor_of_1_or_th
     bars = sync._sync(stock.stock)("AAPL", today_et() - timedelta(days=10))
     assert bars and bars[-1].split_factor == 1
     newest = bars[-1]
-    assert newest.close is not None  # no quote: the stored price
+    assert newest.close is not None  # no quote
     # 1, or lower by the next dividend: FMP can put it into the factor before the bar of its ex-date is there.
     coming = query("SELECT dividend FROM market.dividends WHERE ticker = 'AAPL' AND ex_date > $1 AND ex_date <= $2",
                    newest.date, newest.date + timedelta(days=5))  # at most a long weekend later

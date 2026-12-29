@@ -103,7 +103,7 @@ def test_the_price_step_is_the_step_from_the_last_bar_before_the_ex_date():
         i = next(i for i, b in enumerate(bars) if b.date == s["ex_date"])
         before, on = bars[i - 1], bars[i]
         assert before.close is not None and before.total_return_factor and on.total_return_factor
-        want = before.close * before.split_factor / on.split_factor * (1 - before.total_return_factor / on.total_return_factor)
+        want = before.close / on.split_factor * (1 - before.total_return_factor / on.total_return_factor)
         assert abs(s["step"] - want) < Decimal("1e-8") and s["currency"] == on.currency, s["ex_date"]
 
 

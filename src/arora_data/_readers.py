@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import sys
 import warnings
 from collections.abc import Iterable
 from datetime import date
@@ -18,12 +19,16 @@ from arora_data._db import connection, fetch
 from arora_data.catalog import SERIES, _Row
 from arora_data.dates import today_et
 
-# Price table: the SQL of its currency (only the commodity table has the column).
+# Price table: the SQL that reads it, without its WHERE (only the commodity table has a currency).
 _PRICE_TABLES: dict[str, str] = {
-    "commodities.prices": "currency::text",
-    "crypto.prices": "NULL::text",
-    "equity_indexes.prices": "NULL::text",
-    "forex.prices": "NULL::text",
+    "commodities.prices":
+        "SELECT date, open, high, low, close, volume, currency::text AS currency FROM commodities.prices ",
+    "crypto.prices":
+        "SELECT date, open, high, low, close, volume, NULL::text AS currency FROM crypto.prices ",
+    "equity_indexes.prices":
+        "SELECT date, open, high, low, close, volume, NULL::text AS currency FROM equity_indexes.prices ",
+    "forex.prices":
+        "SELECT date, open, high, low, close, volume, NULL::text AS currency FROM forex.prices ",
 }
 
 # Value table: the provider value its index starts with, or None outside indicators.*. Every value table carries
@@ -61,6 +66,13 @@ class Value(_Row):
     value: Decimal | None
     units: str | None
     frequency: str | None
+
+
+def _warn(text: str, stacklevel: int) -> None:
+    """warnings.warn(text, stacklevel=stacklevel), but on each call. Python shows the same text one time for each line of
+    code, thus only one time for all the calls in a loop or through arora_data.sync. The user's filters still apply."""
+    caller = sys._getframe(stacklevel)
+    warnings.warn_explicit(text, UserWarning, caller.f_code.co_filename, caller.f_lineno)
 
 
 def _check_range(start: date, end: date) -> None:
@@ -136,10 +148,8 @@ async def _read_prices(table: str, symbol: str, start: date, end: date) -> list[
         raise ValueError(f"{table} is not a price table")
     where, args = _filter(table, symbol, None)
     _check_range(start, end)
-    # table and its currency are constants from _PRICE_TABLES.
-    sql = f"SELECT date, open, high, low, close, volume, {_PRICE_TABLES[table]} AS currency FROM {table} "
     async with connection() as conn:
-        rows = await fetch(conn, sql + _in_range(where, len(args)), *args, start, end)
+        rows = await fetch(conn, _PRICE_TABLES[table] + _in_range(where, len(args)), *args, start, end)
     return [PriceBar(**dict(r)) for r in rows]
 
 

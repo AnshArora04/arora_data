@@ -577,7 +577,7 @@ the rows and dates, 3 findings on the FMP amounts); a new proof after the D1 dec
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
 internal); the docstring states the facts of 2026-12-22. [ ] A rerun after the open items of 1 to 3.
 
-**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote, with the currency of the `stock()` bar of the
+**5. Reuse check:** [x] uses `_readers`, `forex()` and `_fxconv` (quote, with the currency of the stored bar of the
 ex-date). A dividend with no bar or with a price step below half of it has no known currency: no amount and a warning.
 
 **6. Human check:**
@@ -1615,31 +1615,33 @@ internal) and on real data (2026-12-23, also with a list of tickers); the docstr
 
 ### stock(): function_stock.ipynb
 
-The bars as the table stores them (raw), with the 2 adjustment factors of FMP and the corrections of the main repo. quote:
-open and close in another currency with forex(); a bar before the first rate, or with no rate in the 7 days up to it, stays
-with no prices and a warning (operator decisions of 2026-12-20). The known limits, each count with its date, are in the
-docstring of the module and in the notebook. The days of market.price_holds (a proved
-error of more than 5 %) are left out, or lose only total_return_factor when only that is wrong, with a warning. Smaller
-errors stay as a written limit (operator, 2026-12-28).
+The bars adjusted for splits (operator, 2026-12-29), with the 2 factors of FMP and the corrections of the main repo. The
+table stores the prices as traded: original price = close / split_factor. quote: open and close in another currency with
+forex(); a bar before the first rate, or with no rate in the 7 days up to it, stays with no prices and a warning
+(operator decisions of 2026-12-20). The known limits, each count with its date, are in the docstring of the module and
+in the notebook. The days of market.price_holds (a proved or very probable error of more than 5 %) are left out, or lose only
+total_return_factor when only that is wrong, with a warning. Smaller errors stay as a written limit (operator,
+2026-12-28).
 
 **1. Desired coverage:** [x] accepted by the operator, 2026-12-29: most delisted tickers have no bar, and the raw series
 of 22 active tickers starts late, because FMP has no older raw bars. The histories from 1990 of the other active tickers
 are loaded (2026-12-24). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 15 (a proposal of Coverage).
 
-**2. Backend clean:** [x] accepted by the operator, 2026-12-29: the known limits in the docstring. The table
-market.price_holds is live. A check that stops a wrong change of FMP in the nightly re-sync is not live for the tickers
-with no correction.
+**2. Backend clean:** [x] the known limits in the docstring, with the split-adjusted prices: accepted by the operator,
+2026-12-29. The table market.price_holds is live. The check that keeps the old bars when FMP changes a
+history is live for all tickers since 2026-12-29 (main repo d4d71145), with the limits in the docstring.
 
-**3. Coverage proof:** [x] `reports/coverage_2026-12-29/stock_proof/RESULT.md` (PASS, 2026-12-29, 156 tickers, 0
-differences, all tickers with a held day).
+**3. Coverage proof:** [x] with the split-adjusted prices: `reports/coverage_2026-12-29/stock_post_split/RESULT.md` (PASS,
+2026-12-29, 166 tickers, 868,724 bars, 0 differences, the splits of the last 12 months one by one).
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors on synthetic data (FMP data is internal) and
-on real data (2026-12-29).
+on real data (2026-12-29), with the split-adjusted prices.
 
 **5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote`). Does not use `splits()` or
-`dividends()`: the factors come from the FMP price series and must not be mixed.
+`dividends()`: the factors come from the FMP price series and must not be mixed. No other function calls `stock()`:
+`dividends()` and `enterprise_values()` read the stored prices and factors in their SQL.
 
-**6. Human check:** [x] OK, operator, 2026-12-29
+**6. Human check:** [x] OK, operator, 2026-12-29 (with the split-adjusted prices and with no column exchange).
 
 **7. Its functions are finished:** [x] `forex()` is finished.
 

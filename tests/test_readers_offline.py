@@ -80,6 +80,12 @@ def test_prices_pass_values_as_parameters(conn):
     assert conn.sql.startswith("SELECT date, open, high, low, close, volume, NULL::text AS currency FROM forex.prices ")
 
 
+@pytest.mark.parametrize("table", ["commodities.prices", "crypto.prices", "equity_indexes.prices", "forex.prices"])
+def test_each_price_table_is_read_from_itself(conn, table):
+    asyncio.run(_readers._read_prices(table, "X", START, END))
+    assert f" FROM {table} WHERE symbol = $1 " in conn.sql
+
+
 def test_no_price_row_has_the_average_price_of_fmp():
     for row in (_readers.PriceBar, crypto.CryptoBar, forex.FxBar, index.IndexBar):
         assert "vwap" not in row.model_fields  # mostly the plain average of open, high, low and close
