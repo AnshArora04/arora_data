@@ -2037,9 +2037,12 @@ in place of the list of FMP, which has no date and is wrong for some companies. 
 reference.company_notes is not used any more.
 
 **1. Desired coverage:** [x] Coverage, 2026-12-29: the function takes the right report in 240 of 240 calls (60 companies,
-4 dates). Accepted by the operator, 2026-12-29: "Yes I accept the limits".
+4 dates). Accepted by the operator, 2026-12-29: "Yes I accept the limits". After this check, the choice of the report
+changed (2026-12-29): the reports of the company that has the ticker now come first, also those under another ticker of
+it. The new choice was compared with the old one for all tickers on 33 dates: the report changes only where the old one
+was of another company, was missing, or was not the newest.
 
-**2. Backend clean:** [x] no table of its own: it reads the filing list of usa_filings() (filings.filings).
+**2. Backend clean:** [x] no table of its own: it reads the filing list (filings.filings).
 The limits in the docstring (reports from 2019; as new as the last report; a subsidiary is not always named; no Form
 40-F; only securities on an exchange) are accepted by the operator, 2026-12-29: "Yes I accept the limits".
 
@@ -2050,7 +2053,8 @@ covers that were used to write the parser show this case.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-29) on real SEC data (public); the
 docstring gives the rules and the limits.
 
-**5. Reuse check:** [x] uses `usa_industry` (the ticker), `usa_filings` (the filing list) and `_sec` (the SEC call and
-the cache). Text only, no amounts.
+**5. Reuse check:** [x] uses `usa_industry` (the ticker), `_readers` and `_sec` (the SEC call and the cache). Its own
+query on filings.filings, because `usa_filings()` reads one ticker, and a company can have its reports
+under another one. Text only, no amounts.
 
 **6. Human check:** [x] OK, operator, 2026-12-29: "looks good to me" (the notebook).
