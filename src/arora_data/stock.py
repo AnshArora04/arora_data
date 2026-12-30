@@ -112,6 +112,10 @@ days that did not pass our checks, with these rules:
     steps near a split ratio and the jumps of one to ten days, only the most suspicious ones were read, and most of
     those with a large volume were not. It did not cover smaller steps, or a wrong price with no step: more cases are
     possible.
+  - On some split days, the price does not move as the ratio in FMP's list says, for example when a part of the company
+    became a separate company (a spin-off). Then price_return and total_return of that day can be false by a large
+    amount, and all the older prices and volumes are on a wrong level. Only the days that did not pass our checks are
+    left out, often with all the older days. On the other days the move can be real, and stock() does not mark them.
   - The original price of some days is wrong, with a split-adjusted price that is right for a return. For some tickers,
     the value of a spin-off is in the stored price and not in split_factor: the older prices are lower than traded, and
     the original price cannot be calculated. The volume of such days can be wrong too.
@@ -142,7 +146,8 @@ from arora_data.dates import today_et
 # shortcut: region 'us' is the only partition; add a region argument when the main repo loads a second region.
 # held: the bar is on a day of market.price_holds. 'return': only the total return did not pass; 'all': more.
 # before_step: the factor has one wrong step at the end of these days. Thus their returns are right, not their level.
-# The CHECK of the table does not permit 'step' yet.
+# range_agg joins the ranges of one part. Thus 2 'step' rows of a ticker that overlap or meet hide only the last wrong
+# step: each earlier one needs its own 'return' row of one day.
 # listed, adj_listed: the dividend of that ex-date in market.dividends (at most one row: ticker and ex_date are unique).
 # One query for both, thus the bars and the warning always agree. A range holds bad_from but not first_good_day; with
 # no bad_from it holds all the older days.
