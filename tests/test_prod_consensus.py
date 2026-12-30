@@ -35,7 +35,10 @@ def test_consensus_estimates_give_the_newest_read_of_each_fiscal_year():
         newest[r["fiscal_year"], r["fiscal_quarter"]] = r
     served = sync._sync(consensus.consensus_estimates)(f" {ticker.lower()} ")
     fields = consensus.ConsensusEstimate.model_fields
-    assert [r.model_dump() for r in served] == [{k: newest[key][k] for k in fields} for key in sorted(newest)]
+    empty = dict.fromkeys(("revenue_estimate", "ebitda_estimate", "eps_estimate"))  # with 0 analysts
+    assert [r.model_dump() for r in served] == [
+        {k: newest[key][k] for k in fields} | (empty if newest[key]["analyst_count"] == 0 else {})
+        for key in sorted(newest)]
     assert len(rows) > len(served) > 0
     columns = query("SELECT column_name::text AS c FROM information_schema.columns"
                     " WHERE table_schema = 'estimates' AND table_name = 'consensus_estimates'")
