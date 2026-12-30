@@ -32,18 +32,19 @@ def db(monkeypatch):
 
 
 def test_range(db):
+    want = [r | {"value_date": r["date"]} for r in ROWS]
     got = asyncio.run(share_float.share_float("ZZ-B", D(2026, 12, 5), D(2026, 12, 18)))
-    assert [r.model_dump() for r in got] == ROWS[1:]
+    assert [r.model_dump() for r in got] == want[1:]
     assert db == [(share_float._COMPANY_SQL, "ZZ-B"), (share_float._FLOAT_SQL, ["ZZ-B"])]
     got = asyncio.run(share_float.share_float("ZZ-B", D(2026, 12, 4), D(2026, 12, 17)))
-    assert [r.model_dump() for r in got] == ROWS[:2]
+    assert [r.model_dump() for r in got] == want[:2]
 
 
 def test_defaults_are_the_first_row_and_today_et(db, monkeypatch):
     monkeypatch.setitem(ROWS[0], "date", D(1999, 4, 20))
     assert len(asyncio.run(share_float.share_float(" zz.b "))) == 3
     monkeypatch.setattr(share_float, "today_et", lambda: D(2026, 12, 17))
-    assert [r.date.day for r in asyncio.run(share_float.share_float("ZZ-B"))] == [20, 11]
+    assert [r.date.day for r in asyncio.run(share_float.share_float("ZZ-B"))] == [23, 11]
     assert {sql: args for sql, *args in db} == {share_float._COMPANY_SQL: ["ZZ-B"], share_float._FLOAT_SQL: [["ZZ-B"]]}
 
 
@@ -67,6 +68,8 @@ def test_blank_ticker_raises_with_no_read(db, ticker):
 def test_start_after_end_raises(db):
     with pytest.raises(ValueError, match="^start must be on or before end$"):
         asyncio.run(share_float.share_float("ZZ-B", D(2026, 12, 2), D(2026, 12, 1)))
+    with pytest.raises(ValueError, match="^start must be on or before end$"):  # the default end is today
+        asyncio.run(share_float.share_float("ZZ-B", D(2026, 12, 20)))
     assert db == []
 
 
@@ -114,7 +117,7 @@ def test_one_warning_names_the_ticker_and_the_dates(monkeypatch):
     with pytest.warns(UserWarning) as caught:
         asyncio.run(share_float.share_float("zz.b"))
     assert [str(w.message) for w in caught] == [
-        "ZZ-B: no float on 3 dates from 2026-12-04 to 2026-12-18: FMP gave the float of another ticker of the company"]
+        "ZZ-B: no float in 3 weeks from 2026-12-04 to 2026-12-18: FMP gave the float of another ticker of the company"]
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         asyncio.run(share_float.share_float("ZZ-A"))
@@ -133,7 +136,8 @@ def test_the_range_does_not_change_the_rule(monkeypatch):
 
 
 def row(day, shares, pct, total=90000, ticker="ZZ-B"):
-    return {"ticker": ticker, "date": D(2026, 12, day), "free_float_pct": pct and Decimal(pct),
+    """day: of December 2026 (4, 11, 18 and 25 are Fridays), or a date."""
+    return {"ticker": ticker, "date": D(2026, 12, day) if isinstance(day, int) else day, "free_float_pct": pct and Decimal(pct),
             "float_shares": shares and Decimal(shares), "outstanding_shares": total and Decimal(total)}
 
 
@@ -156,13 +160,14 @@ def read_b(*days):
             [str(w.message) for w in caught])
 
 
+NOV_20, NOV_27 = D(2026, 11, 20), D(2026, 11, 27)
 LAST_GOOD = "ZZ-B: FMP gave the float of another ticker of the company. The last good float is used: "
-NO_FLOAT = "ZZ-B: no float on {}: FMP gave the float of another ticker of the company"
+NO_FLOAT = "ZZ-B: no float in {}: FMP gave the float of another ticker of the company"
 
 
 def test_a_copy_gets_the_newest_earlier_good_float_and_keeps_its_own_total(monkeypatch):
-    stored(monkeypatch, row(1, 70000, 77), row(4, 80000, 88), row(11, 1000, 1), row(18, 1000, 1, 91000), row(25, 60000, 66))
-    want = [(1, 70000, 77, 90000), (4, 80000, 88, 90000), (11, 80000, 88, 90000), (18, 80000, 88, 91000), (25, 60000, 66, 90000)]
+    stored(monkeypatch, row(NOV_27, 70000, 77), row(4, 80000, 88), row(11, 1000, 1), row(18, 1000, 1, 91000), row(25, 60000, 66))
+    want = [(27, 70000, 77, 90000), (4, 80000, 88, 90000), (11, 80000, 88, 90000), (18, 80000, 88, 91000), (25, 60000, 66, 90000)]
     assert read_b() == (want, [LAST_GOOD + "the value of 2026-12-04 for 2026-12-11, 2026-12-18"])
     # The good row can be before start, and the end changes nothing.
     assert read_b(D(2026, 12, 18), D(2026, 12, 18)) == ([want[3]], [LAST_GOOD + "the value of 2026-12-04 for 2026-12-18"])
@@ -188,12 +193,13 @@ def test_a_total_exactly_2_times_apart_is_near_enough(monkeypatch, total):
 
 
 def test_with_no_earlier_good_float_the_cells_stay_empty_and_a_later_one_is_not_used(monkeypatch):
-    stored(monkeypatch, row(1, 1000, 1), row(4, 1000, 1), row(11, 70000, 77), row(18, 1000, 1), row(19, 60000, 66), row(25, 1000, 1))
+    stored(monkeypatch, row(NOV_20, 1000, 1), row(NOV_27, 1000, 1), row(4, 70000, 77), row(11, 1000, 1), row(18, 60000, 66),
+           row(25, 1000, 1))
     rows, texts = read_b()
     assert [r[1] for r in rows] == [None, None, 70000, 70000, 60000, 60000]
     assert [r[2] for r in rows] == [None, None, 77, 77, 66, 66]
-    assert texts == [LAST_GOOD + "the value of 2026-12-11 for 2026-12-18; the value of 2026-12-19 for 2026-12-25",
-                     NO_FLOAT.format("2 dates from 2026-12-01 to 2026-12-04")]
+    assert texts == [LAST_GOOD + "the value of 2026-12-04 for 2026-12-11; the value of 2026-12-18 for 2026-12-25",
+                     NO_FLOAT.format("2 weeks from 2026-11-20 to 2026-11-27")]
 
 
 @pytest.mark.parametrize("first", [70000, 1000])  # a last good float, and none
@@ -211,7 +217,8 @@ def test_the_warning_comes_on_each_call_also_through_sync(monkeypatch, first):
 
 
 def test_each_warning_names_the_line_of_the_caller(monkeypatch):
-    stored(monkeypatch, row(1, 1000, 1), row(4, 70000, 77), row(11, 1000, 1))  # no last good float, then one
+    # No last good float, then one, then a week with no value.
+    stored(monkeypatch, row(NOV_27, 1000, 1), row(4, 70000, 77), row(11, 1000, 1), row(25, 60000, 66))
 
     async def caller():
         return await share_float.share_float("ZZ-B")
@@ -219,7 +226,87 @@ def test_each_warning_names_the_line_of_the_caller(monkeypatch):
     with pytest.warns(UserWarning) as caught:
         asyncio.run(caller())
     here = (__file__, caller.__code__.co_firstlineno + 1)
-    assert [(w.filename, w.lineno) for w in caught] == [here, here]
+    assert [(w.filename, w.lineno) for w in caught] == [here, here, here]
+
+
+# ---- the weeks
+LAST_VALUE = "ZZ-B: no stored value in {}. The last value is used: "
+
+
+def weeks(*days):
+    """The (date, value_date, float) of each row of ZZ-B, and the warnings."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        got = asyncio.run(share_float.share_float("ZZ-B", *days))
+    return [(r.date, r.value_date, r.float_shares) for r in got], [str(w.message) for w in caught]
+
+
+@pytest.mark.parametrize("day", range(14, 21))  # Monday to Sunday
+def test_a_value_goes_to_the_friday_of_its_week(monkeypatch, day):
+    stored(monkeypatch, row(day, 70000, 77))
+    friday = D(2026, 12, 18)
+    assert weeks() == weeks(friday, friday) == ([(friday, D(2026, 12, day), 70000)], [])
+    # start and end select on the Friday, not on the date of FMP.
+    assert weeks(D(2026, 12, 19)) == weeks(None, D(2026, 12, 17)) == ([], [])
+
+
+def test_a_friday_with_a_closed_market_is_the_date_too(monkeypatch):
+    stored(monkeypatch, row(26, 70000, 77))
+    assert weeks()[0] == [(D(2026, 12, 25), D(2026, 12, 26), 70000)]
+
+
+def test_the_newest_value_of_a_week_counts(monkeypatch):
+    stored(monkeypatch, row(14, 50000, 55), row(16, 60000, 66), row(20, 70000, 77), row(21, 80000, 88))
+    assert weeks() == ([(D(2026, 12, 18), D(2026, 12, 20), 70000), (D(2026, 12, 25), D(2026, 12, 21), 80000)], [])
+
+
+def test_the_rule_for_a_copy_comes_before_the_weeks(monkeypatch):
+    # The good value of Wednesday is the last good one for the copy of Saturday.
+    stored(monkeypatch, row(4, 60000, 66), row(9, 70000, 77), row(12, 1000, 1))
+    friday = D(2026, 12, 11)
+    assert weeks(friday) == ([(friday, D(2026, 12, 12), 70000)], [LAST_GOOD + "the value of 2026-12-09 for 2026-12-11"])
+    # A copy does not count when a newer value of the week is good.
+    stored(monkeypatch, row(4, 60000, 66), row(9, 1000, 1), row(12, 70000, 77))
+    assert weeks(friday) == ([(friday, D(2026, 12, 12), 70000)], [])
+
+
+@pytest.mark.parametrize(("today", "there"), [(D(2026, 12, 14), False), (D(2026, 12, 17), False), (D(2026, 12, 18), True)])
+def test_a_week_has_no_row_before_its_friday(monkeypatch, today, there):
+    stored(monkeypatch, row(11, 60000, 66), row(14, 70000, 77))
+    monkeypatch.setattr(share_float, "today_et", lambda: today)
+    for end in (None, D(2027, 1, 31)):
+        assert [day for day, *_ in weeks(None, end)[0]] == [D(2026, 12, 11), D(2026, 12, 18)][:1 + there]
+
+
+def test_a_week_with_no_value_gets_the_last_value_and_a_warning(monkeypatch):
+    stored(monkeypatch, row(D(2026, 11, 21), 50000, 55), row(D(2026, 11, 24), 60000, 66), row(19, 70000, 77))
+    fridays = [D(2026, 11, 20), NOV_27, D(2026, 12, 4), D(2026, 12, 11), D(2026, 12, 18)]
+    tuesday = D(2026, 11, 24)
+    want = [(fridays[0], D(2026, 11, 21), 50000), *((day, tuesday, 60000) for day in fridays[1:4]), (fridays[4], D(2026, 12, 19), 70000)]
+    text = LAST_VALUE + "the value of 2026-11-24 for "
+    assert weeks() == (want, [text.format("2 weeks") + "2026-12-04, 2026-12-11"])
+    # The value can be before start, and the next one after end.
+    assert weeks(fridays[3], fridays[3]) == ([want[3]], [text.format("1 week") + "2026-12-11"])
+    assert weeks(fridays[0], fridays[1]) == (want[:2], [])
+    # No week after the last value.
+    assert weeks(D(2026, 12, 19)) == ([], [])
+
+
+@pytest.mark.parametrize(("hole", "filled"), [(26, 26), (27, 0)])
+def test_a_long_hole_is_not_filled(monkeypatch, hole, filled):
+    stored(monkeypatch, row(D(2026, 12, 18) - dt.timedelta(7 * (hole + 1)), 60000, 66), row(18, 70000, 77))
+    rows, texts = weeks()
+    assert len(rows) == 2 + filled and len(texts) == (filled > 0)
+
+
+def test_a_week_with_no_value_after_a_copy_has_the_last_good_float_and_both_warnings(monkeypatch):
+    stored(monkeypatch, row(NOV_27, 70000, 77), row(4, 1000, 1, 91000), row(18, 60000, 66))
+    rows, texts = read_b()
+    assert rows[1:3] == [(4, 70000, 77, 91000), (11, 70000, 77, 91000)]
+    assert texts == [LAST_VALUE.format("1 week") + "the value of 2026-12-04 for 2026-12-11",
+                     LAST_GOOD + "the value of 2026-11-27 for 2026-12-04, 2026-12-11"]
+    stored(monkeypatch, row(4, 1000, 1), row(18, 60000, 66))
+    assert read_b()[1][1] == NO_FLOAT.format("2 weeks from 2026-12-04 to 2026-12-11")
 
 
 def one_ticker_and(monkeypatch, *changes):
@@ -254,7 +341,7 @@ def test_the_other_ticker_can_have_the_float_on_any_date(monkeypatch, day):
 
 def test_an_older_total_of_the_ticker_itself_is_not_another_ticker(monkeypatch):
     one_ticker_and(monkeypatch, {"ticker": "ZZ-B", "date": D(2026, 12, 3)})  # the same float of 1,100 shares
-    assert floats("ZZ-B") == [True, True, True]
+    assert floats("ZZ-B") == [True, True]
 
 
 def test_a_ticker_with_no_row_raises_also_when_the_company_has_rows(monkeypatch):
@@ -294,8 +381,8 @@ def test_sql_reads_the_index_and_selects_each_field_of_the_row():
     select, rest = share_float._FLOAT_SQL.split("  FROM ")
     assert rest == "reference.share_float\n WHERE symbol = ANY($1)\n ORDER BY date\n"
     assert select == "\nSELECT symbol AS ticker, date, free_float_pct, float_shares, outstanding_shares\n"
-    assert list(share_float.ShareFloat.model_fields) == ["ticker", "date", "free_float_pct", "float_shares",
-                                                         "outstanding_shares"]
+    assert list(share_float.ShareFloat.model_fields) == ["ticker", "date", "value_date", "free_float_pct",
+                                                         "float_shares", "outstanding_shares"]
 
 
 def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch, capsys):
@@ -311,10 +398,13 @@ def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch,
     got = asyncio.run(share_float.share_float("aapl", D(2026, 7, 1), D(2026, 7, 31)))
     assert got and all(r.ticker == "AAPL" and D(2026, 7, 1) <= r.date <= D(2026, 7, 31) for r in got)
     assert [r.date for r in got] == sorted(r.date for r in got)
-    with pytest.warns(UserWarning, match="the value of 2026-10-09 for 2026-10-16, 2026-10-23$"):  # the made-up copy
+    with pytest.warns(UserWarning, match="the value of 2026-10-10 for 2026-10-16, 2026-10-23$"):  # the made-up copy
         got = asyncio.run(share_float.share_float("GOOG", D(2026, 10, 9), D(2026, 10, 23)))
     assert len(got) == 3 and len({(r.float_shares, r.free_float_pct) for r in got}) == 1
-    assert floats("GOOGL", D(2026, 10, 9), D(2026, 10, 23)) == [True, True]  # no row on October 23
+    with pytest.warns(UserWarning, match="^GOOGL: no stored value in 1 week. .* for 2026-10-23$"):
+        assert len(asyncio.run(share_float.share_float("GOOGL", D(2026, 10, 9), D(2026, 10, 23)))) == 3
+    with pytest.warns(UserWarning, match="^MSFT: no stored value in 2 weeks. .* for 2026-09-11, 2026-09-18$"):
+        assert len(asyncio.run(share_float.share_float("MSFT", D(2026, 9, 1), D(2026, 9, 30)))) == 4
     with pytest.raises(ValueError, match="is not a ticker"):
         asyncio.run(share_float.share_float("NOT-A-TICKER"))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):

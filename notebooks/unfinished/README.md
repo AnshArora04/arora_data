@@ -1984,7 +1984,7 @@ the offline tests are in P4 (no SEC call). Test fixtures: the real main document
 
 ### share_float(): function_share_float.ipynb
 
-One row for each weekly FMP read since 2026-06, with holes before 2026-12-20.
+One row for each week since 2026-06, dated on its Friday.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/share_float_proof.md` (PASS, 2026-12-20)
 and `reports/coverage_2026-12-20/reproof_share_float.md` (PASS: G1 is fixed for the universe, 15 stale active tickers
@@ -2010,6 +2010,11 @@ on real data (2026-12-29); the docstring states the facts of the Coverage report
 **5. Reuse check:** [x] uses `_readers`. Share counts: never converted.
 
 **6. Human check:** [x] OK, operator, 2026-12-29
+
+**Change of 2026-12-29: one row for each week, dated on its Friday.** Decided by the operator, 2026-12-29: a week with no
+stored value has the last value before it, with a warning. The date of FMP is in the new column `value_date`. A hole of
+more than 26 weeks is not filled. The marks above are for the version before this change.
+[ ] Coverage proof. [ ] The notebook on real data. [ ] The operator looked at the changed notebook and accepts the change.
 
 ### usa_executive_compensation(): function_usa_executive_compensation.ipynb
 

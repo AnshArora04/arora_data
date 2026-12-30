@@ -20,12 +20,45 @@ def query(sql, *args):
     return sync._sync(_query)(sql, *args)
 
 
-def test_share_float_is_the_rows_of_the_table():
-    start, end = dt.date(2026, 7, 1), dt.date(2026, 12, 18)
-    got = sync._sync(share_float.share_float)("aapl", start, end)
-    rows = query("SELECT date, free_float_pct, float_shares, outstanding_shares FROM reference.share_float"
-                 " WHERE symbol = 'AAPL' AND date BETWEEN $1 AND $2 ORDER BY date", start, end)
-    assert got and [(r.date, r.free_float_pct, r.float_shares, r.outstanding_shares) for r in got] == [tuple(r) for r in rows]
+def by_week(rows):
+    """The rows (date first, oldest first) by the rules of the function, in another way: day by day, (Friday, *row)."""
+    if not rows:
+        return []
+    days, out, waiting, last, seen = {r[0]: r for r in rows}, [], [], None, None
+    day = rows[0][0] - dt.timedelta(rows[0][0].weekday())
+    while day <= max(days) + dt.timedelta(6):
+        seen = days.get(day, seen)
+        if day.weekday() == 6:  # Sunday: the week is complete
+            friday = day - dt.timedelta(2)
+            if seen:
+                if len(waiting) <= 26:
+                    out += [(f, *last) for f in waiting]
+                out.append((friday, *seen))
+                waiting, last, seen = [], seen, None
+            else:
+                waiting.append(friday)
+        day += dt.timedelta(1)
+    today = today_et()
+    # A hole before the values of this week has no row yet: these values come on Friday.
+    ready = [r for r in rows if r[0] + dt.timedelta(4 - r[0].weekday()) <= today]
+    return [r for r in out if r[0] <= today] if len(ready) == len(rows) else by_week(ready)
+
+
+def served(ticker, *days):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        got = sync._sync(share_float.share_float)(ticker, *days)
+    return [(r.date, r.value_date, r.free_float_pct, r.float_shares, r.outstanding_shares) for r in got]
+
+
+def test_share_float_has_one_row_for_each_week_on_its_friday():
+    rows = [tuple(r) for r in query("SELECT date, free_float_pct, float_shares, outstanding_shares"
+                                    " FROM reference.share_float WHERE symbol = 'AAPL' ORDER BY date")]
+    want, start, end = by_week(rows), dt.date(2026, 7, 1), dt.date(2026, 12, 18)
+    right = served("aapl") == want
+    right &= served("aapl", start, end) == [r for r in want if start <= r[0] <= end] != []
+    right &= len(want) > 20 and {r[0].weekday() for r in want} == {4}
+    assert right
 
 
 def test_unknown_ticker_raises():
@@ -55,9 +88,6 @@ def test_only_the_ticker_that_is_farther_from_100_percent_gets_its_last_good_flo
     assert copies
     affected = {ticker for ticker, _ in copies}
     for ticker in sorted(affected | {b for a, b in pairs if a in affected}):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            got = sync._sync(share_float.share_float)(ticker)
         others = {row[2] for tickers in companies if ticker in tickers for t in tickers if t != ticker
                   for row in stored.get(t, [])}
         want = []
@@ -67,10 +97,8 @@ def test_only_the_ticker_that_is_farther_from_100_percent_gets_its_last_good_flo
                 good = [(p, s) for d, p, s, t in stored[ticker]
                         if d < day and p and s and t and s not in others and Decimal("0.5") <= t / total <= 2]
                 value = good[-1] if good else (None, None)
-            if day <= today_et():
-                want.append((day, *value, total))
-        wrong = [g.date for g, w in zip(got, want, strict=True)
-                 if (g.date, g.free_float_pct, g.float_shares, g.outstanding_shares) != w]
+            want.append((day, *value, total))
+        wrong = [g[0] for g, w in zip(served(ticker), by_week(want), strict=True) if g != w]
         assert not wrong, (ticker, len(wrong))
 
 
