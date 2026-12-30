@@ -1562,13 +1562,12 @@ internal) and on real data (2026-12-23, also with a list of tickers); the docstr
 
 ### stock(): function_stock.ipynb
 
-The bars adjusted for splits (operator, 2026-12-29), with the 2 factors of FMP and the corrections of the main repo. The
-table stores the prices as traded: original price = close / split_factor. quote: open and close in another currency with
-forex(); a bar before the first rate, or with no rate in the 7 days up to it, stays with no prices and a warning
-(operator decisions of 2026-12-20). The known limits, each count with its date, are in the docstring of the module and
-in the notebook. The days of market.price_holds (a proved or very probable error of more than 5 %) are left out, or lose only
-total_return_factor when only that is wrong, with a warning. Smaller errors stay as a written limit (operator,
-2026-12-28).
+The bars adjusted for splits (operator, 2026-12-29), with the price, dividend and total return of each day,
+adjusted_close, and the corrections of the main repo. The table stores the prices as traded: original price = close /
+split_factor. quote: open and close in another currency with forex(); a bar before the first rate, or with no rate in
+the 7 days up to it, stays with no prices and a warning (operator decisions of 2026-12-20). The known limits are in the
+docstring of the module and in the notebook. The days of market.price_holds (they did not pass our checks) are left out,
+or lose only adjusted_close, dividend_return and total_return when only the total return did not pass, with a warning.
 
 **1. Desired coverage:** [x] accepted by the operator, 2026-12-29: most delisted tickers have no bar, and the raw series
 of 22 active tickers starts late, because FMP has no older raw bars. The histories from 1990 of the other active tickers
@@ -1584,8 +1583,9 @@ history is live for all tickers since 2026-12-29 (main repo d4d71145), with the 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors on synthetic data (FMP data is internal) and
 on real data (2026-12-29), with the split-adjusted prices.
 
-**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote`). Does not use `splits()` or
-`dividends()`: the factors come from the FMP price series and must not be mixed. No other function calls `stock()`:
+**5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote`). Does not use `splits()`: the
+factors come from the FMP price series. Its query reads `market.dividends` with the bars, for many tickers in one read:
+`dividends()` takes one ticker. No other function calls `stock()`:
 `dividends()` and `enterprise_values()` read the stored prices and factors in their SQL.
 
 **6. Human check:** [x] OK, operator, 2026-12-29 (with the split-adjusted prices and with no column exchange).

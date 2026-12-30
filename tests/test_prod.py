@@ -1,5 +1,7 @@
 """Tiny read-only checks against prod. Skipped when there is no login."""
+import itertools
 import json
+import math
 import os
 import re
 import warnings
@@ -1673,7 +1675,7 @@ def test_stock_is_the_table_adjusted_for_splits_with_no_step_on_the_day_of_a_spl
     bars = sync._sync(stock.stock)("aapl", start, end)
     rows = query("SELECT * FROM market.daily_prices WHERE ticker = 'AAPL' AND date >= $1 AND date <= $2 ORDER BY date",
                  start, end)
-    keep = ("date", "split_factor", "total_return_factor", "currency")
+    keep = ("date", "split_factor", "currency")
     prices = ("open", "high", "low", "close")
     assert bars and [[getattr(b, k) for k in keep] for b in bars] == [[r[k] for k in keep] for r in rows]
     # The split factor gives each stored price and the stored volume back.
@@ -1698,11 +1700,25 @@ WITH prices AS (
 made_up_holds (ticker, bad_from, first_good_day, part, lifted_on) AS (VALUES
   ('ZZA', NULL::date, DATE '2020-01-04', 'all', NULL::date), ('ZZA', NULL, DATE '2020-01-06', 'return', NULL),
   ('ZZB', DATE '2020-01-03', DATE '2020-01-05', 'all', NULL), ('ZZB', DATE '2020-01-04', DATE '2020-01-07', 'all', NULL),
-  ('ZZC', NULL, DATE '2020-01-09', 'all', DATE '2020-02-01'), ('ZZC', DATE '2020-01-08', DATE '9999-12-31', 'return', NULL))
+  ('ZZC', NULL, DATE '2020-01-09', 'all', DATE '2020-02-01'), ('ZZC', DATE '2020-01-08', DATE '9999-12-31', 'return', NULL),
+  ('ZZD', NULL, DATE '2020-01-04', 'step', NULL)),
+made_up_dividends (ticker, ex_date, dividend, adj_dividend) AS (VALUES
+  ('ZZA', DATE '2020-01-05', 4, 2), ('ZZB', DATE '2020-01-06', 3, NULL))
 """
     sql = made_up + stock._STOCK_SQL.replace("market.daily_prices", "prices").replace("market.price_holds", "made_up_holds")
+    sql = sql.replace("market.dividends", "made_up_dividends")
     rows = query(sql, ["ZZA", "ZZB", "ZZC", "ZZD"], date(2020, 1, 1), date(2020, 1, 31))
     assert len(rows) == 40  # an overlap gives no bar two times
+    assert [(r["ticker"], r["date"].day) for r in rows if r["before_step"]] == [("ZZD", 1), ("ZZD", 2), ("ZZD", 3)]
+    assert [(r["ticker"], r["date"].day, r["listed"], r["adj_listed"]) for r in rows if r["listed"]] == [
+        ("ZZA", 5, 4, 2), ("ZZB", 6, 3, 3)]
+    days = {r["date"].day for start, end in ((18, 31), (-9, -7)) for r in query(  # 10 more days on each side
+        sql, ["ZZD"], date(2020, 1, 1) + timedelta(start - 1), date(2020, 1, 1) + timedelta(end - 1))}
+    assert days == {1, 2, 3, 8, 9, 10}
+    # The last bar before these 10 days, but only when no bar is in the 10 days before start.
+    for start, want in ((21, [10]), (20, [10]), (19, [9, 10]), (40, [10])):
+        first = date(2020, 1, 1) + timedelta(start - 1)
+        assert [r["date"].day for r in query(sql, ["ZZD"], first, first)] == want
     held = {(t, part): [r["date"].day for r in rows if (r["ticker"], r["held"]) == (t, part)]
             for t in ("ZZA", "ZZB", "ZZC", "ZZD") for part in ("all", "return")}
     assert {k: days for k, days in held.items() if days} == {  # a day in both parts counts as 'all'
@@ -1732,16 +1748,21 @@ SELECT ticker FROM market.price_holds h
     ticker = held[0]["ticker"]
     holds = query("SELECT bad_from, first_good_day, part FROM market.price_holds WHERE ticker = $1 AND lifted_on IS NULL",
                   ticker)
-    stored = query("SELECT date, total_return_factor AS factor FROM market.daily_prices WHERE ticker = $1 AND region = 'us'"
-                   " ORDER BY date", ticker)
+    stored = query("SELECT date FROM market.daily_prices WHERE ticker = $1 AND region = 'us' ORDER BY date", ticker)
     bad = {p: {r["date"] for r in stored for h in holds if h["part"] == p
                and (h["bad_from"] or date.min) <= r["date"] < h["first_good_day"]} for p in ("all", "return")}
     bars, texts = warned(sync.stock, ticker, date(1990, 1, 1))
-    right = [(b.date, b.total_return_factor) for b in bars] == [
-        (r["date"], None if r["date"] in bad["return"] else r["factor"]) for r in stored if r["date"] not in bad["all"]]
+    days = [r["date"] for r in stored]
+    first = {days[0]} | {b for a, b in itertools.pairwise(days) if a in bad["all"]}  # no bar before it: no return at all
+    hidden = bad["return"] | {b for a, b in itertools.pairwise(days) if a in bad["return"]}  # the day after too
+    faults = {b.date for b in bars if b.total_return is None} - hidden - first  # a dividend below 0, or one that comes back
+    right = [b.date for b in bars] == [d for d in days if d not in bad["all"]]
+    right &= {b.date for b in bars if b.price_return is None} == first - bad["all"]
+    right &= {b.date for b in bars if b.total_return is None} == (hidden | faults | first) - bad["all"]
+    right &= (f"{ticker} ({len(faults)} day" in "".join(texts)) == bool(faults)
     assert right, "stock() is not the table less the wrong part of the holds"
     some = bool(bad[part]) and len(stored) > len(bad[part])
-    named = len(texts) == 1 and {"all": "leaves out days", "return": "gives no total_return_factor"}[part] in texts[0]
+    named = len(texts) == 1 and {"all": "leaves out days", "return": "gives no adjusted_close, dividend_return"}[part] in texts[0]
     assert some and named, "a hold with no stored day, no right day, or no warning for it"
 
 
@@ -1762,19 +1783,31 @@ def test_stock_in_eur_is_the_usd_price_times_the_forex_rate_of_the_day_or_the_ca
         assert (b.volume, b.split_factor, b.currency) == (usd[b.date].volume, usd[b.date].split_factor, "USD")
 
 
-def test_stock_newest_bar_has_a_split_factor_of_1_and_a_return_factor_of_1_or_the_next_dividend_and_an_unknown_ticker_raises():
+def test_stock_newest_bar_has_a_split_factor_of_1_and_an_unknown_ticker_raises():
     bars = sync._sync(stock.stock)("AAPL", today_et() - timedelta(days=10))
     assert bars and bars[-1].split_factor == 1
-    newest = bars[-1]
-    assert newest.close is not None  # no quote
-    # 1, or lower by the next dividend: FMP can put it into the factor before the bar of its ex-date is there.
-    coming = query("SELECT dividend FROM market.dividends WHERE ticker = 'AAPL' AND ex_date > $1 AND ex_date <= $2",
-                   newest.date, newest.date + timedelta(days=5))  # at most a long weekend later
-    right = [Decimal(1), *(1 - r["dividend"] / newest.close for r in coming)]
-    factor = newest.total_return_factor  # None on a day of market.price_holds
-    assert factor is None or min(abs(factor - x) for x in right) < Decimal("0.0001"), "the newest factor is not right"
     with pytest.raises(ValueError, match="market.daily_prices has no ticker 'ZZZZQ'"):
         sync._sync(stock.stock)("ZZZZQ", date(2026, 1, 1))
+
+
+def test_stock_returns_are_the_steps_of_the_stored_prices_with_the_dividends():
+    # MSFT over 5 years: no stored value is named here. The returns give the change of adjusted_close, and the days with a
+    # dividend_return are the listed ex-dates, each with the listed amount.
+    start, end = _last_days(5 * 365)
+    bars = sync.stock("MSFT", start, end)
+    assert len(bars) > 1200 and all(b.price_return + b.dividend_return == b.total_return for b in bars)
+    stored = {r["date"]: r for r in query("SELECT date, close, split_factor, total_return_factor FROM market.daily_prices"
+                                          " WHERE ticker = 'MSFT' AND date >= $1 AND date <= $2", start, end)}
+    a, b = stored[bars[0].date], stored[bars[-1].date]
+    whole = b["close"] * b["split_factor"] * b["total_return_factor"] / (a["close"] * a["split_factor"] * a["total_return_factor"])
+    assert abs(bars[-1].adjusted_close / bars[0].adjusted_close / whole - 1) < Decimal("1e-9")
+    assert abs(math.prod(1 + x.total_return for x in bars[1:]) / whole - 1) < Decimal("0.002")
+    dividend = {r["ex_date"]: r["adj_dividend"] for r in query(
+        "SELECT ex_date, adj_dividend FROM market.dividends WHERE ticker = 'MSFT' AND ex_date >= $1 AND ex_date <= $2", start, end)}
+    assert {x.date for x in bars if x.dividend_return} == set(dividend) and len(dividend) >= 19
+    for x, y in itertools.pairwise(bars):
+        if y.date in dividend:
+            assert x.close and y.dividend_return == round(dividend[y.date] / x.close, 10)
 
 
 def test_stock_and_splits_of_a_list_are_the_rows_of_one_call_for_each_ticker():

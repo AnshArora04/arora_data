@@ -16,6 +16,7 @@ Start Jupyter with ARORA_REAL_DATA=1 to read prod instead. use() prints which da
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import math
 import os
 import random
@@ -55,7 +56,7 @@ def _bars(ticker: str) -> tuple[dict, ...]:
         rows.append({"date": day, "open": _dec(open_ * times), "high": _dec(max(open_, close) * 1.01 * times),
                      "low": _dec(min(open_, close) * 0.99 * times), "close": _dec(close * times),
                      "volume": rng.randrange(1_000_000, 50_000_000) // times,
-                     "split_factor": Decimal(1) / times, "total_return_factor": Decimal(1),
+                     "split_factor": Decimal(1) / times, "total_return_factor": Decimal(1), "listed": None, "adj_listed": None,
                      "currency": "USD"})
     # A dividend on a quarter end lowers the total-return factor of every earlier bar by 0.5 %, newest bar first.
     factor = 1.0
@@ -63,6 +64,10 @@ def _bars(ticker: str) -> tuple[dict, ...]:
         row["total_return_factor"] = _dec(factor)
         if (row["date"].month, row["date"].day) in _QUARTER_ENDS:
             factor *= 0.995
+    for before, row in itertools.pairwise(rows):
+        if (row["date"].month, row["date"].day) in _QUARTER_ENDS:
+            row["listed"] = before["close"] * before["split_factor"] / row["split_factor"] * Decimal("0.005")
+            row["adj_listed"] = row["listed"] * row["split_factor"]
     return tuple(rows)
 
 
@@ -72,9 +77,10 @@ async def _stock_read(sql: str, *args: object) -> list[dict]:
         return [{"ticker": t} for t in keys]
     if sql != stock._STOCK_SQL:
         raise RuntimeError("synthetic data has no other stock read")
-    start, end = args[1], args[2]
-    return [{"ticker": t, **r, "held": HELD.get(t) if r["date"] < GOOD else None} for t in keys for r in _bars(t)
-             if start <= r["date"] <= end]
+    start, end = args[1] - dt.timedelta(10), args[2] + dt.timedelta(10)  # as the SQL
+    first = {t: max((r["date"] for r in _bars(t) if r["date"] < start), default=start) for t in keys}
+    return [{"ticker": t, **r, "before_step": False, "held": HELD.get(t) if r["date"] < GOOD else None} for t in keys for r in _bars(t)
+             if first[t] <= r["date"] <= end]
 
 
 @cache
