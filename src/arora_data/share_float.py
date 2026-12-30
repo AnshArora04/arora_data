@@ -10,18 +10,16 @@ and the table has about 91,000 symbols. A few symbols have older single rows (th
 THE WEEKS. FMP dates its values on different days of the week, most often on Saturday or Friday. share_float() gives
 one row for each week from Monday to Sunday:
 - date is the Friday of the week, also when the market was closed on that day. value_date is the date that FMP gives
-  for the value: from 4 days before date to 2 days after it, or older in a filled week. It is not the day of the read.
-  For a test on past dates, use value_date.
+  for the value: from 4 days before date to 2 days after it. It is not the day of the read. For a test on past dates,
+  use value_date.
 - With two values or more in a week, the newest one counts.
-- There is no row with a date after today: the values of this week come when its Friday is there. When the week before
-  has no stored value, its row comes then too.
-- A week with no stored value, between two weeks with one, has the last value before it, and each call gives a warning
-  that names these weeks. A hole of more than 26 weeks is not filled: its weeks have no row. Such a hole comes after
-  an old single row. After its last value, a ticker has no more rows.
-- Many weeks before 2026-12-20 are filled: until 2026-12-19 the read stopped before the end of FMP's list, and the
-  order of the list changes. For the active stocks it is 35 % of the weeks (2026-12-29), most often 9 or 11 in a row,
-  18 at most. FMP gives no history, thus these weeks cannot be read again. Since 2026-12-20 the read takes the full
-  list.
+- There is no row with a date after today: the values of this week come when its Friday is there.
+- A week with no stored value has no row. For the active stocks it is about 35 % of the weeks (2026-12-29), almost all
+  before 2026-12-20, most often 9 or 11 in a row, 18 at most: until 2026-12-19 the read stopped before the end of FMP's
+  list, and the order of the list changes. FMP gives no history, thus these weeks cannot be read again. Since
+  2026-12-20 the read takes the full list.
+- Thus two rows, one after the other, can be many weeks apart. Look at date before you use a change from row to row:
+  after 4 to 18 weeks with no row, the float is more than 5 % different in 20.5 % of the cases (2026-12-30).
 
 A COPIED FLOAT. This rule comes before the weeks, on the stored rows and their own dates:
 - FMP can copy the float of one ticker onto another ticker of the same company. The sign: two tickers of one company
@@ -63,7 +61,6 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Iterator
 from decimal import Decimal
-from itertools import pairwise
 
 from arora_data._readers import _check_range, _read, _ticker, _warn
 from arora_data.catalog import _Row
@@ -84,8 +81,6 @@ SELECT p.ticker FROM reference.company_profiles p JOIN reference.tickers t ON t.
  WHERE p.cik = (SELECT cik FROM reference.company_profiles WHERE ticker = $1) AND p.cik <> ''
    AND p.ticker <> $1 AND t.is_active AND p.is_etf IS NOT TRUE
 """
-_WEEK = dt.timedelta(7)
-_MAX_HOLE = 26  # weeks: a longer hole is not filled
 
 
 class ShareFloat(_Row):
@@ -127,15 +122,6 @@ def _friday(day: dt.date) -> dt.date:
     return day + dt.timedelta(4 - day.weekday())
 
 
-def _holes(fridays: list[dt.date]) -> Iterator[tuple[dt.date, dt.date]]:
-    """(the week to fill, the last week with a value before it) for each hole of 26 weeks or less."""
-    for before, after in pairwise(fridays):
-        weeks = (after - before) // _WEEK
-        if weeks - 1 <= _MAX_HOLE:
-            for n in range(1, weeks):
-                yield before + n * _WEEK, before
-
-
 def _floats(key: str, stored: list[dict]) -> Iterator[tuple[dict, dict | None]]:
     """Each stored row of key, oldest first, and the row that has its float: the row itself, for a copy the newest
     earlier row with a good float, or None."""
@@ -154,19 +140,14 @@ def _floats(key: str, stored: list[dict]) -> Iterator[tuple[dict, dict | None]]:
         yield r, source
 
 
-def _weeks(n: int) -> str:
-    return f"{n} week{'s' * (n > 1)}"
-
-
 def _values(days: dict[dt.date, list[str]]) -> str:
     return "; ".join(f"the value of {day} for {', '.join(weeks)}" for day, weeks in days.items())
 
 
 async def share_float(ticker: str, start: dt.date | None = None, end: dt.date | None = None) -> list[ShareFloat]:
-    """The free float and the shares outstanding of one ticker, one row for each week, dated on its Friday, from start
-    (default: the first week) to end (default: today in US/Eastern), oldest first. Source: FMP. start and end select on
-    that Friday. value_date is the date that FMP gives for the value. A week with no stored value has the last value
-    before it.
+    """The free float and the shares outstanding of one ticker, one row for each week with a value, dated on its Friday,
+    from start (default: the first week) to end (default: today in US/Eastern), oldest first. Source: FMP. start and
+    end select on that Friday. value_date is the date that FMP gives for the value. A week with no value has no row.
     In place of a float that the rule finds as a copy from another ticker of the company, the row has the last good
     float of the ticker, or None when it has none. Each call then gives a warning (see the module text).
 
@@ -184,28 +165,22 @@ async def share_float(ticker: str, start: dt.date | None = None, end: dt.date | 
         raise ValueError(f"{ticker!r} is not a ticker of reference.share_float")
     # The newest value of a week counts: the rows are oldest first.
     weeks = {day: (r, source) for r, source in _floats(key, stored) if (day := _friday(r["date"])) <= today}
-    filled = dict(_holes(list(weeks)))
     rows: list[ShareFloat] = []
-    last: dict[dt.date, list[str]] = {}  # the date of a value: the weeks with no stored value that get it
     older: dict[dt.date, list[str]] = {}  # the date of a good float: the weeks with a copy that get it
     empty: list[dt.date] = []
-    for day in sorted(d for d in {*weeks, *filled} if start <= d <= end):
-        r, source = weeks[filled.get(day, day)]
-        if day in filled:
-            last.setdefault(r["date"], []).append(str(day))
+    for day, (r, source) in weeks.items():
+        if not start <= day <= end:
+            continue
         if source is None:
             empty.append(day)
         elif source is not r:
             older.setdefault(source["date"], []).append(str(day))
         floats = {k: source and source[k] for k in ("free_float_pct", "float_shares")}
         rows.append(ShareFloat(**r | floats | {"date": day, "value_date": r["date"]}))
-    if last:
-        _warn(f"{key}: no stored value in {_weeks(sum(map(len, last.values())))}. The last value is used: "
-              + _values(last), stacklevel=2)
     if older:
         _warn(f"{key}: FMP gave the float of another ticker of the company. The last good float is used: "
               + _values(older), stacklevel=2)
     if empty:
-        _warn(f"{key}: no float in {_weeks(len(empty))} from {empty[0]} to {empty[-1]}: FMP gave the float of another "
-              "ticker of the company", stacklevel=2)
+        _warn(f"{key}: no float in {len(empty)} week{'s' * (len(empty) > 1)} from {empty[0]} to {empty[-1]}: "
+              "FMP gave the float of another ticker of the company", stacklevel=2)
     return rows

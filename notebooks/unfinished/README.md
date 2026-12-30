@@ -2011,9 +2011,12 @@ on real data (2026-12-29); the docstring states the facts of the Coverage report
 
 **6. Human check:** [x] OK, operator, 2026-12-29
 
-**Change of 2026-12-29: one row for each week, dated on its Friday.** Decided by the operator, 2026-12-29: a week with no
-stored value has the last value before it, with a warning. The date of FMP is in the new column `value_date`. A hole of
-more than 26 weeks is not filled. The marks above are for the version before this change.
+**Change of 2026-12-29: one row for each week, dated on its Friday.** Decided by the operator. The date of FMP is in
+the new column `value_date`. A week with no stored value has no row (operator, 2026-12-30: no repeated weeks). The marks
+above are for the version before this change.
+Limits, accepted by the operator on 2026-12-30, if QA and Coverage pass this version:
+1. The date that FMP gives is up to 4 days before the Friday or 2 days after it.
+2. About 35 % of the weeks of the active stocks have no row, almost all before 2026-12-20.
 [ ] Coverage proof. [ ] The notebook on real data. [ ] The operator looked at the changed notebook and accepts the change.
 
 ### usa_executive_compensation(): function_usa_executive_compensation.ipynb

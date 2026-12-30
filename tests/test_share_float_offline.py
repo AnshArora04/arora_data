@@ -217,8 +217,8 @@ def test_the_warning_comes_on_each_call_also_through_sync(monkeypatch, first):
 
 
 def test_each_warning_names_the_line_of_the_caller(monkeypatch):
-    # No last good float, then one, then a week with no value.
-    stored(monkeypatch, row(NOV_27, 1000, 1), row(4, 70000, 77), row(11, 1000, 1), row(25, 60000, 66))
+    # No last good float, then one.
+    stored(monkeypatch, row(NOV_27, 1000, 1), row(4, 70000, 77), row(11, 1000, 1))
 
     async def caller():
         return await share_float.share_float("ZZ-B")
@@ -226,13 +226,10 @@ def test_each_warning_names_the_line_of_the_caller(monkeypatch):
     with pytest.warns(UserWarning) as caught:
         asyncio.run(caller())
     here = (__file__, caller.__code__.co_firstlineno + 1)
-    assert [(w.filename, w.lineno) for w in caught] == [here, here, here]
+    assert [(w.filename, w.lineno) for w in caught] == [here, here]
 
 
 # ---- the weeks
-LAST_VALUE = "ZZ-B: no stored value in {}. The last value is used: "
-
-
 def weeks(*days):
     """The (date, value_date, float) of each row of ZZ-B, and the warnings."""
     with warnings.catch_warnings(record=True) as caught:
@@ -278,35 +275,11 @@ def test_a_week_has_no_row_before_its_friday(monkeypatch, today, there):
         assert [day for day, *_ in weeks(None, end)[0]] == [D(2026, 12, 11), D(2026, 12, 18)][:1 + there]
 
 
-def test_a_week_with_no_value_gets_the_last_value_and_a_warning(monkeypatch):
-    stored(monkeypatch, row(D(2026, 11, 21), 50000, 55), row(D(2026, 11, 24), 60000, 66), row(19, 70000, 77))
-    fridays = [D(2026, 11, 20), NOV_27, D(2026, 12, 4), D(2026, 12, 11), D(2026, 12, 18)]
-    tuesday = D(2026, 11, 24)
-    want = [(fridays[0], D(2026, 11, 21), 50000), *((day, tuesday, 60000) for day in fridays[1:4]), (fridays[4], D(2026, 12, 19), 70000)]
-    text = LAST_VALUE + "the value of 2026-11-24 for "
-    assert weeks() == (want, [text.format("2 weeks") + "2026-12-04, 2026-12-11"])
-    # The value can be before start, and the next one after end.
-    assert weeks(fridays[3], fridays[3]) == ([want[3]], [text.format("1 week") + "2026-12-11"])
-    assert weeks(fridays[0], fridays[1]) == (want[:2], [])
-    # No week after the last value.
-    assert weeks(D(2026, 12, 19)) == ([], [])
-
-
-@pytest.mark.parametrize(("hole", "filled"), [(26, 26), (27, 0)])
-def test_a_long_hole_is_not_filled(monkeypatch, hole, filled):
-    stored(monkeypatch, row(D(2026, 12, 18) - dt.timedelta(7 * (hole + 1)), 60000, 66), row(18, 70000, 77))
-    rows, texts = weeks()
-    assert len(rows) == 2 + filled and len(texts) == (filled > 0)
-
-
-def test_a_week_with_no_value_after_a_copy_has_the_last_good_float_and_both_warnings(monkeypatch):
-    stored(monkeypatch, row(NOV_27, 70000, 77), row(4, 1000, 1, 91000), row(18, 60000, 66))
-    rows, texts = read_b()
-    assert rows[1:3] == [(4, 70000, 77, 91000), (11, 70000, 77, 91000)]
-    assert texts == [LAST_VALUE.format("1 week") + "the value of 2026-12-04 for 2026-12-11",
-                     LAST_GOOD + "the value of 2026-11-27 for 2026-12-04, 2026-12-11"]
-    stored(monkeypatch, row(4, 1000, 1), row(18, 60000, 66))
-    assert read_b()[1][1] == NO_FLOAT.format("2 weeks from 2026-12-04 to 2026-12-11")
+def test_a_week_with_no_value_has_no_row_and_no_warning(monkeypatch):
+    stored(monkeypatch, row(D(2026, 11, 21), 50000, 55), row(NOV_27, 60000, 66), row(19, 70000, 77))
+    want = [(NOV_20, D(2026, 11, 21), 50000), (NOV_27, NOV_27, 60000), (D(2026, 12, 18), D(2026, 12, 19), 70000)]
+    assert weeks() == (want, [])
+    assert weeks(D(2026, 12, 4), D(2026, 12, 11)) == ([], [])
 
 
 def one_ticker_and(monkeypatch, *changes):
@@ -401,10 +374,9 @@ def test_synthetic_mode_serves_made_up_rows_and_blocks_the_database(monkeypatch,
     with pytest.warns(UserWarning, match="the value of 2026-10-10 for 2026-10-16, 2026-10-23$"):  # the made-up copy
         got = asyncio.run(share_float.share_float("GOOG", D(2026, 10, 9), D(2026, 10, 23)))
     assert len(got) == 3 and len({(r.float_shares, r.free_float_pct) for r in got}) == 1
-    with pytest.warns(UserWarning, match="^GOOGL: no stored value in 1 week. .* for 2026-10-23$"):
-        assert len(asyncio.run(share_float.share_float("GOOGL", D(2026, 10, 9), D(2026, 10, 23)))) == 3
-    with pytest.warns(UserWarning, match="^MSFT: no stored value in 2 weeks. .* for 2026-09-11, 2026-09-18$"):
-        assert len(asyncio.run(share_float.share_float("MSFT", D(2026, 9, 1), D(2026, 9, 30)))) == 4
+    # The made-up weeks with no value.
+    assert len(asyncio.run(share_float.share_float("GOOGL", D(2026, 10, 9), D(2026, 10, 23)))) == 2
+    assert [r.date.day for r in asyncio.run(share_float.share_float("MSFT", D(2026, 9, 1), D(2026, 9, 30)))] == [4, 25]
     with pytest.raises(ValueError, match="is not a ticker"):
         asyncio.run(share_float.share_float("NOT-A-TICKER"))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):

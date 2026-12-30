@@ -4,7 +4,7 @@ data.
 use() points share_float() at made-up rows and blocks every other read of the database. The tickers are real tickers,
 so the notebook calls are the same with real data. The values are made up from a seeded random generator, thus they
 are the same on each run: one row for each week from 2026-06-19 to 2026-12-18, on different days of the week as FMP
-gives them. MSFT has no row for 2 weeks of September. JPM has a jump in the free float in the week of 2026-08-14, the
+gives them. MSFT has no value in 2 weeks of September. JPM has a jump in the free float in the week of 2026-08-14, the
 kind of jump that FMP gives. GOOG and GOOGL are a made-up case of a copied float: from the week of 2026-10-16 the rows
 of GOOG hold the float of GOOGL, and its made-up total is 10 times larger. GOOGL has no row in the week of 2026-10-23,
 thus the copy of that week is found through another date. The function gives these weeks the float of 2026-10-10. Nothing

@@ -21,27 +21,13 @@ def query(sql, *args):
 
 
 def by_week(rows):
-    """The rows (date first, oldest first) by the rules of the function, in another way: day by day, (Friday, *row)."""
-    if not rows:
-        return []
-    days, out, waiting, last, seen = {r[0]: r for r in rows}, [], [], None, None
-    day = rows[0][0] - dt.timedelta(rows[0][0].weekday())
-    while day <= max(days) + dt.timedelta(6):
-        seen = days.get(day, seen)
-        if day.weekday() == 6:  # Sunday: the week is complete
-            friday = day - dt.timedelta(2)
-            if seen:
-                if len(waiting) <= 26:
-                    out += [(f, *last) for f in waiting]
-                out.append((friday, *seen))
-                waiting, last, seen = [], seen, None
-            else:
-                waiting.append(friday)
-        day += dt.timedelta(1)
-    today = today_et()
-    # A hole before the values of this week has no row yet: these values come on Friday.
-    ready = [r for r in rows if r[0] + dt.timedelta(4 - r[0].weekday()) <= today]
-    return [r for r in out if r[0] <= today] if len(ready) == len(rows) else by_week(ready)
+    """The newest row of each week up to today (date first, oldest first), in another way: (Friday, *row)."""
+    out = []
+    for r in reversed(rows):
+        friday = next(f for n in range(-2, 5) if (f := r[0] + dt.timedelta(n)).weekday() == 4)
+        if friday <= today_et() and (not out or out[-1][0] != friday):
+            out.append((friday, *r))
+    return out[::-1]
 
 
 def served(ticker, *days):
