@@ -7,7 +7,7 @@ cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_e
 and `ownership/` (usa_institutional_holdings), `market/` (dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
-owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 8
+owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 7
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, grades_consensus, the 2 price target
 functions and financial_ratings), `gov/` (usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
@@ -1058,29 +1058,6 @@ of past members: that gives the values of today, or of another company. No amoun
 
 **6. Human check:**
 
-## usa_company_notes(): reference/function_usa_company_notes.ipynb
-
-2,875 rows of 906 tickers on 2026-12-28; the function gives 2,486 rows: for each ticker, the last read
-that gave rows.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/company_notes_proof.md` (PASS, 2026-12-20).
-D1 (most rows are not notes: 805 of the 2,486 rows are debt) is in the docstring. The old rows stay (389 rows).
-Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 50 (a proposal of Coverage). No load gap.
-
-**2. Backend clean:** [ ] open: a limit for the operator to accept: 389 old rows stay in the table, and the function
-does not show them. About 100 to 174 of the titles are pieces of text from the filing, not a security (two counts, two
-rules).
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-28/proofs_notes_pay_valuation.md` (PASS, 2026-12-28, with the new
-SQL: 2,486 of 2,486 rows).
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_readers`. Text only, no amounts.
-
-**6. Human check:**
-
 ## employee_counts(): reference/function_employee_counts.ipynb
 
 57,236 rows of 3,381 tickers on 2026-12-20, from 1993.
@@ -2052,3 +2029,28 @@ on real data (2026-12-29); the docstring states the facts of the Coverage report
 (Control, D2): the table has no currency; a stored currency would make it known. Does not use `usa_filings()`: it has no proxy statements.
 
 **6. Human check:** [x] OK, operator, 2026-12-29
+
+### usa_company_notes(): function_usa_company_notes.ipynb
+
+New source since 2026-12-29 (decision of the operator, 2026-12-28): the cover page of the last 10-K, 10-Q or 20-F at SEC
+in place of the list of FMP, which has no date and is wrong for some companies. The function takes a date. The table
+reference.company_notes is not used any more.
+
+**1. Desired coverage:** [x] Coverage, 2026-12-29: the function takes the right report in 240 of 240 calls (60 companies,
+4 dates). Accepted by the operator, 2026-12-29: "Yes I accept the limits".
+
+**2. Backend clean:** [x] no table of its own: it reads the filing list of usa_filings() (filings.filings).
+The limits in the docstring (reports from 2019; as new as the last report; a subsidiary is not always named; no Form
+40-F; only securities on an exchange) are accepted by the operator, 2026-12-29: "Yes I accept the limits".
+
+**3. Coverage proof:** [x] Coverage PASS, 2026-12-29: 14 covers of 13 companies that the parser had not seen, 83
+securities, 0 differences (title, symbol, exchange). Not in these covers: a security with a named subsidiary. Only the
+covers that were used to write the parser show this case.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-29) on real SEC data (public); the
+docstring gives the rules and the limits.
+
+**5. Reuse check:** [x] uses `usa_industry` (the ticker), `usa_filings` (the filing list) and `_sec` (the SEC call and
+the cache). Text only, no amounts.
+
+**6. Human check:** [x] OK, operator, 2026-12-29: "looks good to me" (the notebook).

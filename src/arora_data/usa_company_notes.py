@@ -1,58 +1,126 @@
-"""The securities that each company registers under Section 12(b) of its 10-K (notes, shares, units, warrants; for
-example "2.500% Notes due 2030", a made-up title), as FMP (Financial Modeling Prep) lists them. Source: FMP, via
-reference.company_notes.
+"""The securities that each company registers under Section 12(b) (shares, notes, preferred shares, units, warrants), as
+of a date: the table on the cover page of its last Form 10-K, 10-Q or 20-F. Source: SEC EDGAR, at call time.
 
-FMP data is for internal use only: do not publish the rows.
+The information on the SEC web site is public information: a user can copy and distribute it without the permission of
+the SEC. arora_data has no affiliation with the SEC, and the SEC does not endorse it.
 
-usa_company_notes() gives the rows of the last read that gave rows for this ticker. On 2026-12-28 these are
-2,486 rows of 906 tickers; most companies of the platform's universe have no row. The table also keeps 389 older rows
-that FMP no longer gives (many are the same security with another spelling of the title): the function leaves them out.
-- Only about 1 row of 3 is a debt security (805 rows, by the words of the title). 100 to 140 rows are text of the filing
-  table (for example "Title of class"), not a security.
-- as_of is the date (US/Eastern) of the newest read. The main repo reads the list each week. For 29 active tickers
-  as_of is weeks older than the last weekly read: FMP gives nothing for them now.
-- FMP still gives some notes after their maturity: a new as_of does not prove that a note still exists.
-- title is the name of the security, as the company registers it at SEC. note_symbol and exchange are as FMP gives
-  them: for a note, note_symbol is often the ticker of the company. exchange is None for 398 rows. A title can come more
-  than 1 time, each with another note_symbol (265 titles).
+How a call works:
+- The report comes from filings.filings (as usa_filings() gives it): the last 10-K, 10-Q or 20-F (or 10-KT, 10-QT) that
+  the company filed on or before the date. An amended report (10-K/A, 10-Q/A, 20-F/A) is not used.
+- One SEC call reads the small cover page of this report (R1.htm, about 6 KB). It holds the cover as tagged data. The
+  file stays in the disk cache (_sec.py), thus a second call for the same report sends no SEC call.
+
+The rules:
+- The list is the list of that report. A security that is new, repaid or removed after it shows only in the next
+  report: after about 3 months for a company with 10-Qs, and after up to a year for a company with 20-Fs.
+- This is no full list of the debt of a company. It holds only the securities that are registered on an exchange. Most
+  bonds and all bank loans are not on an exchange, thus they are not in the list.
+- A company that files Form 40-F (many large companies of Canada) has no 10-K, 10-Q or 20-F: the call raises ValueError.
+- SEC started the tagged cover page in 2019, first for the large companies. A report with no such cover page raises
+  ValueError. The function does not read the text of an older cover page.
+- title, symbol and exchange are as the company tagged them. symbol is None when the company gives none, for example
+  for many notes. The exchange is the short name of SEC, for example "NASDAQ" or "NYSE". A symbol can have another
+  spelling than the ticker (no hyphen), and a note can have the symbol of the common stock. A security with two
+  exchanges has two rows.
+- A group can file one report for several companies. subsidiary is the name of the company that has the security, when
+  the report gives it to a subsidiary of the group. It is None when the report names no subsidiary for the security; it
+  can still be of a subsidiary.
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import html
+import re
+import warnings
 
-from arora_data._readers import _read, _ticker
+from arora_data import _sec, usa_filings, usa_industry
 from arora_data.catalog import _Row
+from arora_data.dates import today_et
 
-# fetch() sets the time zone to US/Eastern, thus ingested_at::date is the Eastern date. The unique index on
-# (ticker, title, note_symbol) serves both reads. Only the newest read: a row stays in the table when FMP drops it or
-# changes the spelling of its title.
-_NOTES_SQL = """
-SELECT ticker, cik, title, note_symbol, exchange, ingested_at::date AS as_of
-  FROM reference.company_notes
- WHERE ticker = $1
-   AND ingested_at::date = (SELECT max(ingested_at)::date FROM reference.company_notes WHERE ticker = $1)
- ORDER BY title, note_symbol
-"""
+_FORMS = ["10-K", "10-KT", "10-Q", "10-QT", "20-F"]
+_FIRST = dt.date(2019, 1, 1)     # no report before this date has a tagged cover page
+_OLD = dt.timedelta(days=400)    # a 20-F comes once a year
+_ROW = re.compile(r"<tr\b.*?</tr>", re.DOTALL)
+# The label of a row: its tag, or an axis and its member ("dei_LegalEntityAxis=so_GeorgiaPowerMember").
+_LABEL = re.compile(r"""<td class="pl.*?'defref_([\w.-]+)(=[^']*)?'.*?>(.*?)</a>""", re.DOTALL)
+_CELL = re.compile(r'<td class="(?:text|nump?)"[^>]*>(.*?)</td>', re.DOTALL)
+_TITLE, _SYMBOL, _EXCHANGE = "dei_Security12bTitle", "dei_TradingSymbol", "dei_SecurityExchangeName"
 
 
 class CompanyNote(_Row):
-    """One registered security of one company, as FMP gave it on as_of."""
+    """One security that a company registers under Section 12(b), from the cover page of one report."""
 
     ticker: str
-    cik: str | None
     title: str
-    note_symbol: str | None
+    symbol: str | None
     exchange: str | None
-    as_of: dt.date
+    subsidiary: str | None
+    form: str
+    filed_date: dt.date
+    accession_number: str
 
 
-async def usa_company_notes(ticker: str) -> list[CompanyNote]:
-    """The securities that one company registers under Section 12(b), by title. Source: FMP.
+def _text(cell: str) -> str:
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", cell)).split())
 
-    ticker, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"). It gives only the rows
-    of the newest read (as_of). A ticker with no row gives an empty list. A blank ticker raises ValueError.
+
+def _cover(body: bytes) -> list[dict[str, str | None]] | None:
+    """The 12(b) table of R1.htm: title, symbol, exchange and subsidiary. None when the page has no such table.
+
+    The rows of one security follow the row of its member. The value of a member can also stand in its own column."""
+    found: list[dict[str, str | None]] = []
+    group: dict[int, dict[str, str]] = {}
+    subsidiary = None
+
+    def close() -> None:
+        found.extend({"title": tags[_TITLE], "symbol": tags.get(_SYMBOL), "exchange": tags.get(_EXCHANGE),
+                      "subsidiary": subsidiary} for tags in group.values() if _TITLE in tags)
+
+    for row in _ROW.findall(body.decode("utf-8")):
+        label = _LABEL.search(row)
+        if label is None:
+            continue
+        tag, member, name = label.groups()
+        if member:
+            close()
+            group = {}
+            subsidiary = _text(name).split(" | ")[0].removesuffix(" [Member]") if tag == "dei_LegalEntityAxis" else None
+            continue
+        for column, cell in enumerate(_CELL.findall(row)):
+            if value := _text(cell):
+                group.setdefault(column, {})[tag] = value
+    close()
+    return found or None
+
+
+async def usa_company_notes(ticker: str, date: dt.date | None = None) -> list[CompanyNote]:
+    """The securities that one company registers under Section 12(b) as of date (default: today in US/Eastern), in the
+    order of the cover page of its last 10-K, 10-Q or 20-F filed on or before date. Source: SEC EDGAR, at call time.
+
+    ticker is a ticker of a company at SEC, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B").
+    Each row gives the form, the filing date and the accession number of the report. When the report is more than 400
+    days older than date, the call gives one warning.
+
+    The cover page comes from SEC: set ARORA_SEC_USER_AGENT first (README). One SEC call for each report that is not in
+    the disk cache.
+
+    An unknown ticker, no report from 2019 to date, and a report with no tagged table raise ValueError.
     """
-    key = _ticker(ticker) or ""
-    if not key:
-        raise ValueError("give a ticker, for example 'AAPL'")
-    return [CompanyNote(**r) for r in await _read(_NOTES_SQL, key)]
+    date = date or today_et()
+    company = await usa_industry.usa_industry(ticker)
+    reports = await usa_filings._filings(company.ticker, _FIRST, date, _FORMS)
+    if not reports:
+        raise ValueError(f"{company.ticker} has no 10-K, 10-Q or 20-F filed from {_FIRST} to {date}")
+    report = max(reports, key=lambda r: (r["filed_date"], r["period_of_report"] or dt.date.min))
+    form, filed, acc = report["form"], report["filed_date"], report["accession_number"]
+    rows = None
+    if report["is_xbrl"]:
+        with contextlib.suppress(_sec.SecNotFound):  # the same as a report with no tagged cover page
+            rows = await _sec.get(_sec.archives_url(report["cik"], acc, "R1.htm"), _cover)
+    if rows is None:
+        raise ValueError(f"the last report of {company.ticker} on {date} ({form}, filed {filed}, {acc}) has no tagged "
+                         "list of its securities on the cover page")
+    if date - filed > _OLD:
+        warnings.warn(f"the last report of {company.ticker} on {date} is a {form} filed {filed}", stacklevel=2)
+    return [CompanyNote(ticker=company.ticker, form=form, filed_date=filed, accession_number=acc, **r) for r in rows]
