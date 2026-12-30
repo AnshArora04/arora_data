@@ -1549,16 +1549,22 @@ or lose only adjusted_close, dividend_return and total_return when only the tota
 **1. Desired coverage:** [x] accepted by the operator, 2026-12-29: most delisted tickers have no bar, and the raw series
 of 22 active tickers starts late, because FMP has no older raw bars. The histories from 1990 of the other active tickers
 are loaded (2026-12-24). Target: `reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 15 (a proposal of Coverage).
+[x] With adjusted_close and the 3 returns: decided and accepted by the operator, 2026-12-29: "I accept the limits".
 
 **2. Backend clean:** [x] the known limits in the docstring, with the split-adjusted prices: accepted by the operator,
 2026-12-29. The table market.price_holds is live. The check that keeps the old bars when FMP changes a
 history is live for all tickers since 2026-12-29 (main repo d4d71145), with the limits in the docstring.
+[x] The new and changed limits (the days that did not pass our checks, the returns, the split days that do not agree
+with the price) are accepted by the operator, 2026-12-29: "I accept the limits".
 
 **3. Coverage proof:** [x] with the split-adjusted prices: `reports/coverage_2026-12-29/stock_post_split/RESULT.md` (PASS,
 2026-12-29, 166 tickers, 868,724 bars, 0 differences, the splits of the last 12 months one by one).
+[x] With the returns: `reports/coverage_2026-12-29/returns_check/RESULT.md` (2026-12-29: each day of all tickers against
+Coverage's own code, no fault in the code). After it, the rules for a short fault and the warnings changed. QA 2
+compared the last code with its own calculation for 213 tickers (2026-12-29): 0 differences.
 
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors on synthetic data (FMP data is internal) and
-on real data (2026-12-29), with the split-adjusted prices.
+on real data (2026-12-29), with the split-adjusted prices, adjusted_close and the 3 returns.
 
 **5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote`). Does not use `splits()`: the
 factors come from the FMP price series. Its query reads `market.dividends` with the bars, for many tickers in one read:
@@ -1566,6 +1572,8 @@ factors come from the FMP price series. Its query reads `market.dividends` with 
 `dividends()` and `enterprise_values()` read the stored prices and factors in their SQL.
 
 **6. Human check:** [x] OK, operator, 2026-12-29 (with the split-adjusted prices and with no column exchange).
+[x] With adjusted_close, the 3 returns and the days that did not pass our checks: OK, operator, 2026-12-29: "looked good
+to me" (the notebook).
 
 **7. Its functions are finished:** [x] `forex()` is finished.
 
