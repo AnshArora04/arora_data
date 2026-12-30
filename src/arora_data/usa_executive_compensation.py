@@ -16,9 +16,13 @@ usa_executive_compensation() gives the rows of the table, with these rules:
   The newest filing is not always right: in some rows FMP gives it a wrong total or the amounts of another year.
 - Same person: the first name, the last name and a suffix (Jr., III) are equal, and no middle name is against it. "Mr."
   and "Dr.", nicknames in brackets or quotes, accents and letter case do not count. When this is not clear, all the
-  rows stay, for example for a first name and its short form, a first letter and the full first name, a name with
-  and without Jr., a text that starts with a position, or a text with the last name first ("Van Doe, Ann").
-  Two persons can still look like one when only a middle word is different: "Ann Doe Roe" and "Ann Roe" are one person.
+  rows stay, for example for a first name and its short form, a first letter and the full first name, or a name with
+  and without Jr. In most cases they also stay for a text that starts with a position, or with the last name first
+  ("Van Doe, Ann").
+  Two persons can still look like one: when a middle word is missing in one text ("Ann Doe Roe" and "Ann Roe"), when a
+  text starts with "Sr." and a position ("Sr. Vice President, Sales" and "Sr. Vice President, Research"), when the last
+  name is first and the first name has 2 letters or only capital letters ("Van Doe, Al" and "Van Doe, Ed"), or when
+  "Sr." is before a word such as "Chief" or "Executive": it means "Senior" there, thus father and son can be one person.
 - All tickers on 2026-12-29: the function gives 254,551 of the 370,997 rows. 5,479 persons and years still have 2 or
   more rows with different amounts from one filing. 14,396 of the rows that it leaves out have another total than the
   newest filing.

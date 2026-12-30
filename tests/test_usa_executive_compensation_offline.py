@@ -116,7 +116,12 @@ def test_equal_amounts_in_one_filing_give_one_row_and_different_amounts_stay(mon
     ("Ann Partner CEO", "Ann Partner Chair"),  # a last name that is also a word of a position
     ("Ann Doe (CEO)", "Ann Doe Sr. Vice President"),
     ("Ann Doe, Esq. President", "Ann Doe Chair"),  # a degree is no first name
+    ("Carl Roe Jr., Esq. President", "Carl Roe Jr. Chair"),
     ("Ann Doe, Current President", "Ann Doe Chair"),  # and this word is none
+    ("Ann Doe, Previous President", "Ann Doe Chair"),
+    ("Ann Doe, Prior President", "Ann Doe Chair"),
+    ("Ann Doe, Head", "Ann Doe Chair"),
+    ("Ann Doe, Pharm. D.", "Ann Doe Chair"),
     ("Ann Doe, Advisor to the CEO", "Ann Doe Chair"),  # no position directly after the word
     ("Ann Doe, CBE Chair", "Ann Doe President"),  # an honor has more than one capital letter
     ("Ann Doe President, Technology", "Ann Doe Chair"),  # the comma is after the position
@@ -148,13 +153,26 @@ def test_same_person(monkeypatch, one, two):
     ("Chief People Officer Sales", "Chief People Officer Research"),
     ("Retired Ann Doe Chair", "Retired Ann Doe CEO"),  # not clear: a position is before the name
     ("Van Der Doe, Ann", "Van Der Doe, Beth"),  # the last name comes first
+    ("Doe-Roe, Ann", "Doe-Roe, Beth"),
     ("Van Der Doe, Ann B. President", "Van Der Doe, Beth C. CFO"),
     ("Ann Beth Carla Roe CEO", "Ann Carla Beth Roe Chair"),  # another order of the middle names
     ("Carl Roe Sr. Chairman", "Carl Roe President"),  # not clear: father and son
+    ("Carl Roe Sr. Retired Chairman", "Carl Roe President"),
     ("Ann One Two Three Four Doe CEO", "Ann One Two Three Four Doe Chair"),  # too many words for a name
 ])
 def test_two_persons_or_not_clear_keeps_both(monkeypatch, one, two):
     assert len(served(monkeypatch, pay(one, 5), pay(two, 9))) == 2
+
+
+@pytest.mark.parametrize(("one", "two"), [
+    ("Sr. Vice President, Sales", "Sr. Vice President, Research"),
+    ("Van Doe, Al", "Van Doe, Ed"),
+    ("VAN DOE, ANN", "VAN DOE, BETH"),
+    ("Carl Roe Sr. Chief Executive Officer", "Carl Roe President"),
+])
+def test_the_known_limit_two_persons_that_look_like_one(monkeypatch, one, two):
+    # The module text names these cases. When a better rule keeps both rows, change this test and the text.
+    assert served(monkeypatch, pay(one, 5), pay(two, 9)) == [(two, 100)]
 
 
 def test_a_name_that_fits_two_persons_stays(monkeypatch):
