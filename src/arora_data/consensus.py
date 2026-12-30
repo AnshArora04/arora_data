@@ -6,8 +6,8 @@ FMP data is not public: do not publish the rows.
 
 The tables (all rows have source 'fmp'):
 - consensus_estimates on 2026-12-30: 40,294 rows of 3,414 tickers, 31,637 (ticker, fiscal_year) pairs, fiscal years
-  1999 to 2034. All rows are annual (fiscal_quarter 0). estimate_date is the end of the fiscal year, not the day of the
-  estimate.
+  1999 to 2034. All rows are annual (fiscal_quarter 0), and consensus_estimates() reads only these. estimate_date is
+  the end of the fiscal year, not the day of the estimate.
 - earnings_surprises on 2026-12-19: 82,542 rows of 3,638 tickers, dates from 1972-03-12 to 2027-09-14, plus 5
   placeholder rows on 1970-01-01 (2026-12-20).
 
@@ -52,15 +52,15 @@ from arora_data.dates import today_et
 # The unique index (ticker, fiscal_year, fiscal_quarter, estimate_date) gives the rows of the ticker; the newest read
 # of each fiscal year wins. revenue is of the annual statement that ends nearest to estimate_date.
 _ESTIMATES_SQL = """
-SELECT DISTINCT ON (e.fiscal_year, e.fiscal_quarter)
+SELECT DISTINCT ON (e.fiscal_year)
        e.ticker, e.fiscal_year, e.fiscal_quarter, e.estimate_date, e.revenue_estimate, e.ebitda_estimate,
        e.eps_estimate, e.analyst_count, e.ingested_at, i.revenue
   FROM estimates.consensus_estimates e
   LEFT JOIN fundamentals.income_statements i
     ON i.ticker = e.ticker AND i.period = 'annual' AND i.revenue > 0
    AND i.period_end_date BETWEEN e.estimate_date - 45 AND e.estimate_date + 45
- WHERE e.ticker = $1
- ORDER BY e.fiscal_year, e.fiscal_quarter, e.ingested_at DESC, e.estimate_date DESC,
+ WHERE e.ticker = $1 AND e.fiscal_quarter = 0
+ ORDER BY e.fiscal_year, e.ingested_at DESC, e.estimate_date DESC,
           abs(i.period_end_date - e.estimate_date)
 """
 

@@ -122,12 +122,13 @@ def test_a_ticker_with_no_rows_raises(db, call, sql, kind, ticker, key):
 
 def test_the_estimates_read_keeps_the_newest_read_of_each_fiscal_year():
     assert " ".join(consensus._ESTIMATES_SQL.split()) == (
-        "SELECT DISTINCT ON (e.fiscal_year, e.fiscal_quarter) e.ticker, e.fiscal_year, e.fiscal_quarter,"
+        "SELECT DISTINCT ON (e.fiscal_year) e.ticker, e.fiscal_year, e.fiscal_quarter,"
         " e.estimate_date, e.revenue_estimate, e.ebitda_estimate, e.eps_estimate, e.analyst_count, e.ingested_at,"
         " i.revenue FROM estimates.consensus_estimates e LEFT JOIN fundamentals.income_statements i"
         " ON i.ticker = e.ticker AND i.period = 'annual' AND i.revenue > 0"
         " AND i.period_end_date BETWEEN e.estimate_date - 45 AND e.estimate_date + 45 WHERE e.ticker = $1"
-        " ORDER BY e.fiscal_year, e.fiscal_quarter, e.ingested_at DESC, e.estimate_date DESC,"
+        " AND e.fiscal_quarter = 0"
+        " ORDER BY e.fiscal_year, e.ingested_at DESC, e.estimate_date DESC,"
         " abs(i.period_end_date - e.estimate_date)")
 
 

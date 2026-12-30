@@ -2093,7 +2093,8 @@ MUTATIONS = [
     ('share_float.py', 'for day, days in older.items()), stacklevel=2)', 'for day, days in older.items()), stacklevel=1)'),
     ('share_float.py', '"ticker of the company", stacklevel=2)', '"ticker of the company", stacklevel=1)'),
     # wave 3b: fn-consensus
-    ('consensus.py', 'SELECT DISTINCT ON (e.fiscal_year, e.fiscal_quarter)\n', 'SELECT\n'),
+    ('consensus.py', 'SELECT DISTINCT ON (e.fiscal_year)\n', 'SELECT\n'),
+    ('consensus.py', ' AND e.fiscal_quarter = 0\n', '\n'),
     ('consensus.py', 'e.ingested_at DESC, e.estimate_date DESC', 'e.ingested_at, e.estimate_date'),
     ('consensus.py', 'e.ingested_at DESC, e.estimate_date DESC', 'e.estimate_date DESC, e.ingested_at DESC'),
     ('consensus.py', ' WHERE ticker = $1\n ORDER BY date', ' WHERE ticker = $1\n ORDER BY date DESC'),
