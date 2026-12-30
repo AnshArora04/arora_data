@@ -2041,6 +2041,8 @@ reference.company_notes is not used any more.
 changed (2026-12-29): the reports of the company that has the ticker now come first, also those under another ticker of
 it. The new choice was compared with the old one for all tickers on 33 dates: the report changes only where the old one
 was of another company, was missing, or was not the newest.
+The changed rule (another company's report, with a warning, only when the company of today has none yet) is accepted by the
+operator, 2026-12-29: "yes, I accept the changed rule".
 
 **2. Backend clean:** [x] no table of its own: it reads the filing list (filings.filings).
 The limits in the docstring (reports from 2019; as new as the last report; a subsidiary is not always named; no Form
