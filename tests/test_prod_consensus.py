@@ -35,14 +35,28 @@ def test_consensus_estimates_give_the_newest_read_of_each_fiscal_year():
         newest[r["fiscal_year"], r["fiscal_quarter"]] = r
     served = sync._sync(consensus.consensus_estimates)(f" {ticker.lower()} ")
     fields = consensus.ConsensusEstimate.model_fields
-    empty = dict.fromkeys(("revenue_estimate", "ebitda_estimate", "eps_estimate"))  # with 0 analysts
     assert [r.model_dump() for r in served] == [
-        {k: newest[key][k] for k in fields} | (empty if newest[key]["analyst_count"] == 0 else {})
+        {k: newest[key][k] for k in fields} | ({} if newest[key]["analyst_count"] != 0 else {
+            "revenue_estimate": None, "ebitda_estimate": newest[key]["ebitda_estimate"] or None})
         for key in sorted(newest)]
     assert len(rows) > len(served) > 0
     columns = query("SELECT column_name::text AS c FROM information_schema.columns"
                     " WHERE table_schema = 'estimates' AND table_name = 'consensus_estimates'")
     assert {r["c"] for r in columns} - set(fields) == {"id", "source"}
+
+
+def test_the_warning_compares_each_past_year_with_the_statement_nearest_to_its_date():
+    # Both tables have this ticker; the function must join the same years as this test does by hand.
+    ticker = "AAPL"
+    incomes = query("SELECT period_end_date AS day, revenue FROM fundamentals.income_statements"
+                    " WHERE ticker = $1 AND period = 'annual' AND revenue > 0", ticker)
+    joined = {r["fiscal_year"]: (r["estimate_date"], r["revenue"]) for r in query(consensus._ESTIMATES_SQL, ticker)}
+    wanted = {}
+    for year, (day, _) in joined.items():
+        near = [r for r in incomes if abs((r["day"] - day).days) <= 45]
+        wanted[year] = min(near, key=lambda r: abs((r["day"] - day).days))["revenue"] if near else None
+    assert {year: revenue for year, (_, revenue) in joined.items()} == wanted
+    assert sum(revenue is not None for revenue in wanted.values()) >= 3
 
 
 def test_earnings_surprises_give_the_rows_of_the_table_oldest_first():

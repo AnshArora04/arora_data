@@ -1135,8 +1135,8 @@ values belong to an older day than date, thus the rate is not exact.
 
 ## consensus_estimates(): estimates/function_consensus_estimates.ipynb
 
-One row for each fiscal year of a ticker, from the newest read. With 0 analysts, the estimates are None. One warning
-names the future years that FMP does not give any more. One warning comes when the past revenue estimates are typically
+One row for each fiscal year of a ticker, from the newest read. With 0 analysts of the revenue, revenue_estimate is
+None. One warning names the future years whose last read is more than 30 days old. One warning comes when the past revenue estimates are typically
 more than 2 times away from the revenue.
 
 **1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/consensus_estimates_proof.md` (PASS against
@@ -1157,7 +1157,7 @@ items of 1 to 3.
 rows; a currency column of FMP would make it known.
 
 **The limits for the operator:** the currency of the estimates is not known. 1.2 % of the fiscal years have 0 analysts
-and show empty. For 4 % of the tickers the past revenue estimates are far from the revenue: the values stay, with a
+of the revenue and show no revenue estimate. For 4 % of the tickers the past revenue estimates are far from the revenue: the values stay, with a
 warning. EBITDA and EPS are not compared. The function has only yearly estimates.
 
 **6. Human check:**

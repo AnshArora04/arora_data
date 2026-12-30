@@ -3,7 +3,7 @@ published without the licensed data of FMP.
 
 use() points the read of consensus.py at made-up rows, and its day of today at 2026-12-30. Six tickers have rows
 (SYMBOLS); another ticker has none. The made-up ticker ZZA has each case of the rules of consensus_estimates(): 0
-analysts for 2020, an old read of 2030, and revenue estimates of 5 times the revenue.
+analysts of the revenue for 2020 (the EPS stays), an old read of 2030, and revenue estimates of 5 times the revenue.
 Each ticker has the consensus estimates of the fiscal years 2020 to 2030 (one row each, read on 2026-12-19), and 24
 quarterly earnings reports from 2021-01-28: the last 2 are future reports with no actual values. Each value is a seeded
 random number, thus a value is the same on every call. Nothing here is FMP data, and only the functions' inputs are
@@ -39,8 +39,7 @@ def _estimates(ticker: str, rng: random.Random) -> list[dict]:
     for r in rows[:6]:  # the past years have a statement
         r["revenue"] = r["revenue_estimate"] / (5 if ticker == "ZZA" else 1)
     if ticker == "ZZA":
-        rows[0] |= {"analyst_count": 0, "revenue_estimate": Decimal(0), "ebitda_estimate": Decimal(0),
-                    "eps_estimate": Decimal(0)}
+        rows[0] |= {"analyst_count": 0, "revenue_estimate": Decimal(0), "ebitda_estimate": Decimal(0)}
         rows[-1]["ingested_at"] = READ - dt.timedelta(90)
     return rows
 

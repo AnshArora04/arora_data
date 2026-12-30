@@ -17,18 +17,23 @@ rows of old reads. consensus_estimates() gives one row for each fiscal year: the
 row of the newest read (ingested_at). The row of a fiscal year can be months old, because FMP stops to give it.
 
 The functions give the rows oldest first, with these rules:
-- The estimates are means of analyst_count analysts. With 0 analysts, the 3 estimates are None: FMP gives 0 there, which
-  is no estimate (1.2 % of the fiscal years).
-- A future fiscal year (estimate_date after today) with a read of more than 30 days ago: FMP does not give it any more.
-  The values stay, and the call gives a warning with the years (4 % of the future years).
+- The estimates are means of the analysts. analyst_count counts the analysts of the revenue only: FMP has another count
+  for the EPS, which the table does not store. With a count of 0 (1.2 % of the fiscal years), revenue_estimate is None,
+  and an ebitda_estimate of 0 is None too. The EPS stays: it is often the only estimate of a company with no revenue. An
+  EPS of 0 can then mean that FMP has none.
+- A future fiscal year (estimate_date after today) whose last read is more than 30 days old: the values stay, and the
+  call gives a warning with the years (4 % of the future years). FMP does not give the year any more, or the main repo
+  does not read the ticker any more. We do not know which.
 - The past revenue estimates are compared with the revenue of the annual income statement that ends within 45 days of
   estimate_date. When their median ratio is above 2 or below 1/2, the values stay, and the call gives a warning with the
   number of years. This is so for 4 % of the tickers with such years. The cause can be another currency, another unit or
   another kind of revenue (for example at banks). The EBITDA and the EPS are not tested.
 - The amounts are in the currency of FMP for the ticker, which is not known: the tables have no currency column. eps is
   for each share.
-- fiscal_year is FMP's label. It can be different from the label of our statements for the same date (1.2 % of the
-  fiscal years): compare by date, not by label.
+- fiscal_year is FMP's label. It can be different from the label of our statements for the same date (2.0 % of the
+  fiscal years with a statement): compare by date, not by label.
+- A company that changed the end of its fiscal year can have two fiscal years on dates less than 200 days apart, often
+  with the same revenue estimate.
 - No quote: the tables store no currency.
 - earnings_surprises: date is the day of the report. A future report has eps_actual and revenue_actual None (4,375 rows
   after 2026-12-19). A report can have two rows: an old row on the planned date with no actual values, and a row on
@@ -68,14 +73,14 @@ SELECT ticker, date, eps_estimated, eps_actual, revenue_estimated, revenue_actua
 """
 
 
-_OLD = dt.timedelta(30)  # the main repo reads each ticker one time each week
-_ESTIMATES = ("revenue_estimate", "ebitda_estimate", "eps_estimate")
+_OLD = dt.timedelta(30)  # the main repo reads each ticker that it follows each night
 _FAR = 2  # times the revenue
 
 
 class ConsensusEstimate(_Row):
     """The consensus estimates of one ticker for one fiscal year, from the newest read. estimate_date is the end of
-    the fiscal year; ingested_at is the time of the read. With 0 analysts, the 3 estimates are None."""
+    the fiscal year; ingested_at is the time of the read. analyst_count counts the analysts of the revenue
+    only."""
 
     ticker: str
     fiscal_year: int
@@ -113,9 +118,9 @@ async def consensus_estimates(ticker: str) -> list[ConsensusEstimate]:
     Source: FMP, via estimates.consensus_estimates.
 
     ticker is in the FMP form, any case, with or without spaces at the ends: "AAPL", "brk-b". A ticker with no stored
-    row raises ValueError. With 0 analysts, the 3 estimates are None. The call gives a warning when a future year is
-    of a read more than 30 days ago, and when the past revenue estimates are typically more than 2 times away from the
-    revenue.
+    row raises ValueError. With 0 analysts of the revenue, revenue_estimate is None. The call gives a warning when
+    the last read of a future year is more than 30 days old, and when the past revenue estimates are typically more
+    than 2 times away from the revenue.
     """
     rows = await _rows(_ESTIMATES_SQL, ticker, "consensus estimates")
     symbol, today = rows[0]["ticker"], today_et()
@@ -123,13 +128,13 @@ async def consensus_estimates(ticker: str) -> list[ConsensusEstimate]:
     for r in rows:
         revenue = r.pop("revenue")
         if r["analyst_count"] == 0:
-            r.update(dict.fromkeys(_ESTIMATES))
+            r.update(revenue_estimate=None, ebitda_estimate=r["ebitda_estimate"] or None)
         if revenue and r["revenue_estimate"]:
             ratios.append(r["revenue_estimate"] / revenue)
     if old := [str(r["fiscal_year"]) for r in rows
                if r["estimate_date"] > today and today - today_et(r["ingested_at"]) > _OLD]:
-        _warn(f"{symbol}: FMP does not give the fiscal years {', '.join(old)} any more: their estimates are of a read"
-              f" more than {_OLD.days} days ago (ingested_at)", stacklevel=2)
+        _warn(f"{symbol}: the last read of the fiscal years {', '.join(old)} is more than {_OLD.days} days old"
+              " (ingested_at)", stacklevel=2)
     if ratios and not 1 <= _FAR * median(ratios) <= _FAR ** 2:
         times = Decimal(f"{median(ratios):.2g}")  # 2 digits, and below in full: 1200, not 1.2E+3
         _warn(f"{symbol}: the past revenue estimates are typically {times:f} times the revenue (years compared:"

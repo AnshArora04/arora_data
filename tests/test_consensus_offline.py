@@ -64,10 +64,16 @@ def estimates(monkeypatch, *years):
 
 
 @pytest.mark.parametrize(("analysts", "shown"), [(0, None), (1, 7), (None, 7)])
-def test_with_0_analysts_the_estimates_are_none(db, monkeypatch, analysts, shown):
+def test_with_0_analysts_of_the_revenue_only_the_revenue_is_none(db, monkeypatch, analysts, shown):
     (row,), texts = estimates(monkeypatch, (2025, 7, 100, analysts, READ))
-    assert (row.revenue_estimate, row.ebitda_estimate, row.eps_estimate) == (shown,) * 3
+    assert (row.revenue_estimate, row.ebitda_estimate, row.eps_estimate) == (shown, 7, 7)
     assert row.analyst_count == analysts and bool(texts) == bool(shown)  # an estimate of 0 analysts is not compared
+
+
+@pytest.mark.parametrize(("analysts", "shown"), [(0, (None, None, 0)), (1, (0, 0, 0))])
+def test_with_0_analysts_an_ebitda_of_0_is_none_too(db, monkeypatch, analysts, shown):
+    (row,), _ = estimates(monkeypatch, (2025, 0, 100, analysts, READ))
+    assert (row.revenue_estimate, row.ebitda_estimate, row.eps_estimate) == shown
 
 
 def test_a_future_year_of_an_old_read_gives_a_warning(db, monkeypatch):
@@ -75,8 +81,7 @@ def test_a_future_year_of_an_old_read_gives_a_warning(db, monkeypatch):
     old, new = datetime(2026, 11, 30, 4, 59, tzinfo=UTC), datetime(2026, 11, 30, 5, 0, tzinfo=UTC)
     found, texts = estimates(monkeypatch, (2025, 7, None, 3, old), (2026, 7, None, 3, old), (2027, 7, None, 3, new),
                              (2028, 7, None, 3, old))
-    assert texts == ["ZZA: FMP does not give the fiscal years 2026, 2028 any more: their estimates are of a read more"
-                     " than 30 days ago (ingested_at)"]
+    assert texts == ["ZZA: the last read of the fiscal years 2026, 2028 is more than 30 days old (ingested_at)"]
     assert [r.revenue_estimate for r in found] == [7] * 4
 
 
@@ -154,9 +159,10 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
     with pytest.warns(UserWarning) as caught:  # the made-up ticker with each case of the rules
         cases = asyncio.run(consensus.consensus_estimates("ZZA"))
     assert [str(w.message).split(": ")[1] for w in caught] == [
-        "FMP does not give the fiscal years 2030 any more",
+        "the last read of the fiscal years 2030 is more than 30 days old (ingested_at)",
         "the past revenue estimates are typically 5 times the revenue (years compared"]
     assert [r.fiscal_year for r in cases if r.revenue_estimate is None] == [2020]
+    assert cases[0].ebitda_estimate is None and cases[0].eps_estimate
     with pytest.raises(ValueError, match="^'ZZZZ' has no stored earnings surprises$"):
         asyncio.run(consensus.earnings_surprises("ZZZZ"))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
