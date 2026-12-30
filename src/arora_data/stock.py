@@ -12,15 +12,17 @@ with these rules:
   have no row.
 - filled is True on a closed day of the US stock market, from our calendar (reference.master_calendar): a holiday, or a
   special day such as a day of mourning. The row is a copy of the row before: open, high, low and close are the last
-  close, volume is 0 and the 3 returns are 0. Thus the return of a period does not change. The last bar of a stock also
-  has a copy on the closed days directly after it. A volume of 0 is not a sign of a closed day: an open day can have it.
+  close, volume is 0 and the 3 returns are 0. Thus the return of a period does not change. When the row before has no
+  prices, the closed day has none too, and no volume and no returns, but filled is True. The closed days directly after
+  the last bar of a stock have a row too. A volume of 0 is not a sign of a closed day: an open day can have it.
 - Up to 2026-12-23, the last day on which we compared the calendar with the bars, a stored bar on a closed day does not
-  count, and the copy takes its place. After that day, a stored bar counts, and the copy is only for a day with no bar.
+  count, and the copy takes its place. After that day, a stored bar counts (filled is False), and the copy is only for
+  a day with no bar. When such a bar did not pass our checks, the row has no prices, and filled is True.
 - An open day with no good price has a row with no prices, no volume, no split_factor and no returns, and filled is
   False. There are 2 causes: the price did not pass our checks (see below), or the table has no bar on that day. We do
   not copy the last close there, because the stock possibly had another price. One warning gives the number of days
   with no bar for each ticker, with the first and the last one. The next bar has the return of all these days together
-  when no bar is stored, and no returns after a day that did not pass. A closed day after such a day has no prices too.
+  when no bar is stored, and no returns after a day that did not pass.
 - The main repo corrects known faults of FMP before it writes the table (since 2026-12-24): a raw price that is wrong by
   a split or a spin-off, and dividends that FMP takes too large or too small. Each correction has a written proof. Thus
   the bars of these tickers are not equal to what FMP sends. When FMP changes the prices around a corrected day and the
@@ -173,11 +175,15 @@ from arora_data.dates import today_et
 # no bad_from it holds all the older days.
 # 10 more days on each side: _hold_short_faults() compares a day with the days around it. A ticker with no bar in the 10
 # days before start gives its last bar before them: thus the first day of the range has its return. With no bar in the
-# 10 days after end, it gives its next bar: thus a hole at the end of the range is not the end of the history.
+# 10 days after end, it gives its newest bar: thus a hole at the end of the range is not the end of the history. Any
+# later bar is enough, and the newest days are in the cache of the database: the next bar can need a slow read.
+# Two more conditions change no result, only the time: n.ticker = ANY($1) (without it, the database reads the index of a
+# whole year) and the days of d.ex_date (without them, it can sort the dividends of all tickers).
 # A stored bar on a closed day is not read, up to the day $4 (_CHECKED_TO).
 _STOCK_SQL = """
 WITH closed AS MATERIALIZED (
-       SELECT date FROM reference.master_calendar WHERE date BETWEEN '1990-01-01' AND $4 AND 'us' = ANY(closed_markets)),
+       SELECT date FROM reference.master_calendar
+        WHERE date BETWEEN '1990-01-01' AND $4 AND 'us' = ANY(closed_markets)),
      k AS (SELECT DISTINCT unnest($1::text[]) AS ticker)
 SELECT bars.*, d.dividend AS listed, coalesce(d.adj_dividend, d.dividend) AS adj_listed,
        coalesce(date <@ step_days, false) AS before_step,
@@ -193,8 +199,8 @@ SELECT bars.*, d.dividend AS listed, coalesce(d.adj_dividend, d.dividend) AS adj
                 WHERE p.ticker = k.ticker AND p.region = 'us' AND p.date < $2::date - 10
                   AND p.date NOT IN (SELECT date FROM closed)
                 ORDER BY p.date DESC LIMIT 1) AS older
-         WHERE NOT EXISTS (SELECT 1 FROM market.daily_prices n WHERE n.ticker = k.ticker AND n.region = 'us'
-                              AND n.date >= $2::date - 10 AND n.date < $2::date
+         WHERE NOT EXISTS (SELECT 1 FROM market.daily_prices n WHERE n.ticker = k.ticker AND n.ticker = ANY($1)
+                              AND n.region = 'us' AND n.date >= $2::date - 10 AND n.date < $2::date
                               AND n.date NOT IN (SELECT date FROM closed))
          UNION ALL
         SELECT later.* FROM k CROSS JOIN LATERAL (
@@ -202,18 +208,20 @@ SELECT bars.*, d.dividend AS listed, coalesce(d.adj_dividend, d.dividend) AS adj
                  FROM market.daily_prices p
                 WHERE p.ticker = k.ticker AND p.region = 'us' AND p.date > $3::date + 10
                   AND p.date NOT IN (SELECT date FROM closed)
-                ORDER BY p.date LIMIT 1) AS later
+                ORDER BY p.date DESC LIMIT 1) AS later
          WHERE $3::date + 10 < current_date
-           AND NOT EXISTS (SELECT 1 FROM market.daily_prices n WHERE n.ticker = k.ticker AND n.region = 'us'
-                              AND n.date > $3::date AND n.date <= $3::date + 10
+           AND NOT EXISTS (SELECT 1 FROM market.daily_prices n WHERE n.ticker = k.ticker AND n.ticker = ANY($1)
+                              AND n.region = 'us' AND n.date > $3::date AND n.date <= $3::date + 10
                               AND n.date NOT IN (SELECT date FROM closed))) AS bars
   LEFT JOIN market.dividends d ON d.ticker = bars.ticker AND d.ex_date = date
+       AND d.ex_date BETWEEN $2::date - 10 AND $3::date + 10
   LEFT JOIN (SELECT ticker,
                     range_agg(daterange(bad_from, first_good_day))
                       FILTER (WHERE part NOT IN ('return', 'step')) AS all_days,
                     range_agg(daterange(bad_from, first_good_day)) FILTER (WHERE part = 'return') AS return_days,
                     range_agg(daterange(bad_from, first_good_day)) FILTER (WHERE part = 'step') AS step_days
-               FROM market.price_holds WHERE lifted_on IS NULL GROUP BY ticker) AS holds ON holds.ticker = bars.ticker
+               FROM market.price_holds WHERE lifted_on IS NULL AND ticker = ANY($1) GROUP BY ticker) AS holds
+    ON holds.ticker = bars.ticker
  ORDER BY ticker, date
 """
 
@@ -246,7 +254,7 @@ class StockBar(_Row):
     """One weekday of one stock, adjusted for splits. Original price = price / split_factor. The returns are from the
     close of the stored bar before, as a fraction (0.01 is 1 %): price_return + dividend_return = total_return.
     quote is None when the prices are in currency. filled is True when the market was closed: the row then has the last
-    close. An open day with no good price has a row with no prices."""
+    close, or no prices when the day before has none. An open day with no good price has a row with no prices."""
 
     ticker: str
     date: dt.date
@@ -423,7 +431,7 @@ def _closed_copy(bar: StockBar, day: dt.date) -> StockBar:
 def _each_weekday(rows: list[dict], bars: dict[tuple[str, dt.date], StockBar], closed: Container[dt.date],
                   days: list[dt.date], quote: str | None) -> tuple[list[StockBar], dict[str, list[dt.date]]]:
     """One row for each ticker and each of days, from its first to its last stored bar: the bar, on a closed day a copy
-    of the row before, else a row with no prices. Closed days directly after the last bar have a copy too. Also the open
+    of the row before, else a row with no prices. Closed days directly after the last bar have a row too. Also the open
     days of each ticker with no stored bar. rows has all the stored bars, bars only the good ones."""
     out: list[StockBar] = []
     missing: dict[str, list[dt.date]] = {}
@@ -435,16 +443,16 @@ def _each_weekday(rows: list[dict], bars: dict[tuple[str, dt.date], StockBar], c
             if day < first:
                 continue
             bar = bars.get((ticker, day))
-            if bar is None and before and day in closed:
+            if before and day in closed and day not in stored:
                 bar = _closed_copy(before, day)
             before = bar
             if bar is None:
-                if day > last:
+                if day > last and day not in closed:
                     break
                 if day not in stored and day not in closed:
                     missing.setdefault(ticker, []).append(day)
-                bar = StockBar.model_validate(
-                    {**_NOTHING, "ticker": ticker, "date": day, "currency": its[0]["currency"], "quote": quote})
+                bar = StockBar.model_validate({**_NOTHING, "ticker": ticker, "date": day, "filled": day in closed,
+                                               "currency": its[0]["currency"], "quote": quote})
             out.append(bar)
     return out, missing
 
@@ -454,8 +462,8 @@ async def stock(ticker: str | list[str], start: dt.date, end: dt.date | None = N
     """Daily bars of one or more stocks from start to end (default: today in US/Eastern), oldest first. Source: FMP.
 
     One row for each Monday to Friday, from the first to the last stored bar. On a closed day of the market, filled is
-    True: the prices are the last close, and volume and the 3 returns are 0. An open day with no good price has a row
-    with no prices, and one warning names these days.
+    True: the prices are the last close, and volume and the 3 returns are 0 (no prices when the row before has none).
+    An open day with no good price has a row with no prices, and one warning names these days.
 
     ticker is the FMP ticker, for example "AAPL" or "BRK-B" (any case and spacing; "BRK.B" is "BRK-B"). The prices and
     the volume are adjusted for splits, relative to the newest bar: all the older prices change after each new split.
@@ -464,7 +472,8 @@ async def stock(ticker: str | list[str], start: dt.date, end: dt.date | None = N
     price_return, dividend_return and total_return are fractions (0.01 is 1 %) from the close of the stored bar before,
     also on the first day of the range.
     A ticker that market.daily_prices does not hold raises ValueError. A stored ticker gives [] for
-    a range before its first bar, after its last bar or on a weekend.
+    a range before its first bar, after its last bar or on a weekend. Only a closed day directly after the last bar
+    still has a row.
     Days with a price or a split_factor that did not pass our checks have no prices. When only the total return did not
     pass, the bar stays, and adjusted_close, dividend_return and total_return are None. The 2 returns are also None
     where FMP's prices show a dividend below 0, or one that they take back within 3 trading days. One warning names the
@@ -475,8 +484,9 @@ async def stock(ticker: str | list[str], start: dt.date, end: dt.date | None = N
     one flat list, sorted by ticker and then by date. A ticker of the list that the table does not hold gives no bars,
     and the call gives one warning that names each such ticker; when the table holds none of them, it raises ValueError.
     Another collection (a tuple, a set, a table column) raises TypeError.
-    A read stops after 5 seconds with an error: ask in parts for the full history of hundreds of
-    tickers. One day of all the tickers together needs almost these 5 seconds: ask for them in 2 parts.
+    A read stops after 5 seconds with an error: ask in parts for the full history of hundreds of tickers, and for a day
+    or a month of all the tickers (about 1,000 in each part). The first read of old days is the slowest: when it stops,
+    a second try is often fast.
 
     quote is None (the prices are in currency) or a currency that forex() can price, for example "EUR" (any case): then
     open, close and adjusted_close are in quote, and high and low are None. A bar with no rate in the 7 days up to it

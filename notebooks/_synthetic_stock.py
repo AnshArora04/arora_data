@@ -84,7 +84,7 @@ async def _stock_read(sql: str, *args: object) -> list[dict]:
     keys = [t for t in TICKERS if t in args[0]]  # sorted, each one time, as in the SQL
     start, end = args[1] - dt.timedelta(10), args[2] + dt.timedelta(10)  # as the SQL
     first = {t: max((r["date"] for r in _bars(t) if r["date"] < start), default=start) for t in keys}
-    last = {t: min((r["date"] for r in _bars(t) if r["date"] > end), default=end) for t in keys}
+    last = {t: max((r["date"] for r in _bars(t) if r["date"] > end), default=end) for t in keys}
     return [{"ticker": t, **r, "before_step": False, "held": HELD.get(t) if r["date"] < GOOD else None}
             for t in keys for r in _bars(t) if first[t] <= r["date"] <= end or r["date"] == last[t]]
 

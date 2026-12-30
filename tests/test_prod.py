@@ -1723,9 +1723,9 @@ made_up_calendar (date, closed_markets) AS (VALUES
     for start, want in ((21, [10]), (20, [10]), (18, [8, 10]), (40, [10])):
         first = date(2020, 1, 1) + timedelta(start - 1)
         assert [r["date"].day for r in query(sql, ["ZZD"], first, first, checked)] == want
-    # A closed day is not the last bar before the 10 days. The next bar after them, but only when no bar is in them.
+    # A closed day is not the last bar before the 10 days. The newest bar after them, but only when no bar is in them.
     assert [r["date"].day for r in query(sql, ["ZZD"], date(2020, 1, 20), date(2020, 1, 20), date(2020, 1, 10))] == [8]
-    for end, want in ((-12, [1]), (-10, [1]), (-9, [1]), (-8, [1, 2])):
+    for end, want in ((-12, [10]), (-10, [10]), (-9, [1]), (-8, [1, 2])):
         first = date(2020, 1, 1) + timedelta(end - 1)
         assert [r["date"].day for r in query(sql, ["ZZD"], first, first, checked)] == want
     held = {(t, part): [r["date"].day for r in rows if (r["ticker"], r["held"]) == (t, part)]
@@ -1758,12 +1758,13 @@ SELECT ticker FROM market.price_holds h
     holds = query("SELECT bad_from, first_good_day, part FROM market.price_holds WHERE ticker = $1 AND lifted_on IS NULL",
                   ticker)
     stored = query("SELECT date FROM market.daily_prices WHERE ticker = $1 AND region = 'us' ORDER BY date", ticker)
+    calendar = {r["date"] for r in query(stock._CLOSED_SQL, stored[0]["date"], today_et())}
+    stored = [r for r in stored if r["date"] > stock._CHECKED_TO or r["date"] not in calendar]  # the others do not count
     bad = {p: {r["date"] for r in stored for h in holds if h["part"] == p
                and (h["bad_from"] or date.min) <= r["date"] < h["first_good_day"]} for p in ("all", "return")}
     rows, texts = warned(sync.stock, ticker, date(1990, 1, 1))
     days = [r["date"] for r in stored]
     bars = [b for b in rows if b.close is not None and not b.filled]
-    calendar = {r["date"] for r in query(stock._CLOSED_SQL, days[0], today_et())}
     holes = [b.date for b in rows if b.close is None and b.date not in set(days) | calendar]
     weekdays = {days[0] + timedelta(i) for i in range((days[-1] - days[0]).days + 1)}
     weekdays = {d for d in weekdays if d.weekday() < 5}
@@ -1772,7 +1773,7 @@ SELECT ticker FROM market.price_holds h
     faults = {b.date for b in bars if b.total_return is None} - hidden - first  # a dividend below 0, or one that comes back
     right = [b.date for b in bars] == [d for d in days if d not in bad["all"]]
     right &= weekdays <= {b.date for b in rows} and {b.date for b in rows} - weekdays <= calendar
-    right &= {b.date for b in rows if b.filled} <= calendar - set(days)
+    right &= {b.date for b in rows if b.filled} == {b.date for b in rows} & calendar - {b.date for b in bars}
     right &= any("no stored bar" in t for t in texts) == bool(holes)
     texts = [t for t in texts if "no stored bar" not in t]
     right &= {b.date for b in bars if b.price_return is None} == first - bad["all"]
@@ -1832,7 +1833,7 @@ def test_stock_returns_are_the_steps_of_the_stored_prices_with_the_dividends():
 
 
 def test_stock_has_a_row_for_each_weekday_and_a_copy_on_the_closed_days():
-    # AAPL since 1990: no stored value is named here. The calendar has each day with no bar, and no day with a bar.
+    # A long history: the calendar must have each special closed day too.
     start, end = date(1990, 1, 2), date(2025, 12, 31)
     rows, texts = warned(sync.stock, "AAPL", start, end)
     days = {r["date"] for r in query("SELECT date FROM market.daily_prices WHERE ticker = 'AAPL' AND date <= $1", end)}

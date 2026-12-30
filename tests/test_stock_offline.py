@@ -118,9 +118,12 @@ def test_stock_sql_reads_the_tickers_in_the_us_region_in_the_range_oldest_first(
     assert older in " ".join(stock._STOCK_SQL.split()) and "SELECT DISTINCT unnest($1::text[])" in stock._STOCK_SQL
     sql = " ".join(stock._STOCK_SQL.split())
     assert "AND n.date >= $2::date - 10 AND n.date < $2::date AND n.date NOT IN" in sql  # only when it is necessary
-    later = "WHERE p.ticker = k.ticker AND p.region = 'us' AND p.date > $3::date + 10 AND p.date NOT IN (SELECT date FROM closed) ORDER BY p.date LIMIT 1"
+    later = "WHERE p.ticker = k.ticker AND p.region = 'us' AND p.date > $3::date + 10 AND p.date NOT IN (SELECT date FROM closed) ORDER BY p.date DESC LIMIT 1"
     assert later in sql and "AND n.date > $3::date AND n.date <= $3::date + 10 AND n.date NOT IN" in sql
     assert sql.count("NOT IN (SELECT date FROM closed)") == 5  # each read of the bars
+    # These conditions change no row, only the time.
+    assert sql.count("WHERE n.ticker = k.ticker AND n.ticker = ANY($1) AND") == 2
+    assert "AND d.ex_date BETWEEN $2::date - 10 AND $3::date + 10" in sql
     assert "BETWEEN '1990-01-01' AND $4 AND 'us' = ANY(closed_markets)" in sql
     assert "BETWEEN $1::date - 10 AND $2 AND 'us' = ANY(closed_markets)" in stock._CLOSED_SQL
 
@@ -242,7 +245,7 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
 def _left(got):
     """The rows with a price. Each other row has nothing."""
     empty = [b for b in got if b.close is None]
-    assert all(b.model_dump(exclude={"ticker", "date", "currency", "quote"}) == NO_BAR for b in empty)
+    assert all(b.model_dump(exclude={"ticker", "date", "currency", "quote"}) == NO_BAR | {"filled": b.filled} for b in empty)
     return [(b.ticker, b.date) for b in got if b not in empty]
 
 
@@ -675,8 +678,8 @@ def test_the_sql_marks_the_days_of_the_active_holds():
             f"{days} = 'step') AS step_days") in sql
     assert "coalesce(date <@ step_days, false) AS before_step" in sql
     assert "d.dividend AS listed, coalesce(d.adj_dividend, d.dividend) AS adj_listed" in sql
-    assert "LEFT JOIN market.dividends d ON d.ticker = bars.ticker AND d.ex_date = date " in sql
-    assert "FROM market.price_holds WHERE lifted_on IS NULL GROUP BY ticker" in sql
+    assert "LEFT JOIN market.dividends d ON d.ticker = bars.ticker AND d.ex_date = date AND" in sql
+    assert "FROM market.price_holds WHERE lifted_on IS NULL AND ticker = ANY($1) GROUP BY ticker" in sql
     assert "reason" not in sql  # the proof is internal
 
 
@@ -728,7 +731,7 @@ def test_a_range_that_starts_on_a_closed_day_or_ends_on_one_has_the_copy(monkeyp
 def test_an_open_day_with_no_bar_has_a_row_with_no_prices_and_a_warning(monkeypatch):
     bars = {FRIDAY: (100, None), WEDNESDAY: (130, None), THURSDAY: (130, None)}
     got, short, texts = week_of(monkeypatch, bars, closed=[TUESDAY])  # a closed day after such a day has no prices too
-    assert short == [(FRIDAY, 100, False), (MONDAY, None, False), (TUESDAY, None, False), (WEDNESDAY, 130, False), (THURSDAY, 130, False)]
+    assert short == [(FRIDAY, 100, False), (MONDAY, None, False), (TUESDAY, None, True), (WEDNESDAY, 130, False), (THURSDAY, 130, False)]
     assert texts == [MISSING + "ZZA 1 day from 2020-06-15 to 2020-06-15"] and len(_left(got)) == 3
     assert got[3].price_return == Decimal("0.3")  # the return of the days together
     assert week_of(monkeypatch, bars)[2] == [MISSING + "ZZA 2 days from 2020-06-15 to 2020-06-16"]
@@ -737,12 +740,38 @@ def test_an_open_day_with_no_bar_has_a_row_with_no_prices_and_a_warning(monkeypa
     assert week_of(monkeypatch, bars, start=TUESDAY, closed=[TUESDAY])[2] == []
 
 
-def test_a_closed_day_after_a_day_that_did_not_pass_has_no_prices(monkeypatch):
+def test_a_closed_day_after_a_day_that_did_not_pass_is_filled_with_no_prices(monkeypatch):
     bars = {FRIDAY: (100, None), MONDAY: (900, "all"), WEDNESDAY: (100, None)}
     for start in (FRIDAY, TUESDAY):
         short, texts = week_of(monkeypatch, bars, closed=[TUESDAY], start=start)[1:]
-        assert short == [x for x in ((FRIDAY, 100, False), (MONDAY, None, False), (TUESDAY, None, False), (WEDNESDAY, 100, False)) if x[0] >= start]
+        assert short == [x for x in ((FRIDAY, 100, False), (MONDAY, None, False), (TUESDAY, None, True), (WEDNESDAY, 100, False)) if x[0] >= start]
         assert not [t for t in texts if MISSING in t]
+
+
+def test_the_closed_days_after_a_last_bar_that_did_not_pass_are_filled_and_the_history_ends_there(monkeypatch):
+    bars = {FRIDAY: (100, None), MONDAY: (900, "all")}
+    assert week_of(monkeypatch, bars, closed=[TUESDAY, WEDNESDAY])[1] == [
+        (FRIDAY, 100, False), (MONDAY, None, False), (TUESDAY, None, True), (WEDNESDAY, None, True)]
+    # A range long after the last bar has no row, also when it starts on a closed day.
+    assert week_of(monkeypatch, {FRIDAY: (100, None)}, closed=[WEDNESDAY], start=WEDNESDAY)[1] == []
+
+
+def test_a_bar_on_a_closed_day_that_did_not_pass_gives_no_prices_and_no_copy(monkeypatch):
+    # After _CHECKED_TO, the query gives the stored bars of closed days.
+    bars = {FRIDAY: (100, None), MONDAY: (900, "all"), WEDNESDAY: (100, None)}
+    _, short, texts = week_of(monkeypatch, bars, closed=[MONDAY, TUESDAY])
+    assert short == [(FRIDAY, 100, False), (MONDAY, None, True), (TUESDAY, None, True), (WEDNESDAY, 100, False)]
+    assert texts == [LEFT_OUT + "ZZA 2020-06-15 to 2020-06-15 (1 day)"]
+
+
+def test_the_later_bar_says_only_that_the_history_goes_on(monkeypatch):
+    # The query gives a bar long after the range. Its day, price, hold and factor change no row and no warning.
+    bars = {FRIDAY: (100, None), MONDAY: (110, None)}
+    want = [(FRIDAY, 100, False), (MONDAY, 110, False), (TUESDAY, None, False), (WEDNESDAY, None, False), (THURSDAY, None, False)]
+    results = [week_of(monkeypatch, bars | {day: bar}) for day in (date(2020, 7, 15), date(2026, 1, 5))
+               for bar in ((1, None), (900, "all"), (900, "return"))]
+    assert all(r == results[0] for r in results) and results[0][1] == want
+    assert week_of(monkeypatch, bars)[1] == want[:2]  # without it, the history ends
 
 
 def test_a_closed_day_after_a_wrong_total_return_has_no_adjusted_close_and_a_return_of_0(monkeypatch):
