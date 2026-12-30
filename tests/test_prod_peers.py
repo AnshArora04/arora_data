@@ -1,4 +1,4 @@
-"""Read-only checks of stock_peers() against prod. Skipped when there is no login. The asserts print no FMP values."""
+"""Read-only checks of fmp_stock_peers() against prod. Skipped when there is no login. The asserts print no FMP values."""
 import datetime as dt
 
 import pytest
@@ -25,14 +25,14 @@ def plan(sql, *literals):
 
 
 def test_stock_peers_are_the_rows_of_the_table():
-    got = sync._sync(peers.stock_peers)("aapl", all_reads=True)
+    got = sync._sync(peers.fmp_stock_peers)("aapl", all_reads=True)
     rows = query("SELECT peer_ticker, ingested_at::date AS as_of FROM reference.stock_peers WHERE ticker = 'AAPL'"
                  " ORDER BY peer_ticker")
     assert [p.peer_ticker for p in got] == [r["peer_ticker"] for r in rows] and got
     assert {p.ticker for p in got} == {"AAPL"} and all(isinstance(p.as_of, dt.date) for p in got)
     # The default: only the peers of the newest read (operator decision of 2026-12-20).
     newest = max(r["as_of"] for r in rows)
-    assert [p.peer_ticker for p in sync._sync(peers.stock_peers)("aapl")] == [
+    assert [p.peer_ticker for p in sync._sync(peers.fmp_stock_peers)("aapl")] == [
         r["peer_ticker"] for r in rows if r["as_of"] == newest]
 
 

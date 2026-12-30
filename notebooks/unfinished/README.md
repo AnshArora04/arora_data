@@ -7,7 +7,7 @@ cftc_contracts), `feeds/` (usa_events), `holdings/` (usa_fund_holdings and usa_e
 and `ownership/` (usa_institutional_holdings), `market/` (dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
-owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 7
+owner_earnings and revenue_segments), `reference/` (company_profiles, cusip_tickers and the other 7
 reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 2 price target
 functions and financial_ratings), `gov/` (usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
@@ -949,29 +949,6 @@ internal); the docstring states the facts of the Coverage report, with its corre
 items of 1 to 3. The notebook has no quote cell yet: its synthetic data has no forex pair.
 
 **5. Reuse check:** [x] uses `forex()` and `_fxconv` (quote, with the shared `check_quote` and `in_quote`).
-
-**6. Human check:**
-
-## stock_peers(): reference/function_stock_peers.ipynb
-
-41,708 rows of 3,512 tickers on 2026-12-19. By default only the peers of the newest read; all_reads=True gives every
-row (operator decision of 2026-12-20).
-
-**1. Desired coverage:** [ ] Coverage report: `reports/coverage_2026-12-20/stock_peers_proof.md` (PASS, 2026-12-20).
-The old peer rows (35 % of the rows) are measured; the operator's decision is in the function. Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 46 (a proposal of Coverage). Open (Control or the operator
-decides): the active tickers with no peers.
-
-**2. Backend clean:** [x] no open code finding in the Coverage report.
-
-**3. Coverage proof:** [ ] a new proof of the default of the function (only the newest read), written after the proof.
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-22) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections. [ ] A rerun after the open
-items of 1 to 3.
-
-**5. Reuse check:** [x] uses `_readers`. No quote: the currency is proved only for the peers with a bar in `stock()`;
-a currency column would make it known.
 
 **6. Human check:**
 
@@ -2000,6 +1977,37 @@ Limits, accepted by the operator on 2026-12-30, if QA and Coverage pass this ver
 [x] Coverage proof (2026-12-30). [x] The notebook on real data.
 [x] The operator, 2026-12-30: "looks good" for the notebook of the version with the repeated weeks. The operator then
 ordered their removal, and said yes to the publication of the new version.
+
+### fmp_stock_peers(): function_fmp_stock_peers.ipynb
+
+45,596 rows of 4,025 tickers on 2026-12-30. The peers are chosen by FMP, not by us. By default only the peers of the
+newest read; all_reads=True gives every row (operator decision of 2026-12-20). Its name was `stock_peers()` before
+(operator, 2026-12-30). The table keeps its name.
+
+**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/stock_peers_proof.md` (PASS, 2026-12-20).
+The old peer rows (35 % of the rows) are measured; the operator's decision is in the function. The active tickers with
+no peers (8 %) are a limit that the operator accepted, see item 6.
+
+**2. Backend clean:** [x] no open code finding in the Coverage report.
+
+**3. Coverage proof:** [x] `reports/coverage_2026-12-30/DELTA_peers_targets.md` (PASS, 2026-12-30): the default
+(only the newest read), all the reads and the market cap that is None. The warning that names these peers came after it:
+QA checked it.
+
+**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors on synthetic data (FMP data is internal) and
+on real data (2026-12-30); the docstring states the facts of the Coverage report, with its corrections.
+
+**5. Reuse check:** [x] uses `_read`, `_ticker` and `_warn`, and no public function. No quote: the table stores no
+currency.
+
+**6. Human check:** [x] OK, operator, 2026-12-30: "rename ... to fmp_stock_peers and it will be good to go". Limits,
+accepted by the operator on 2026-12-30 with the same words:
+1. 8 % of the active companies have no peers, and 73 have only one.
+2. The market cap is empty for 0.9 % of the peers: it is far from the one in the profile of the peer.
+3. 25 % of the peers are not tested, because they have no profile of the same day.
+4. A list can be old. A warning comes when it is more than 30 days old.
+
+**7. Each function that it uses is finished:** [x] none.
 
 ### usa_executive_compensation(): function_usa_executive_compensation.ipynb
 
