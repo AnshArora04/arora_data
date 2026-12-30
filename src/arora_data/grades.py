@@ -8,7 +8,9 @@ The tables on 2026-12-19 (all rows have source 'fmp'):
   action is "maintain" (79 %), "downgrade", "upgrade", or "" (1 row).
 - grades_historical: 237,840 rows of 3,339 tickers, one row for each month (the first day) from 2018-03-01 to
   2026-12-01. Most tickers start in 2019-01 or later, and some months inside the range have no row (FMP's data).
-  The main repo reads the counts again each night, thus each new month comes in.
+  The main repo reads the counts again each night, thus each new month comes in. FMP writes the counts of a month again
+  after the first day of that month, but date stays the first day. Thus a test on past dates can use counts that nobody
+  knew on that date.
 
 The functions give the rows as the tables store them, by ticker and then the oldest date first, with these rules:
 - One analyst_grades row is one grade of one firm (grading_company) on date: new_grade, the grade before
@@ -111,6 +113,9 @@ async def analyst_rating_counts(ticker: str | list[str], start: dt.date | None =
     """The number of analysts with each grade for one or more stocks, one row for each month (its first day) since
     2018-03-01, dated from start to end, oldest first. It is one series with the history and each new month. Source: FMP,
     via estimates.grades_historical. The counts are those of FMP, and FMP does not name their source.
+
+    FMP can change the counts of a month after its first day, and date stays the first day: a test on past dates can thus
+    use counts that nobody knew on that date.
 
     ticker, start and end work as in analyst_grades(): one ticker or a list, None for no limit, and a warning or
     ValueError for a ticker with no stored row.
