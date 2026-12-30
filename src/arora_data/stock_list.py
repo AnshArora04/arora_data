@@ -6,8 +6,8 @@ FMP data is for internal use only: do not publish the rows.
 
 On 2026-12-27: 16,366 stocks, 3,571 US and 12,795 foreign. The ETFs are not in the list: etf_list() gives the full FMP
 list of ETFs. The profile of the ticker tells whether it is an ETF, because reference.etfs also keeps closed ETFs, and a
-company can have such a ticker now. stock() does not give the foreign prices yet. It also leaves out the days that
-did not pass our checks: for a stock of this list, it can give a short history or no day.
+company can have such a ticker now. stock() does not give the foreign prices yet. It also gives no prices
+on the days that did not pass our checks: for a stock of this list, the prices can start late, or all be missing.
 
 - ticker has the form of the price tables: "BRK-B" for a US stock, "SAP.DE" for a foreign stock (the part after the last
   dot is the exchange).

@@ -1677,6 +1677,7 @@ def test_stock_is_the_table_adjusted_for_splits_with_no_step_on_the_day_of_a_spl
                  start, end)
     keep = ("date", "split_factor", "currency")
     prices = ("open", "high", "low", "close")
+    bars = [b for b in bars if not b.filled]
     assert bars and [[getattr(b, k) for k in keep] for b in bars] == [[r[k] for k in keep] for r in rows]
     # The split factor gives each stored price and the stored volume back.
     assert [[round(getattr(b, k) / b.split_factor, 12) for k in prices] for b in bars] == [[r[k] for k in prices] for r in rows]
@@ -1703,26 +1704,34 @@ made_up_holds (ticker, bad_from, first_good_day, part, lifted_on) AS (VALUES
   ('ZZC', NULL, DATE '2020-01-09', 'all', DATE '2020-02-01'), ('ZZC', DATE '2020-01-08', DATE '9999-12-31', 'return', NULL),
   ('ZZD', NULL, DATE '2020-01-04', 'step', NULL)),
 made_up_dividends (ticker, ex_date, dividend, adj_dividend) AS (VALUES
-  ('ZZA', DATE '2020-01-05', 4, 2), ('ZZB', DATE '2020-01-06', 3, NULL))
+  ('ZZA', DATE '2020-01-05', 4, 2), ('ZZB', DATE '2020-01-06', 3, NULL)),
+made_up_calendar (date, closed_markets) AS (VALUES
+  (DATE '2020-01-07', ARRAY['jp']), (DATE '2020-01-09', ARRAY['jp', 'us']), (DATE '2020-01-10', ARRAY['us']))
 """
-    sql = made_up + stock._STOCK_SQL.replace("market.daily_prices", "prices").replace("market.price_holds", "made_up_holds")
+    checked = date(2020, 1, 9)  # the bar of the 9th does not count, the one of the 10th does
+    sql = made_up + stock._STOCK_SQL.replace("WITH closed", ", closed").replace("reference.master_calendar", "made_up_calendar").replace("market.daily_prices", "prices").replace("market.price_holds", "made_up_holds")
     sql = sql.replace("market.dividends", "made_up_dividends")
-    rows = query(sql, ["ZZA", "ZZB", "ZZC", "ZZD"], date(2020, 1, 1), date(2020, 1, 31))
-    assert len(rows) == 40  # an overlap gives no bar two times
+    rows = query(sql, ["ZZA", "ZZB", "ZZC", "ZZD"], date(2020, 1, 1), date(2020, 1, 31), checked)
+    assert len(rows) == 36  # no bar on the 9th; an overlap gives no bar two times
     assert [(r["ticker"], r["date"].day) for r in rows if r["before_step"]] == [("ZZD", 1), ("ZZD", 2), ("ZZD", 3)]
     assert [(r["ticker"], r["date"].day, r["listed"], r["adj_listed"]) for r in rows if r["listed"]] == [
         ("ZZA", 5, 4, 2), ("ZZB", 6, 3, 3)]
     days = {r["date"].day for start, end in ((18, 31), (-9, -7)) for r in query(  # 10 more days on each side
-        sql, ["ZZD"], date(2020, 1, 1) + timedelta(start - 1), date(2020, 1, 1) + timedelta(end - 1))}
-    assert days == {1, 2, 3, 8, 9, 10}
+        sql, ["ZZD"], date(2020, 1, 1) + timedelta(start - 1), date(2020, 1, 1) + timedelta(end - 1), checked)}
+    assert days == {1, 2, 3, 8, 10}
     # The last bar before these 10 days, but only when no bar is in the 10 days before start.
-    for start, want in ((21, [10]), (20, [10]), (19, [9, 10]), (40, [10])):
+    for start, want in ((21, [10]), (20, [10]), (18, [8, 10]), (40, [10])):
         first = date(2020, 1, 1) + timedelta(start - 1)
-        assert [r["date"].day for r in query(sql, ["ZZD"], first, first)] == want
+        assert [r["date"].day for r in query(sql, ["ZZD"], first, first, checked)] == want
+    # A closed day is not the last bar before the 10 days. The next bar after them, but only when no bar is in them.
+    assert [r["date"].day for r in query(sql, ["ZZD"], date(2020, 1, 20), date(2020, 1, 20), date(2020, 1, 10))] == [8]
+    for end, want in ((-12, [1]), (-10, [1]), (-9, [1]), (-8, [1, 2])):
+        first = date(2020, 1, 1) + timedelta(end - 1)
+        assert [r["date"].day for r in query(sql, ["ZZD"], first, first, checked)] == want
     held = {(t, part): [r["date"].day for r in rows if (r["ticker"], r["held"]) == (t, part)]
             for t in ("ZZA", "ZZB", "ZZC", "ZZD") for part in ("all", "return")}
     assert {k: days for k, days in held.items() if days} == {  # a day in both parts counts as 'all'
-        ("ZZA", "all"): [1, 2, 3], ("ZZA", "return"): [4, 5], ("ZZB", "all"): [3, 4, 5, 6], ("ZZC", "return"): [8, 9, 10]}
+        ("ZZA", "all"): [1, 2, 3], ("ZZA", "return"): [4, 5], ("ZZB", "all"): [3, 4, 5, 6], ("ZZC", "return"): [8, 10]}
 
 
 def test_the_login_can_read_the_rows_of_price_holds():
@@ -1751,18 +1760,27 @@ SELECT ticker FROM market.price_holds h
     stored = query("SELECT date FROM market.daily_prices WHERE ticker = $1 AND region = 'us' ORDER BY date", ticker)
     bad = {p: {r["date"] for r in stored for h in holds if h["part"] == p
                and (h["bad_from"] or date.min) <= r["date"] < h["first_good_day"]} for p in ("all", "return")}
-    bars, texts = warned(sync.stock, ticker, date(1990, 1, 1))
+    rows, texts = warned(sync.stock, ticker, date(1990, 1, 1))
     days = [r["date"] for r in stored]
+    bars = [b for b in rows if b.close is not None and not b.filled]
+    calendar = {r["date"] for r in query(stock._CLOSED_SQL, days[0], today_et())}
+    holes = [b.date for b in rows if b.close is None and b.date not in set(days) | calendar]
+    weekdays = {days[0] + timedelta(i) for i in range((days[-1] - days[0]).days + 1)}
+    weekdays = {d for d in weekdays if d.weekday() < 5}
     first = {days[0]} | {b for a, b in itertools.pairwise(days) if a in bad["all"]}  # no bar before it: no return at all
     hidden = bad["return"] | {b for a, b in itertools.pairwise(days) if a in bad["return"]}  # the day after too
     faults = {b.date for b in bars if b.total_return is None} - hidden - first  # a dividend below 0, or one that comes back
     right = [b.date for b in bars] == [d for d in days if d not in bad["all"]]
+    right &= weekdays <= {b.date for b in rows} and {b.date for b in rows} - weekdays <= calendar
+    right &= {b.date for b in rows if b.filled} <= calendar - set(days)
+    right &= any("no stored bar" in t for t in texts) == bool(holes)
+    texts = [t for t in texts if "no stored bar" not in t]
     right &= {b.date for b in bars if b.price_return is None} == first - bad["all"]
     right &= {b.date for b in bars if b.total_return is None} == (hidden | faults | first) - bad["all"]
     right &= (f"{ticker} ({len(faults)} day" in "".join(texts)) == bool(faults)
     assert right, "stock() is not the table less the wrong part of the holds"
     some = bool(bad[part]) and len(stored) > len(bad[part])
-    named = len(texts) == 1 and {"all": "leaves out days", "return": "gives no adjusted_close, dividend_return"}[part] in texts[0]
+    named = len(texts) == 1 and {"all": "gives no prices on days", "return": "gives no adjusted_close, dividend_return"}[part] in texts[0]
     assert some and named, "a hold with no stored day, no right day, or no warning for it"
 
 
@@ -1774,6 +1792,8 @@ def test_stock_in_eur_is_the_usd_price_times_the_forex_rate_of_the_day_or_the_ca
     times = Context(prec=forex.SIG_DIGITS).multiply
     assert eur and [b.date for b in eur] == list(usd)
     for b in eur:
+        if b.filled:
+            continue  # the converted row before it
         day, u = max(d for d in rate if d <= b.date), usd[b.date]
         r = rate[day]
         rate_open = r.open if day == b.date and r.open is not None else r.close
@@ -1795,6 +1815,7 @@ def test_stock_returns_are_the_steps_of_the_stored_prices_with_the_dividends():
     # dividend_return are the listed ex-dates, each with the listed amount.
     start, end = _last_days(5 * 365)
     bars = sync.stock("MSFT", start, end)
+    bars = [b for b in bars if not b.filled]
     assert len(bars) > 1200 and all(b.price_return + b.dividend_return == b.total_return for b in bars)
     stored = {r["date"]: r for r in query("SELECT date, close, split_factor, total_return_factor FROM market.daily_prices"
                                           " WHERE ticker = 'MSFT' AND date >= $1 AND date <= $2", start, end)}
@@ -1810,6 +1831,21 @@ def test_stock_returns_are_the_steps_of_the_stored_prices_with_the_dividends():
             assert x.close and y.dividend_return == round(dividend[y.date] / x.close, 10)
 
 
+def test_stock_has_a_row_for_each_weekday_and_a_copy_on_the_closed_days():
+    # AAPL since 1990: no stored value is named here. The calendar has each day with no bar, and no day with a bar.
+    start, end = date(1990, 1, 2), date(2025, 12, 31)
+    rows, texts = warned(sync.stock, "AAPL", start, end)
+    days = {r["date"] for r in query("SELECT date FROM market.daily_prices WHERE ticker = 'AAPL' AND date <= $1", end)}
+    every = [d for i in range((end - start).days + 1) if (d := start + timedelta(i)).weekday() < 5]
+    assert [b.date for b in rows] == every and not [t for t in texts if "no stored bar" in t]
+    assert {b.date for b in rows if b.filled} == set(every) - days
+    assert {date(2001, 9, 11), date(2012, 10, 29), date(2025, 1, 9), date(2025, 12, 25)} <= set(every) - days
+    for a, b in itertools.pairwise(rows):
+        if b.filled:
+            assert (b.open, b.high, b.low, b.close, b.adjusted_close, b.split_factor) == (
+                *[a.close] * 4, a.adjusted_close, a.split_factor) and (b.volume, b.price_return, b.total_return) == (0, 0, 0)
+
+
 def test_stock_and_splits_of_a_list_are_the_rows_of_one_call_for_each_ticker():
     start, tickers = today_et() - timedelta(days=31), ("AAPL", "BRK-B", "MSFT")
     with pytest.warns(UserWarning, match="^market.daily_prices has no ticker 'ZZZZQ': no bars for it$"):
@@ -1823,8 +1859,10 @@ def test_stock_and_splits_of_a_list_are_the_rows_of_one_call_for_each_ticker():
 def test_stock_reads_are_index_backed():
     assert ["ticker", "date", "region"] in [r["cols"] for r in query(_INDEX_COLUMNS_SQL, "market", "daily_prices")]
     many = [r["ticker"] for r in query("SELECT ticker FROM reference.tickers WHERE is_active ORDER BY ticker LIMIT 100")]
-    for sql, args in ((stock._STOCK_SQL, (["AAPL"], date(2000, 1, 1), date(2026, 12, 1))), (stock._KNOWN_SQL, (["ZZZZQ"],)),
-                      (stock._STOCK_SQL, (many, today_et() - timedelta(days=31), today_et())), (stock._KNOWN_SQL, (many,))):
+    for sql, args in ((stock._STOCK_SQL, (["AAPL"], date(2000, 1, 1), date(2026, 12, 1), stock._CHECKED_TO)),
+                      (stock._STOCK_SQL, (many, today_et() - timedelta(days=31), today_et(), stock._CHECKED_TO)),
+                      (stock._STOCK_SQL, (many, date(2015, 3, 2), date(2015, 3, 31), stock._CHECKED_TO)),
+                      (stock._CLOSED_SQL, (date(1990, 1, 1), today_et()))):
         plan = "\n".join(r[0] for r in query(f"EXPLAIN {sql}", *args))
         # The empty partitions of future years (2027 to 2035 on 2026-12-19) get a Seq Scan of 0 rows; price_holds is small.
         seq = [t for t in re.findall(r"Seq Scan on (\S+)", plan) if t != "price_holds"]

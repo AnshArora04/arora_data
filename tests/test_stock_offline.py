@@ -32,6 +32,8 @@ ADJUSTED = [
 for _bar in ADJUSTED:
     del _bar["total_return_factor"]
 START, END = date(2020, 6, 1), date(2020, 7, 31)
+NO_BAR = {**dict.fromkeys(("open", "high", "low", "close", "adjusted_close", "volume", "split_factor", "quote_date", *RETURNS)),
+          "filled": False}  # an open day with no good price
 MARKS = {"held": None, "before_step": False, "listed": None, "adj_listed": None}  # no hold and no listed dividend
 
 
@@ -42,17 +44,23 @@ def bad():
 
 
 @pytest.fixture
-def db(monkeypatch, bad):
+def closed():
+    """The closed weekdays of the made-up calendar: a test adds its own."""
+    return []
+
+
+@pytest.fixture
+def db(monkeypatch, bad, closed):
     reads = []
-    stored = {"AAPL": BARS, "BRK-B": [], "MSFT": BARS[1:], "ZZA": BARS, "ZZB": BARS,  # BRK-B is stored, with no bar in the range
+    stored = {"AAPL": BARS, "BRK-B": [{**BARS[0], "date": date(2020, 5, 1)}], "MSFT": BARS[1:], "ZZA": BARS, "ZZB": BARS,  # BRK-B has a bar before START
               "ZZC": [*BARS, {**BARS[1], "date": date(2020, 6, 16)}]}
 
     async def read(sql, *args):
+        if sql == stock._CLOSED_SQL:
+            return [{"date": d} for d in closed]
         reads.append((sql, *args))
-        tickers = [t for t in stored if t in args[0]]
-        if sql == stock._KNOWN_SQL:
-            return [{"ticker": t} for t in tickers]
         assert sql == stock._STOCK_SQL
+        tickers = [t for t in stored if t in args[0]]
         return [{"ticker": t, **b, **MARKS, "held": bad.get((t, b["date"]))} for t in tickers for b in stored[t]]
 
     monkeypatch.setattr(stock, "_read", read)
@@ -62,13 +70,15 @@ def db(monkeypatch, bad):
 def test_stock_gives_the_split_adjusted_bars_with_the_ticker(db):
     got = asyncio.run(stock.stock("AAPL", START, END))
     assert [b.model_dump() for b in got] == [
-        {"ticker": "AAPL", **b, "quote": None, "quote_date": None} for b in ADJUSTED]
-    assert db == [(stock._STOCK_SQL, ["AAPL"], START, END)]
+        {"ticker": "AAPL", **b, "quote": None, "quote_date": None, "filled": False} for b in ADJUSTED]
+    assert db == [(stock._STOCK_SQL, ["AAPL"], START, END, stock._CHECKED_TO)]
 
 
 def bars_of(monkeypatch, *bars):
     """stock("ZZA") on these stored bars: (close, volume, split_factor), all other prices as the close."""
     async def read(sql, *_):
+        if sql == stock._CLOSED_SQL:
+            return []
         assert sql == stock._STOCK_SQL
         return [{**BARS[0], **MARKS, "ticker": "ZZA", "date": date(2020, 6, 1) + timedelta(i), "volume": volume,
                  "split_factor": Decimal(factor), **dict.fromkeys(("open", "high", "low", "close"), Decimal(close))}
@@ -104,36 +114,41 @@ def test_a_serial_reverse_splitter_keeps_a_part_of_a_share_and_fits_in_a_table(m
 def test_stock_sql_reads_the_tickers_in_the_us_region_in_the_range_oldest_first():
     assert "WHERE ticker = ANY($1) AND region = 'us' AND date >= $2::date - 10 AND date <= $3::date + 10" in stock._STOCK_SQL
     assert stock._STOCK_SQL.rstrip().endswith("ORDER BY ticker, date")
-    older = "WHERE p.ticker = k.ticker AND p.region = 'us' AND p.date < $2::date - 10 ORDER BY p.date DESC LIMIT 1"
+    older = "WHERE p.ticker = k.ticker AND p.region = 'us' AND p.date < $2::date - 10 AND p.date NOT IN (SELECT date FROM closed) ORDER BY p.date DESC LIMIT 1"
     assert older in " ".join(stock._STOCK_SQL.split()) and "SELECT DISTINCT unnest($1::text[])" in stock._STOCK_SQL
-    assert "AND n.date >= $2::date - 10 AND n.date < $2::date)) AS bars" in stock._STOCK_SQL  # only when it is necessary
-    assert "WHERE ticker = k.ticker AND region = 'us' LIMIT 1" in stock._KNOWN_SQL
+    sql = " ".join(stock._STOCK_SQL.split())
+    assert "AND n.date >= $2::date - 10 AND n.date < $2::date AND n.date NOT IN" in sql  # only when it is necessary
+    later = "WHERE p.ticker = k.ticker AND p.region = 'us' AND p.date > $3::date + 10 AND p.date NOT IN (SELECT date FROM closed) ORDER BY p.date LIMIT 1"
+    assert later in sql and "AND n.date > $3::date AND n.date <= $3::date + 10 AND n.date NOT IN" in sql
+    assert sql.count("NOT IN (SELECT date FROM closed)") == 5  # each read of the bars
+    assert "BETWEEN '1990-01-01' AND $4 AND 'us' = ANY(closed_markets)" in sql
+    assert "BETWEEN $1::date - 10 AND $2 AND 'us' = ANY(closed_markets)" in stock._CLOSED_SQL
 
 
 def test_stock_ticker_key(db):
     assert asyncio.run(stock.stock(" brk.b ", START, END)) == []
-    assert db[0] == (stock._STOCK_SQL, ["BRK-B"], START, END)
+    assert db[0] == (stock._STOCK_SQL, ["BRK-B"], START, END, stock._CHECKED_TO)
     assert {b.ticker for b in asyncio.run(stock.stock(" aapl ", START, END))} == {"AAPL"}
 
 
 def test_stock_default_end_is_today_in_eastern_time(db, monkeypatch):
     monkeypatch.setattr(stock, "today_et", lambda: date(2020, 9, 1))
     asyncio.run(stock.stock("AAPL", START))
-    assert db[0] == (stock._STOCK_SQL, ["AAPL"], START, date(2020, 9, 1))
+    assert db[0] == (stock._STOCK_SQL, ["AAPL"], START, date(2020, 9, 1), stock._CHECKED_TO)
 
 
 def test_stored_ticker_with_no_bar_in_the_range_gives_an_empty_list(db):
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # a stored ticker is not an unknown one
         assert asyncio.run(stock.stock("BRK-B", START, END)) == []
-    assert db == [(stock._STOCK_SQL, ["BRK-B"], START, END), (stock._KNOWN_SQL, ["BRK-B"])]
+    assert db == [(stock._STOCK_SQL, ["BRK-B"], START, END, stock._CHECKED_TO)]
 
 
 @pytest.mark.parametrize("ticker", ["ZZZZ", "", None, 5])
 def test_unknown_ticker_raises(db, ticker):
     with pytest.raises(ValueError, match=r"^market.daily_prices has no ticker "):
         asyncio.run(stock.stock(ticker, START, END))
-    assert [sql for sql, *_ in db] == [stock._STOCK_SQL, stock._KNOWN_SQL]
+    assert [sql for sql, *_ in db] == [stock._STOCK_SQL]
 
 
 def test_a_list_gives_one_flat_list_with_one_read(db):
@@ -142,7 +157,7 @@ def test_a_list_gives_one_flat_list_with_one_read(db):
         got = asyncio.run(stock.stock(["msft", " aapl "], START, END))
     assert [(b.ticker, b.date) for b in got] == [("AAPL", BARS[0]["date"]), ("AAPL", BARS[1]["date"]),
                                                  ("MSFT", BARS[1]["date"])]
-    assert db == [(stock._STOCK_SQL, ["MSFT", "AAPL"], START, END)]
+    assert db == [(stock._STOCK_SQL, ["MSFT", "AAPL"], START, END, stock._CHECKED_TO)]
 
 
 def test_a_list_names_each_unknown_ticker_in_one_warning_and_gives_the_other_bars(db):
@@ -151,7 +166,7 @@ def test_a_list_names_each_unknown_ticker_in_one_warning_and_gives_the_other_bar
     assert [str(w.message) for w in caught] == [
         "market.daily_prices has no ticker 'zzzz', '': no bars for them"]  # not BRK-B: it is stored
     assert [b.ticker for b in got] == ["AAPL", "AAPL"]
-    assert db[1:] == [(stock._KNOWN_SQL, ["", "BRK-B", "ZZZZ"])]
+    assert len(db) == 1
     with pytest.warns(UserWarning, match="^market.daily_prices has no ticker 'ZZZZ': no bars for it$"):
         assert asyncio.run(stock.stock(["ZZZZ", "BRK-B"], START, END)) == []
 
@@ -197,8 +212,11 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
     _synthetic_stock.use()
     bars = asyncio.run(stock.stock("aapl", date(2020, 6, 11), date(2020, 6, 16)))
     assert [b.date for b in bars] == [date(2020, 6, 11), date(2020, 6, 12), date(2020, 6, 15), date(2020, 6, 16)]
-    assert not [b for b in asyncio.run(stock.stock("AAPL", date(2019, 12, 25), date(2020, 1, 1)))
-                if (b.date.month, b.date.day) in {(12, 25), (1, 1)}]  # the market is closed
+    week = asyncio.run(stock.stock("AAPL", date(2019, 12, 25), date(2020, 1, 1)))
+    assert [(b.date.day, b.filled) for b in week] == [(25, True), (26, False), (27, False), (30, False), (31, False), (1, True)]
+    with pytest.warns(UserWarning, match=r"^stock\(\) gives no prices on open days with no stored bar: ZZHOLE 1 day from 2024-06-20 to 2024-06-20$"):
+        hole = asyncio.run(stock.stock("ZZHOLE", date(2024, 6, 20), date(2024, 6, 20)))
+    assert [(b.close, b.filled) for b in hole] == [(None, False)]
     before, after = bars[1], bars[2]
     assert (before.split_factor, after.split_factor) == (Decimal("0.25"), 1)
     assert before.close is not None and after.close is not None  # no quote
@@ -207,9 +225,9 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
     assert bars[0].total_return is not None  # from the bar before the range
     both = asyncio.run(stock.stock(["MSFT", "AAPL"], date(2020, 6, 11), date(2020, 6, 16)))
     assert both == bars + asyncio.run(stock.stock("MSFT", date(2020, 6, 11), date(2020, 6, 16)))
-    with pytest.warns(UserWarning, match=r"^stock\(\) leaves out days .*: ZZHOLD 2024-06-27 to 2024-06-28 \(2 days\)$"):
+    with pytest.warns(UserWarning, match=r"^stock\(\) gives no prices on days .*: ZZHOLD 2024-06-27 to 2024-06-28 \(2 days\)$"):
         held = asyncio.run(stock.stock("ZZHOLD", date(2024, 6, 27), date(2024, 7, 2)))
-    assert [b.date for b in held] == [date(2024, 7, 1), date(2024, 7, 2)]
+    assert [(b.date.day, b.close is None) for b in held] == [(27, True), (28, True), (1, False), (2, False)]
     with pytest.warns(UserWarning, match=r"^stock\(\) gives no adjusted_close, dividend_return .*: ZZRETURN 2024-06-28 to 2024-06-28 "):
         held = asyncio.run(stock.stock("ZZRETURN", date(2024, 6, 28), date(2024, 7, 2)))
     assert [(b.price_return is None, b.total_return is None) for b in held] == [(False, True), (False, True), (False, False)]
@@ -222,11 +240,14 @@ def test_synthetic_stock_replaces_the_stock_read_and_blocks_the_database(monkeyp
 
 
 def _left(got):
-    return [(b.ticker, b.date) for b in got]
+    """The rows with a price. Each other row has nothing."""
+    empty = [b for b in got if b.close is None]
+    assert all(b.model_dump(exclude={"ticker", "date", "currency", "quote"}) == NO_BAR for b in empty)
+    return [(b.ticker, b.date) for b in got if b not in empty]
 
 
 FRIDAY, MONDAY = BARS[0]["date"], BARS[1]["date"]
-LEFT_OUT = "stock() leaves out days with a price or a split_factor that did not pass our checks: "
+LEFT_OUT = "stock() gives no prices on days with a price or a split_factor that did not pass our checks: "
 NO_RETURN = ("gives no adjusted_close, dividend_return and total_return on days where they did not pass our checks, "
              "and no dividend_return and total_return on the day after: ")
 
@@ -250,7 +271,7 @@ def test_each_ticker_with_days_that_are_left_out_is_in_the_one_warning(db, bad):
 def test_two_tickers_next_to_each_other_with_the_same_kind_are_named_apart(db, bad):
     bad |= {(t, d): "all" for t in ("ZZA", "ZZB") for d in (FRIDAY, MONDAY)}
     with pytest.warns(UserWarning) as caught:
-        assert asyncio.run(stock.stock(["ZZA", "ZZB"], START, END)) == []
+        assert _left(asyncio.run(stock.stock(["ZZA", "ZZB"], START, END))) == []
     assert [str(w.message) for w in caught] == [
         LEFT_OUT + "ZZA 2020-06-12 to 2020-06-15 (2 days), ZZB 2020-06-12 to 2020-06-15 (2 days)"]
 
@@ -293,19 +314,20 @@ def test_the_warning_names_the_line_of_the_caller(db, bad):
         assert (caught[0].filename, caught[0].lineno) == (__file__, call.__code__.co_firstlineno + 1)
 
 
-def test_a_ticker_with_no_day_left_gives_an_empty_list_and_is_not_unknown(db, bad):
+def test_a_ticker_with_no_day_left_gives_rows_with_no_prices_and_is_not_unknown(db, bad):
     bad |= {("ZZA", FRIDAY): "all", ("ZZA", MONDAY): "all"}
     with pytest.warns(UserWarning) as caught:
-        assert asyncio.run(stock.stock("ZZA", START, END)) == []
+        got = asyncio.run(stock.stock("ZZA", START, END))
+    assert _left(got) == [] and [b.date for b in got] == [FRIDAY, MONDAY]
     assert [str(w.message) for w in caught] == [LEFT_OUT + "ZZA 2020-06-12 to 2020-06-15 (2 days)"]
-    assert db == [(stock._STOCK_SQL, ["ZZA"], START, END)]  # its bars are stored: no second question
+    assert db == [(stock._STOCK_SQL, ["ZZA"], START, END, stock._CHECKED_TO)]
 
 
 def test_a_day_with_only_a_wrong_return_keeps_its_bar_with_no_total_return(db, bad):
     bad["ZZA", FRIDAY] = "return"
     with pytest.warns(UserWarning) as caught:
         got = asyncio.run(stock.stock("ZZA", START, END))
-    assert [b.model_dump(exclude={"ticker", "quote", "quote_date"}) for b in got] == [
+    assert [b.model_dump(exclude={"ticker", "quote", "quote_date", "filled"}) for b in got] == [
         {**ADJUSTED[0], "adjusted_close": None}, {**ADJUSTED[1], "dividend_return": None, "total_return": None}]
     assert [str(w.message) for w in caught] == ["stock() " + NO_RETURN + "ZZA 2020-06-12 to 2020-06-12 (1 day)"]
 
@@ -315,7 +337,7 @@ def test_the_one_warning_names_the_two_kinds_apart(db, bad):
     with pytest.warns(UserWarning) as caught:
         got = asyncio.run(stock.stock(["ZZA", "ZZB"], START, END))
     assert [(b.ticker, b.date, b.price_return, b.total_return) for b in got] == [
-        ("ZZA", MONDAY, None, None), ("ZZB", FRIDAY, None, None), ("ZZB", MONDAY, Decimal("0.0049751244"), None)]
+        ("ZZA", FRIDAY, None, None), ("ZZA", MONDAY, None, None), ("ZZB", FRIDAY, None, None), ("ZZB", MONDAY, Decimal("0.0049751244"), None)]
     assert [str(w.message) for w in caught] == [
         LEFT_OUT + "ZZA 2020-06-12 to 2020-06-12 (1 day); it " + NO_RETURN
         + "ZZA 2020-06-15 to 2020-06-15 (1 day), ZZB 2020-06-15 to 2020-06-15 (1 day)"]
@@ -325,7 +347,7 @@ def test_a_run_from_no_return_to_left_out_splits_on_the_day(db, bad):
     bad |= {("ZZA", FRIDAY): "return", ("ZZA", MONDAY): "all"}
     with pytest.warns(UserWarning) as caught:
         got = asyncio.run(stock.stock("ZZA", START, END))
-    assert [(b.date, b.close, b.total_return) for b in got] == [(FRIDAY, ADJUSTED[0]["close"], None)]
+    assert [(b.date, b.close, b.total_return) for b in got] == [(FRIDAY, ADJUSTED[0]["close"], None), (MONDAY, None, None)]
     assert [str(w.message) for w in caught] == [
         LEFT_OUT + "ZZA 2020-06-15 to 2020-06-15 (1 day); it " + NO_RETURN + "ZZA 2020-06-12 to 2020-06-12 (1 day)"]
 
@@ -343,14 +365,18 @@ def dividends_of(monkeypatch, factors, close="100", gap=1, start=0, held=()):
              **dict.fromkeys(("open", "high", "low", "close"), Decimal(close))}
             for i, (d, f) in enumerate(zip(days, factors, strict=False))]
 
-    async def read(sql, _, start, end):
+    async def read(sql, *args):
+        if sql == stock._CLOSED_SQL:  # each day with no bar: thus no day is missing
+            return [{"date": d} for d in (DAY1 + timedelta(i) for i in range(days[-1].toordinal() - DAY1.toordinal())) if d not in days]
         assert sql == stock._STOCK_SQL
+        _, start, end, _ = args
         around = timedelta(10)  # as the SQL does
         older = [b for b in bars if b["date"] < start - around][-1:]
         return [dict(b) for b in older + [b for b in bars if start - around <= b["date"] <= end + around]]
 
     monkeypatch.setattr(stock, "_read", read)
-    got = asyncio.run(stock.stock("ZZA", days[start], days[len(factors) - 1]))
+    monkeypatch.setattr(stock, "_SATURDAY", 7)  # the bars of a gap can be on a weekend
+    got = [b for b in asyncio.run(stock.stock("ZZA", days[start], days[len(factors) - 1])) if b.date in days]
     assert all(b.price_return == 0 for b in got[1:] if b.price_return is not None)
     assert [b.total_return for b in got] == [b.dividend_return for b in got]
     stored = {b["date"]: b["close"] * b["total_return_factor"] for b in bars}
@@ -428,7 +454,7 @@ def test_days_far_apart_and_held_days_are_not_compared(monkeypatch):
     with pytest.warns(UserWarning, match=r"ZZA \(1 day\)$"):  # 12 days between the two equal ones: only the step down is wrong
         assert dividends_of(monkeypatch, ["0.90"] * 3 + ["1"] + ["0.90"] * 3, gap=6) == [None, 0, 0, 10, None, 0, 0]
     with pytest.warns(UserWarning) as caught:  # a wrong level of a held day says nothing about the days beside it
-        assert dividends_of(monkeypatch, ["0.99", "0.90", "0.99", *["0.90"] * 5], held=(0, 2)) == [None, None, 0, 0, 0, 0]
+        assert dividends_of(monkeypatch, ["0.99", "0.90", "0.99", *["0.90"] * 5], held=(0, 2)) == [None] * 4 + [0] * 4
     assert len(caught) == 1 and "dividend below 0" not in str(caught[0].message)
 
 
@@ -453,8 +479,8 @@ def test_only_the_bars_within_10_days_say_which_level_is_the_usual_one(monkeypat
 
 
 def test_each_ticker_has_its_own_level_and_its_own_number_of_days(monkeypatch):
-    async def read(*_):
-        return [{**BARS[1], **MARKS, "ticker": t, "date": DAY1 + timedelta(i), "total_return_factor": Decimal(f)}
+    async def read(sql, *_):
+        return [] if sql == stock._CLOSED_SQL else [{**BARS[1], **MARKS, "ticker": t, "date": DAY1 + timedelta(i), "total_return_factor": Decimal(f)}
                 for t, factors in (("ZZA", "11211"), ("ZZB", "22122"), ("ZZC", "33333")) for i, f in enumerate(factors)]
 
     monkeypatch.setattr(stock, "_read", read)
@@ -469,8 +495,8 @@ def returns_of(monkeypatch, *bars, start=0, listed=(), steps=(), **more):
     """price_return, dividend_return and total_return of stock("ZZA") in percent, for these stored (close, split_factor,
     total_return_factor, held), one bar on each day from DAY1. listed: the dividend of a day, as
     paid and adjusted. steps: the days before a step."""
-    async def read(*_):
-        return [{**BARS[1], "ticker": "ZZA", "date": DAY1 + timedelta(i), "held": held, "before_step": i in steps,
+    async def read(sql, *_):
+        return [] if sql == stock._CLOSED_SQL else [{**BARS[1], "ticker": "ZZA", "date": DAY1 + timedelta(i), "held": held, "before_step": i in steps,
                  **{k: Decimal(dict(listed)[i][n]) if i in dict(listed) else None for n, k in enumerate(("listed", "adj_listed"))},
                  "split_factor": Decimal(split),
                  "total_return_factor": Decimal(total), **dict.fromkeys(("open", "high", "low", "close"), Decimal(close))}
@@ -574,9 +600,9 @@ def test_more_than_3_ranges_of_a_ticker_give_a_short_warning(monkeypatch, held, 
 
 
 def test_the_day_after_a_bar_that_is_left_out_has_no_return(monkeypatch):
-    with pytest.warns(UserWarning, match="leaves out days"):
+    with pytest.warns(UserWarning, match="gives no prices on days"):
         got = returns_of(monkeypatch, ("100", "1", "1", None), ("50", "1", "1", "all"), ("101", "1", "1", None), ("102.01", "1", "1", None))
-    assert got == [(None,) * 3, (None,) * 3, (1, 0, 1)]
+    assert got == [(None,) * 3, (None,) * 3, (None,) * 3, (1, 0, 1)]
 
 
 def test_a_wrong_factor_leaves_the_price_return_on_its_day_and_on_the_day_after(monkeypatch):
@@ -612,17 +638,17 @@ def test_a_step_that_has_a_first_day_names_no_day_before_it(monkeypatch):
     assert "where such days start" in str(caught[0].message) and "first day of the range" not in str(caught[0].message)
 
 
-def test_a_quote_with_each_day_left_out_gives_no_bars_and_reads_no_rate(monkeypatch, fx):
-    with pytest.warns(UserWarning, match="leaves out days"):
-        assert returns_of(monkeypatch, *[("100", "1", "1", "all")] * 2, quote="EUR") == []
+def test_a_quote_with_each_day_left_out_gives_no_prices_and_reads_no_rate(monkeypatch, fx):
+    with pytest.warns(UserWarning, match="gives no prices on days"):
+        assert returns_of(monkeypatch, *[("100", "1", "1", "all")] * 2, quote="EUR") == [(None,) * 3] * 2
     assert fx[0] == ["stored"]
 
 
 def test_the_bar_before_can_have_another_currency(monkeypatch, fx):
     fx[1][:] = [_rate(DAY1, "0.8", "0.8"), _rate(DAY1 + timedelta(1), "0.9", "0.9")]
 
-    async def read(*_):
-        return [{**BARS[1], **MARKS, "ticker": "ZZA", "date": DAY1 + timedelta(i), "currency": c} for i, c in enumerate(("JPY", "USD"))]
+    async def read(sql, *_):
+        return [] if sql == stock._CLOSED_SQL else [{**BARS[1], **MARKS, "ticker": "ZZA", "date": DAY1 + timedelta(i), "currency": c} for i, c in enumerate(("JPY", "USD"))]
 
     monkeypatch.setattr(stock, "_read", read)
     (got,) = asyncio.run(stock.stock("ZZA", DAY1 + timedelta(1), DAY1 + timedelta(1), quote="EUR"))
@@ -652,6 +678,108 @@ def test_the_sql_marks_the_days_of_the_active_holds():
     assert "LEFT JOIN market.dividends d ON d.ticker = bars.ticker AND d.ex_date = date " in sql
     assert "FROM market.price_holds WHERE lifted_on IS NULL GROUP BY ticker" in sql
     assert "reason" not in sql  # the proof is internal
+
+
+TUESDAY, WEDNESDAY, THURSDAY = (MONDAY + timedelta(i) for i in (1, 2, 3))
+MISSING = "stock() gives no prices on open days with no stored bar: "
+
+
+def week_of(monkeypatch, bars, closed=(), start=FRIDAY, end=THURSDAY, **more):
+    """stock("ZZA") for these stored bars, day -> (close, held), from Friday 2020-06-12 to Thursday 2020-06-18, and the
+    texts of its warnings. Each row in short: the day, the close, filled."""
+    async def read(sql, *_):
+        if sql == stock._CLOSED_SQL:
+            return [{"date": d} for d in closed]
+        return [{**BARS[1], **MARKS, "ticker": "ZZA", "date": d, "held": held, "volume": 500,
+                 **dict.fromkeys(("open", "high", "low", "close"), Decimal(close)), "high": Decimal(900)}
+                for d, (close, held) in sorted(bars.items())]
+
+    monkeypatch.setattr(stock, "_read", read)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        got = asyncio.run(stock.stock("ZZA", start, end, **more))
+    return got, [(b.date, None if b.close is None else int(b.close), b.filled) for b in got], [str(w.message) for w in caught]
+
+
+def test_a_closed_day_has_a_copy_of_the_last_close_and_the_return_after_it_does_not_change(monkeypatch):
+    bars = {FRIDAY: (100, None), MONDAY: (110, None), THURSDAY: (121, None)}
+    got, short, texts = week_of(monkeypatch, bars, closed=[TUESDAY, WEDNESDAY])
+    assert (short, texts) == ([(FRIDAY, 100, False), (MONDAY, 110, False), (TUESDAY, 110, True), (WEDNESDAY, 110, True),
+                               (THURSDAY, 121, False)], [])
+    assert got[1].high == 900 and got[1].volume == 500
+    zero = dict.fromkeys(("volume", *RETURNS), Decimal(0))
+    for b in got[2:4]:
+        assert b == got[1].model_copy(update={"date": b.date, "filled": True, "high": got[1].close, **zero})
+    assert got[4].price_return == got[4].total_return == Decimal("0.1")
+
+
+def test_a_range_that_starts_on_a_closed_day_or_ends_on_one_has_the_copy(monkeypatch):
+    bars = {FRIDAY: (100, None), WEDNESDAY: (130, None)}
+    for start, end in ((MONDAY, TUESDAY), (TUESDAY, TUESDAY)):
+        _, short, texts = week_of(monkeypatch, bars, closed=[MONDAY, TUESDAY], start=start, end=end)
+        assert (short, texts) == ([(d, 100, True) for d in (MONDAY, TUESDAY) if d >= start], [])
+    # The closed day directly after the last bar has a copy, and the open day after it no row: the history ends there.
+    assert week_of(monkeypatch, bars, closed=[MONDAY, TUESDAY, THURSDAY], end=THURSDAY + timedelta(4))[1:] == (
+        [(FRIDAY, 100, False), (MONDAY, 100, True), (TUESDAY, 100, True), (WEDNESDAY, 130, False), (THURSDAY, 130, True)], [])
+    monkeypatch.setattr(stock, "today_et", lambda: WEDNESDAY)  # no copy for a closed day of the future
+    assert week_of(monkeypatch, bars, closed=[MONDAY, TUESDAY, THURSDAY])[1][-1] == (WEDNESDAY, 130, False)
+
+
+def test_an_open_day_with_no_bar_has_a_row_with_no_prices_and_a_warning(monkeypatch):
+    bars = {FRIDAY: (100, None), WEDNESDAY: (130, None), THURSDAY: (130, None)}
+    got, short, texts = week_of(monkeypatch, bars, closed=[TUESDAY])  # a closed day after such a day has no prices too
+    assert short == [(FRIDAY, 100, False), (MONDAY, None, False), (TUESDAY, None, False), (WEDNESDAY, 130, False), (THURSDAY, 130, False)]
+    assert texts == [MISSING + "ZZA 1 day from 2020-06-15 to 2020-06-15"] and len(_left(got)) == 3
+    assert got[3].price_return == Decimal("0.3")  # the return of the days together
+    assert week_of(monkeypatch, bars)[2] == [MISSING + "ZZA 2 days from 2020-06-15 to 2020-06-16"]
+    # The range is only a part of the hole: the bars outside it say that the history goes on. No warning for other days.
+    assert week_of(monkeypatch, bars, start=TUESDAY, end=TUESDAY)[1:] == ([(TUESDAY, None, False)], [MISSING + "ZZA 1 day from 2020-06-16 to 2020-06-16"])
+    assert week_of(monkeypatch, bars, start=TUESDAY, closed=[TUESDAY])[2] == []
+
+
+def test_a_closed_day_after_a_day_that_did_not_pass_has_no_prices(monkeypatch):
+    bars = {FRIDAY: (100, None), MONDAY: (900, "all"), WEDNESDAY: (100, None)}
+    for start in (FRIDAY, TUESDAY):
+        short, texts = week_of(monkeypatch, bars, closed=[TUESDAY], start=start)[1:]
+        assert short == [x for x in ((FRIDAY, 100, False), (MONDAY, None, False), (TUESDAY, None, False), (WEDNESDAY, 100, False)) if x[0] >= start]
+        assert not [t for t in texts if MISSING in t]
+
+
+def test_a_closed_day_after_a_wrong_total_return_has_no_adjusted_close_and_a_return_of_0(monkeypatch):
+    got = week_of(monkeypatch, {FRIDAY: (100, None), MONDAY: (110, "return"), WEDNESDAY: (110, None)}, closed=[TUESDAY])[0]
+    assert (got[2].close, got[2].adjusted_close, got[2].total_return, got[2].filled) == (110, None, 0, True)
+
+
+def test_a_stored_bar_on_a_closed_day_counts_when_the_query_gives_it(monkeypatch):
+    # The query leaves it out up to _CHECKED_TO. After that day, the calendar is only a forecast.
+    bars = {FRIDAY: (100, None), MONDAY: (105, None), TUESDAY: (110, None)}
+    assert week_of(monkeypatch, bars, closed=[MONDAY])[1] == [(FRIDAY, 100, False), (MONDAY, 105, False), (TUESDAY, 110, False)]
+
+
+def test_a_history_does_not_start_on_a_closed_day_or_a_weekend(monkeypatch):
+    bars = {TUESDAY: (100, None), WEDNESDAY: (100, None)}
+    assert week_of(monkeypatch, bars, closed=[MONDAY])[1] == [(TUESDAY, 100, False), (WEDNESDAY, 100, False)]
+    bars = {FRIDAY: (100, None), FRIDAY + timedelta(1): (50, None), MONDAY: (100, None)}
+    assert week_of(monkeypatch, bars)[1] == [(FRIDAY, 100, False), (MONDAY, 100, False)]
+
+
+def test_a_closed_day_in_a_quote_is_the_converted_row_before_it(monkeypatch, fx):
+    fx[1][:] = [_rate(FRIDAY, "0.8", "0.8"), _rate(MONDAY, "0.9", "0.9")]
+    bars = {FRIDAY: (100, None), TUESDAY: (100, None)}
+    got, _, texts = week_of(monkeypatch, bars, closed=[MONDAY], start=MONDAY, quote="EUR")
+    assert [(b.date, b.open, b.high, b.close, b.quote_date, b.price_return) for b in got] == [
+        (MONDAY, 80, None, 80, FRIDAY, 0), (TUESDAY, 90, None, 90, MONDAY, Decimal("0.125"))] and texts == []
+    fx[1][:] = [_rate(TUESDAY, "0.9", "0.9")]  # no rate for the bar that is copied: no prices, and no return of 0
+    got, _, texts = week_of(monkeypatch, bars, closed=[MONDAY], start=MONDAY, quote="EUR")
+    assert [(b.open, b.close, b.total_return, b.filled) for b in got] == [(None, None, None, True), (90, 90, None, False)]
+    assert texts == []  # the bar with no rate is before the range
+
+
+def test_each_ticker_has_its_own_first_and_last_day(db, closed):
+    closed += [TUESDAY]
+    got = asyncio.run(stock.stock(["MSFT", "ZZA"], START, END))
+    assert [(b.ticker, b.date, b.filled) for b in got] == [
+        ("MSFT", MONDAY, False), ("MSFT", TUESDAY, True), ("ZZA", FRIDAY, False), ("ZZA", MONDAY, False), ("ZZA", TUESDAY, True)]
 
 
 def _rate(day, open_, close):
@@ -689,14 +817,14 @@ def test_a_quote_converts_open_and_close_with_the_carry_and_drops_high_and_low(d
         (r["volume"], r["split_factor"], "USD") for r in ADJUSTED]
     first = BARS[0]["date"]  # the rates start at the first bar
     assert fx[0] == ["stored", ("USD", "EUR", first - timedelta(days=14), END)]
-    assert db == [(stock._STOCK_SQL, ["AAPL"], START, END)]
+    assert db == [(stock._STOCK_SQL, ["AAPL"], START, END, stock._CHECKED_TO)]
 
 
 def test_a_quote_leaves_out_the_same_days(db, bad, fx):
     bad["ZZA", FRIDAY] = "all"
     with pytest.warns(UserWarning, match="^" + LEFT_OUT.replace("(", r"\(").replace(")", r"\)")):
         got = asyncio.run(stock.stock("ZZA", START, END, quote="EUR"))
-    assert [(b.date, b.quote) for b in got] == [(MONDAY, "EUR")]
+    assert _left(got) == [("ZZA", MONDAY)] and [b.quote for b in got] == ["EUR", "EUR"]
     bad["ZZA", FRIDAY] = "return"
     with pytest.warns(UserWarning, match=re.escape(NO_RETURN)):
         got = asyncio.run(stock.stock("ZZA", START, END, quote="EUR"))
@@ -723,7 +851,7 @@ def test_the_warning_of_a_list_names_each_ticker_with_no_rate_one_time(db, fx):
 def test_a_bar_already_in_the_quote_is_not_converted(db, fx):
     got = asyncio.run(stock.stock("AAPL", START, END, quote="usd"))
     assert [b.model_dump() for b in got] == [
-        {"ticker": "AAPL", **b, "quote": "USD", "quote_date": None} for b in ADJUSTED]
+        {"ticker": "AAPL", **b, "quote": "USD", "quote_date": None, "filled": False} for b in ADJUSTED]
     assert fx[0] == ["stored"]  # no forex read
 
 

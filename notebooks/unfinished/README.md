@@ -1543,7 +1543,7 @@ The bars adjusted for splits (operator, 2026-12-29), with the price, dividend an
 adjusted_close, and the corrections of the main repo. The table stores the prices as traded: original price = close /
 split_factor. quote: open and close in another currency with forex(); a bar before the first rate, or with no rate in
 the 7 days up to it, stays with no prices and a warning (operator decisions of 2026-12-20). The known limits are in the
-docstring of the module and in the notebook. The days of market.price_holds (they did not pass our checks) are left out,
+docstring of the module and in the notebook. The days of market.price_holds (they did not pass our checks) have no prices,
 or lose only adjusted_close, dividend_return and total_return when only the total return did not pass, with a warning.
 
 **1. Desired coverage:** [x] accepted by the operator, 2026-12-29: most delisted tickers have no bar, and the raw series
@@ -1576,6 +1576,10 @@ factors come from the FMP price series. Its query reads `market.dividends` with 
 to me" (the notebook).
 
 **7. Its functions are finished:** [x] `forex()` is finished.
+
+**Change of 2026-12-29: one row for each weekday.** Decided by the operator, 2026-12-29: a closed day has a copy of the
+last close, with the column `filled`; an open day with no good price has a row with no prices.
+[ ] Coverage proof. [ ] The operator looked at the changed notebook and accepts the changed limits.
 
 ### usa_filings() and usa_filings_series(): function_usa_filings.ipynb
 
