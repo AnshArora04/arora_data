@@ -2017,7 +2017,9 @@ above are for the version before this change.
 Limits, accepted by the operator on 2026-12-30, if QA and Coverage pass this version:
 1. The date that FMP gives is up to 4 days before the Friday or 2 days after it.
 2. About 35 % of the weeks of the active stocks have no row, almost all before 2026-12-20.
-[ ] Coverage proof. [ ] The notebook on real data. [ ] The operator looked at the changed notebook and accepts the change.
+[x] Coverage proof (2026-12-30). [x] The notebook on real data.
+[x] The operator, 2026-12-30: "looks good" for the notebook of the version with the repeated weeks. The operator then
+ordered their removal, and said yes to the publication of the new version.
 
 ### usa_executive_compensation(): function_usa_executive_compensation.ipynb
 

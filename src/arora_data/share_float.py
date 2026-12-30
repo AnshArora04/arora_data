@@ -15,9 +15,9 @@ one row for each week from Monday to Sunday:
 - With two values or more in a week, the newest one counts.
 - There is no row with a date after today: the values of this week come when its Friday is there.
 - A week with no stored value has no row. For the active stocks it is about 35 % of the weeks (2026-12-29), almost all
-  before 2026-12-20, most often 9 or 11 in a row, 18 at most: until 2026-12-19 the read stopped before the end of FMP's
-  list, and the order of the list changes. FMP gives no history, thus these weeks cannot be read again. Since
-  2026-12-20 the read takes the full list.
+  before 2026-12-20. A hole is most often 1, 2, 9 or 11 weeks long, 18 at most: until 2026-12-19 the read stopped
+  before the end of FMP's list, and the order of the list changes. FMP gives no history, thus these weeks cannot be
+  read again. Since 2026-12-20 the read takes the full list.
 - Thus two rows, one after the other, can be many weeks apart. Look at date before you use a change from row to row:
   after 4 to 18 weeks with no row, the float is more than 5 % different in 20.5 % of the cases (2026-12-30).
 
