@@ -1,4 +1,4 @@
-"""analyst_grades(), grades_consensus() and grades_historical(): the ticker check, the read of each table and the
+"""analyst_grades() and analyst_rating_counts(): the ticker check, the read of each table and the
 synthetic data of the notebooks, with the database faked."""
 import asyncio
 import re
@@ -13,8 +13,7 @@ from arora_data import _db, grades
 LIMITS = "WHERE ticker = ANY($1) AND date >= $2 AND date <= $3 ORDER BY ticker, date"
 FUNCTIONS = [
     (grades.analyst_grades, grades._GRADES_SQL, grades.AnalystGrade, "analyst_grades", f"{LIMITS}, grading_company"),
-    (grades.grades_consensus, grades._CONSENSUS_SQL, grades.GradesConsensus, "grades_consensus", LIMITS),
-    (grades.grades_historical, grades._HISTORICAL_SQL, grades.GradeCounts, "grades_historical", LIMITS)]
+    (grades.analyst_rating_counts, grades._COUNTS_SQL, grades.GradeCounts, "grades_historical", LIMITS)]
 IDS = [f.__name__ for f, *_ in FUNCTIONS]
 SYNTHETIC = Path(__file__).resolve().parents[1] / "notebooks"
 DAYS = {"AAPL": (date(2026, 11, 1), date(2026, 12, 1)), "MSFT": (date(2026, 12, 1),)}
@@ -131,11 +130,9 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
 
     synthetic.use()
     changes = asyncio.run(grades.analyst_grades("aapl"))
-    daily = asyncio.run(grades.grades_consensus("AAPL"))
-    monthly = asyncio.run(grades.grades_historical("AAPL"))
+    monthly = asyncio.run(grades.analyst_rating_counts("AAPL"))
     assert [(r.date, r.grading_company) for r in changes] == sorted((r.date, r.grading_company) for r in changes)
     assert {r.action for r in changes} <= {"maintain", "upgrade", "downgrade"} and len(changes) == 60
-    assert [r.date for r in daily] == synthetic.DAYS and {r.consensus for r in daily} <= {"Buy", "Hold", "Sell"}
     assert [r.date for r in monthly] == synthetic.MONTHS and all(r.date.day == 1 for r in monthly)
     assert asyncio.run(grades.analyst_grades("AAPL")) == changes  # the same on every call
     assert asyncio.run(grades.analyst_grades("MSFT")) != changes
@@ -143,6 +140,6 @@ def test_the_synthetic_data_replaces_the_read_and_blocks_the_database(monkeypatc
     assert [r for r in both if r.ticker == "AAPL"] == changes[10:21] and {r.ticker for r in both} == {"AAPL", "MSFT"}
     assert asyncio.run(grades.analyst_grades("AAPL", date(2000, 1, 1), date(2000, 1, 2))) == []
     with pytest.raises(ValueError, match="^estimates.grades_historical has no ticker 'ZZZZ'$"):
-        asyncio.run(grades.grades_historical("ZZZZ"))
+        asyncio.run(grades.analyst_rating_counts("ZZZZ"))
     with pytest.raises(RuntimeError, match="synthetic data has no database"):
         asyncio.run(_db._pool())

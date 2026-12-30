@@ -2,7 +2,7 @@
 without the licensed data of FMP.
 
 use() points the read of grades.py at made-up rows. Five tickers have rows (SYMBOLS); another ticker has none. Each
-ticker has 60 grades of the firms in FIRMS, one each Friday from 2025-11-07 to 2026-12-25, daily grade counts on DAYS (2026-06-14 to 2026-12-19) and
+ticker has 60 grades of the firms in FIRMS, one each Friday from 2025-11-07 to 2026-12-25, and
 monthly grade counts on MONTHS (the first day of each month of 2024 to 2026-12). Each value is a seeded random choice,
 thus a value is the same on every call. Nothing here is FMP data, and only the functions' inputs are replaced: their
 code runs unchanged.
@@ -20,7 +20,6 @@ from arora_data import _db, grades
 SYMBOLS = ("AAPL", "BRK-B", "JPM", "MSFT", "XOM")
 FIRMS = ("Firm A", "Firm B", "Firm C", "Firm D")
 GRADES = ("Sell", "Hold", "Buy")
-DAYS = [dt.date(2026, 6, 14) + dt.timedelta(days=i) for i in range(189)]
 MONTHS = [dt.date(y, m, 1) for y in (2024, 2025, 2026) for m in range(1, 13)]
 SYNTHETIC = "Data: synthetic"
 REAL = "Data: real, from prod. Don't commit these outputs: the data of FMP can't be published."
@@ -37,15 +36,10 @@ def _changes(ticker: str, rng: random.Random) -> list[dict]:
     return rows
 
 
-def _counts(ticker: str, rng: random.Random, days: list[dt.date], consensus: bool) -> list[dict]:
-    rows = []
-    for day in days:
-        row = {"ticker": ticker, "date": day, "strong_buy": rng.randint(0, 5), "buy": rng.randint(5, 40),
-               "hold": rng.randint(2, 20), "sell": rng.randint(0, 5), "strong_sell": rng.randint(0, 2)}
-        if consensus:
-            row["consensus"] = "Buy" if row["buy"] > row["hold"] else "Hold"
-        rows.append(row)
-    return rows
+def _counts(ticker: str, rng: random.Random) -> list[dict]:
+    return [{"ticker": ticker, "date": month, "strong_buy": rng.randint(0, 5), "buy": rng.randint(5, 40),
+             "hold": rng.randint(2, 20), "sell": rng.randint(0, 5), "strong_sell": rng.randint(0, 2)}
+            for month in MONTHS]
 
 
 async def _read(sql: str, tickers: list[str], start: dt.date = dt.date.min, end: dt.date = dt.date.max) -> list[dict]:
@@ -57,11 +51,7 @@ async def _read(sql: str, tickers: list[str], start: dt.date = dt.date.min, end:
 
 def _of(sql: str, ticker: str) -> list[dict]:
     rng = random.Random(f"{sql}/{ticker}")  # noqa: S311 - made-up data, not a secret
-    if sql == grades._GRADES_SQL:
-        return _changes(ticker, rng)
-    if sql == grades._CONSENSUS_SQL:
-        return _counts(ticker, rng, DAYS, consensus=True)
-    return _counts(ticker, rng, MONTHS, consensus=False)
+    return _changes(ticker, rng) if sql == grades._GRADES_SQL else _counts(ticker, rng)
 
 
 def use() -> None:

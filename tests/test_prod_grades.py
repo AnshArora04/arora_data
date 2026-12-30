@@ -21,9 +21,7 @@ def query(sql, *args):
 # analyst_grades (593k rows) is read only through its index; the direct SQL of each test does the same.
 GRADES = [(grades.analyst_grades, grades._GRADES_SQL, "analyst_grades", grades.AnalystGrade, "date, grading_company",
            {"id", "source", "ingested_at"}),
-          (grades.grades_consensus, grades._CONSENSUS_SQL, "grades_consensus", grades.GradesConsensus, "date",
-           {"source", "ingested_at"}),
-          (grades.grades_historical, grades._HISTORICAL_SQL, "grades_historical", grades.GradeCounts, "date",
+          (grades.analyst_rating_counts, grades._COUNTS_SQL, "grades_historical", grades.GradeCounts, "date",
            {"source", "ingested_at"})]
 
 

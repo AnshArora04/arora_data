@@ -8,7 +8,7 @@ and `ownership/` (usa_institutional_holdings), `market/` (dividends,
 sector_pe, sector_performance, valuation, enterprise_values, industry_pe_history and industry_performance_history),
 `fundamentals/` (the statements, usa_statements_as_reported, the ratios and key metrics, financial_growth,
 owner_earnings and revenue_segments), `reference/` (company_profiles, stock_peers, cusip_tickers and the other 7
-reference functions), `estimates/` (consensus_estimates, earnings_surprises, grades_consensus, the 2 price target
+reference functions), `estimates/` (consensus_estimates, earnings_surprises, the 2 price target
 functions and financial_ratings), `gov/` (usa_congress_trades and usa_fmp_insider_trades),
 `events/` (earnings_calendar, dividends_calendar, splits_calendar and ipos_calendar), `transcripts/` (transcripts and
 transcripts_series), `news/` (news) and `sec_content/` (usa_report_sections, which reads the
@@ -1184,27 +1184,6 @@ rows; a currency column of FMP would make it known.
 
 **6. Human check:**
 
-## grades_consensus(): estimates/function_grades_consensus.ipynb
-
-The daily grade counts of each ticker since 2026-06-14.
-
-**1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/grades_consensus_proof.md` (PASS,
-2026-12-20). F9 confirmed. G1: 18 days with no snapshot (job pauses; a missed day cannot be read again). Target:
-`reports/coverage_2026-12-21/DESIRED_COVERAGE.md` row 36 (a proposal of Coverage). No gap that a load can close: the
-lost days cannot be read again (FMP gives no history).
-
-**2. Backend clean:** [x] a freshness alarm for the snapshot table (an age limit in `data_catalog.py` of the main
-repo; the daily report names a table that passes it).
-
-**3. Coverage proof:** [x] `reports/coverage_2026-12-28/short_proofs.md` (PASS, 2026-12-28, 511,628 of 511,628 rows).
-
-**4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-28) on synthetic data (FMP data is
-internal); the docstring states the facts of the Coverage report, with its corrections.
-
-**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`. Counts: never converted.
-
-**6. Human check:**
-
 ## price_target_consensus(): estimates/function_price_target_consensus.ipynb
 
 The daily price target consensus of each ticker since 2026-04-11.
@@ -1719,9 +1698,10 @@ its fields.
 
 **6. Human check:** [x] OK, operator, 2026-12-26
 
-### grades_historical(): function_grades_historical.ipynb
+### analyst_rating_counts(): function_analyst_rating_counts.ipynb
 
-The monthly grade counts of each ticker.
+The monthly grade counts of each ticker: the one function for the counts (operator, 2026-12-30). Its name was
+`grades_historical()` before.
 
 **1. Desired coverage:** [x] Coverage report: `reports/coverage_2026-12-20/grades_historical_proof.md` (PASS,
 2026-12-20). G1 (about 8 years) and G2 (missing months) are FMP's own data. N1 (the start month) is in the docstring.
@@ -1735,8 +1715,8 @@ list of tickers and the dates.
 **4. Notebook, docstring and tests:** [x] the notebook runs with 0 errors (2026-12-26) on synthetic data (FMP data is
 internal); the docstring states the facts of the Coverage report, with its corrections.
 
-**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`, and no public function. Does not use
-`grades_consensus()`: the 2 FMP sources do not agree and must not be mixed. Counts: never converted.
+**5. Reuse check:** [x] uses `_read`, `_check_range`, `_ticker` and `_tickers`, and no public function. Counts: never
+converted.
 
 **6. Human check:** [x] OK, operator, 2026-12-26
 
